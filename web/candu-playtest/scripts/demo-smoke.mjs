@@ -80,7 +80,12 @@ try {
   await trendTabs.getByRole('tab', { name: 'Zone fills' }).press('ArrowLeft');
   if (!await page.locator('[data-chart=power]').isVisible() || await page.locator('[data-chart=zones]').isVisible()) throw new Error('Power trend did not replace zone fills');
   if (!await page.evaluate(() => document.querySelector('.reactor-demo [data-map]').clientWidth >= document.querySelector('.demo-core').clientWidth * .98)) throw new Error('Core map does not fill its available panel');
-  if (!await page.evaluate(() => document.querySelector('.demo-selected-hud').getBoundingClientRect().height < 100)) throw new Error('Selected channel header is wrapping excessively');
+  const selection = await page.locator('.demo-selected-hud').boundingBox();
+  const board = await page.locator('.arcade-map').boundingBox();
+  const orders = await page.locator('.demo-command-deck').boundingBox();
+  if (!selection || !board || !orders || selection.x + selection.width > board.x ||
+      orders.y < selection.y + selection.height || orders.y >= board.y + board.height)
+    throw new Error('Channel controls and fuel orders should sit together to the left of the core');
   // Queue several channels early in playback, while its successor is solving or buffered.
   await page.waitForFunction(() => {
     const clock = document.querySelector('.demo-clock');

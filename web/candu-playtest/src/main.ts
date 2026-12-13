@@ -5,12 +5,7 @@ import { isCustomPhysics, type CustomPhysics } from "./customPhysics";
 import { GameUpdateView } from "./GameUpdateView";
 import { PlayerStore } from "./playerStore";
 import { randomCoreSeed } from "./coreSeed";
-import { reactorIllustration } from "./ReactorIllustration";
-import "./observatory.css";
-import "./reactorExperience.css";
-import "./workspace.css";
-import "./interfaceSimplification.css";
-import "./controlRoom.css";
+import "./station.css";
 
 const root = document.getElementById("game-root")!;
 const store = new PlayerStore();
@@ -23,19 +18,23 @@ let activePhysics: CustomPhysics | undefined;
 let customView: CustomPhysicsView | undefined;
 
 const launcher = document.createElement("main");
-launcher.className = "reactor-launcher workspace-native crs-launcher";
-launcher.innerHTML = `<div class="launcher-shell">
-  <header class="launcher-masthead"><p class="workspace-kicker">REACTOR STRATEGY GAME</p></header>
-  <div class="launcher-hero"><div class="launcher-story">
-    <h1>Candu Refuelling Simulator (CRS)</h1>
-    <p class="launcher-subtitle">A Stylized Simulator demo made by ChatGPT and Gemini.</p>
-    <p class="launcher-intro">Keep the reactor in balance as time advances. Watch the core and queue fresh fuel where it is needed.</p>
-    <div class="launcher-actions"><button data-action="demo" class="workspace-primary">Start game</button><button data-action="tutorial">Tutorial</button><button data-action="resume" hidden>Resume saved run</button></div>
+launcher.className = "reactor-launcher crs-launcher";
+launcher.innerHTML = `<section class="title-screen">
+  <div class="station-brand"><i class="station-symbol" aria-hidden="true"></i> CRS <span>Reactor strategy</span></div>
+  <div class="title-menu">
+    <h1 aria-label="Candu Refuelling Simulator (CRS)">Candu <span>Refuelling Simulator</span></h1>
+    <p class="title-intro">Keep the core in balance. Choose which channels to refuel as power shifts across the reactor.</p>
+    <div class="launcher-actions">
+      <button data-action="demo" class="workspace-primary">Start game</button>
+      <button data-action="resume" hidden>Resume saved run</button>
+      <button data-action="tutorial">Tutorial</button>
+      <button data-action="custom">Custom physics</button>
+    </div>
     <div class="launcher-setup"><details><summary>Starting core</summary><label>Core seed<input data-field="seed" type="number" min="0" max="4294967295" step="1" required></label></details></div>
-    <p class="launcher-feedback"><a href="https://github.com/hkkho/CRS/issues" target="_blank" rel="noopener">GitHub · Report an issue or request a feature</a></p>
-  </div><figure class="launcher-art">${reactorIllustration()}</figure></div>
-  <footer class="launcher-utilities"><button type="button" data-action="custom">Custom physics</button></footer>
-</div>`;
+  </div>
+  <footer><p class="launcher-subtitle">A Stylized Simulator demo made by ChatGPT and Gemini.</p>
+    <a href="https://github.com/hkkho/CRS/issues" target="_blank" rel="noopener">Report an issue ↗</a></footer>
+</section>`;
 const seed = launcher.querySelector<HTMLInputElement>("[data-field=seed]")!;
 const play = launcher.querySelector<HTMLButtonElement>("[data-action=demo]")!;
 const tutorial = launcher.querySelector<HTMLButtonElement>("[data-action=tutorial]")!;

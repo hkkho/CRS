@@ -176,7 +176,7 @@ it("opens the result after Start and keeps restart choices available when a retr
   const seed = 77;
   const snapshot: CanduSnapshot = { ...createSnapshot(), pacingMode: "demo", completedDays: 0,
     shift: { ...createShift(), seed } };
-  const terminal: CanduSnapshot = { ...snapshot, runStatus: "ended", runEndReason: "Channel power exceeds 7,100 kW" };
+  const terminal: CanduSnapshot = { ...snapshot, scoreTotal: 23.4, simulationTimeSeconds: 43200, runStatus: "ended", runEndReason: "Channel power exceeds 7,100 kW" };
   let accept = false;
   const bridge: ReturnType<typeof createCanduPlaytestBridge> = {
     status: { source: "wasm", title: "", detail: "", isWasmAvailable: true, capabilities: [] },
@@ -192,6 +192,8 @@ it("opens the result after Start and keeps restart choices available when a retr
   view.element.querySelector<HTMLButtonElement>("[data-game-start]")!.click();
   expect(dialog.open).toBe(true);
   expect(dialog.querySelector("#demo-end-reason")?.textContent).toBe(terminal.runEndReason);
+  expect(dialog.querySelector("[data-final-score]")?.textContent).toBe("23.4");
+  expect(dialog.querySelector("[data-final-day]")?.textContent).toBe("Day 0 · 12:00");
   expect(view.element.querySelector("[data-message]")?.textContent).toBe("");
 
   const result = view.element.querySelector<HTMLButtonElement>("[data-action=result]")!;

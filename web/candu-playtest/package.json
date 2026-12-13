@@ -24,6 +24,8 @@
     "smoke:upgrade": "node scripts/upgrade-smoke.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/ibm-plex-sans": "^5.3.1",
+    "@fontsource/barlow-condensed": "^5.3.1",
     "@supabase/supabase-js": "^2.117.2",
     "marked": "18.1.1"
   },

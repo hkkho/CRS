@@ -28,7 +28,9 @@ export class GameLoadingView {
     cancel.addEventListener("click", this.onBack);
     const actions = document.createElement("div");
     actions.className = "game-loading-actions"; actions.append(this.startButton, cancel);
-    this.element.append(this.heading, this.detail, this.progress, actions);
+    const cover = document.createElement("div");
+    cover.className = "station-cover";
+    this.element.append(cover, this.heading, this.detail, this.progress, actions);
     this.element.addEventListener("cancel", this.onCancel);
     parent.append(this.element);
     this.update(false);

@@ -37,7 +37,7 @@
 
 .custom-physics .physics-seed {
   display: grid;
-  grid-template-columns: auto minmax(0, 7.5rem);
+  grid-template-columns: auto minmax(0, 9rem);
   align-items: center;
   gap: .55rem;
 }
@@ -193,7 +193,7 @@
   .custom-physics .physics-title { flex-wrap: nowrap; }
   .custom-physics h2 { font-size: 1.1rem; }
   .custom-physics .physics-seed {
-    grid-template-columns: minmax(0, 6.75rem);
+    grid-template-columns: minmax(0, 8.25rem);
     gap: .15rem;
     font-size: .75rem;
   }

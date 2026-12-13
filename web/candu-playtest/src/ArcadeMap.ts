@@ -1,3 +1,4 @@
+import { DialCoordinates, dialCellSize, dialCellStart } from "./StationDial";
 import { setAttribute } from "./studio/domPatch";
 import { ReactorFrame } from "./ReactorFrame";
 import { CoreMapTooltip, channelTooltip } from "./CoreMapInteraction";
@@ -17,22 +18,27 @@ export class ArcadeMap {
   private locked = false;
   private readonly tooltip: CoreMapTooltip;
   private readonly frame: ReactorFrame;
+  private readonly coordinates?: DialCoordinates;
+  private readonly progress: SVGCircleElement | null;
 
   constructor(snapshot: CanduSnapshot, private readonly select: (index: number) => void, private readonly toggle: (index: number) => void = () => {}, private readonly instantFuel = false) {
     this.snapshot = snapshot;
     this.tooltip = new CoreMapTooltip(this.element, instantFuel);
     this.selected = snapshot.core.channels[0]?.channelIndex ?? 0;
     this.element.className = "arcade-map";
+    this.element.style.setProperty("--dial-cell-size", `${dialCellSize}%`);
     this.element.setAttribute("role", "group");
     this.element.setAttribute("aria-label", "Core channels. Use arrow keys to inspect, Enter or R queues/removes. Double-click a channel to queue/remove.");
     const housing = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     housing.setAttribute("viewBox", "0 0 560 560"); housing.setAttribute("aria-hidden", "true"); housing.classList.add("arcade-vessel-art");
     this.element.append(housing); this.frame = new ReactorFrame(housing, true);
+    this.progress = housing.querySelector(".dial-progress");
+    if (instantFuel) this.coordinates = new DialCoordinates(housing, snapshot.core.channels);
     for (const channel of snapshot.core.channels) {
       const cell = document.createElement("button");
       cell.type = "button"; cell.dataset.channel = String(channel.channelIndex);
-      cell.style.left = `${10 + (channel.gridColumn + 1) / 24 * 80}%`;
-      cell.style.top = `${10 + (channel.gridRow + 1) / 24 * 80}%`;
+      cell.style.left = `${dialCellStart(channel.gridColumn)}%`;
+      cell.style.top = `${dialCellStart(channel.gridRow)}%`;
       cell.textContent = instantFuel ? "" : gridCoordinateLabel(channel);
       if (instantFuel) cell.dataset.alert = "false";
       this.cells.set(channel.channelIndex, cell); this.element.append(cell);
@@ -48,6 +54,9 @@ export class ArcadeMap {
     const refreshReadings = modeChanged || snapshot !== this.snapshot;
     if (modeChanged) this.element.dataset.mapMode = mode;
     if (modeChanged && this.instantFuel) this.element.setAttribute("aria-label", `${({ power: "Channel power", "bundle-power": "Maximum bundle power", ripple: "Ripple", burnup: "Burnup", "inlet-zones": "Inlet zone fill" })[mode]} map. Arrow keys inspect. Enter, Space, R or double-click queues fuel or removes a waiting order.`);
+    if (this.coordinates && (this.selected !== selected || modeChanged)) {
+      this.coordinates.select(snapshot.core.channels.find(channel => channel.channelIndex === selected));
+    }
     this.snapshot = snapshot; this.selected = selected; this.locked = locked;
     for (const channel of snapshot.core.channels) {
       const cell = this.cells.get(channel.channelIndex);
@@ -85,6 +94,9 @@ export class ArcadeMap {
       }
     }
     this.tooltip.update(snapshot, this.instantFuel ? this.readings : undefined);
+  }
+  showProgress(fraction: number): void {
+    if (this.progress) setAttribute(this.progress, "stroke-dashoffset", String(1000 - Math.round(fraction * 1000)));
   }
   focusSelected(): void { this.cells.get(this.selected)?.focus({ preventScroll: true }); }
   private readonly onClick = (event: MouseEvent): void => {

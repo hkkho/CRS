@@ -43,3 +43,16 @@ it("patches only affected time-map cells and refreshes readings on a new snapsho
   expect(cell(1).dataset.fuelState).toBe("");
   map.destroy();
 });
+
+it("aligns dial coordinates and step progress with the current selection and clock", () => {
+  const snapshot = createSnapshot();
+  const map = new ArcadeMap(snapshot, () => {}, () => {}, true);
+  const labels = () => [...map.element.querySelectorAll(".dial-labels .current")].map(node => node.textContent);
+  map.update(snapshot, 0, [], "power", false);
+  expect(labels()).toEqual(expect.arrayContaining(["A", "1"]));
+  map.update(snapshot, 23, [], "power", false);
+  expect(labels().sort()).toEqual(["2", "B"]);
+  map.showProgress(.25);
+  expect(map.element.querySelector(".dial-progress")?.getAttribute("stroke-dashoffset")).toBe("750");
+  map.destroy();
+});

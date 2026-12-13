@@ -71,7 +71,7 @@ try {
   const guide = launcher.getByRole('button', { name: 'Tutorial', exact: true });
   await start.waitFor(wait);
   assert.equal(await page.title(), title);
-  assert.equal(await launcher.getByRole('heading', { level: 1 }).innerText(), title);
+  assert.ok(await launcher.getByRole('heading', { level: 1, name: title, exact: true }).isVisible());
   assert.equal(await launcher.locator('.launcher-subtitle').innerText(), 'A Stylized Simulator demo made by ChatGPT and Gemini.');
   assert.equal(await launcher.getByRole('link', { name: /report an issue/i }).getAttribute('href'), 'https://github.com/hkkho/CRS/issues');
   assert.ok((await start.boundingBox()).y < (await guide.boundingBox()).y);

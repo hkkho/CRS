@@ -11,21 +11,21 @@ export const TUTORIAL_SEED = 1001;
 const candidates = [210, 211] as const;
 const lessons: readonly { title: string; map: TimeMapMode; trend?: DemoTrendMode; text: string }[] = [
   { title: "Read channel and bundle power", map: "power",
-    text: "The map tabs sit above the core. Select a channel on the Power map, or focus the map and use the arrow keys. Peak Channel in the top readout is the highest channel total in the core. A channel’s power sums its twelve bundles. Check the hottest bundle too, since it can approach its own limit first." },
+    text: "Select a channel on the Power map, then use the arrow keys to explore. The dial highlights its row and column. Compare your reading with Peak Channel, the highest total in the core. A channel’s power sums its twelve bundles. Check the hottest bundle too, since it can approach its own limit first." },
   { title: "Read ripple against the reference", map: "ripple",
     text: "The Ripple tab compares a channel’s power with its fixed time-average reference. At 100% it matches that reference. A channel below its reference may have room for fresh fuel, but check its absolute power and its neighbours too. The game awards operating points for keeping the highest ripple low." },
   { title: "Follow the outgoing fuel", map: "burnup",
     text: "Burnup is accumulated thermal energy per kilogram of heavy metal. The Burnup tab averages all twelve bundles. A move pushes eight bundles out in the channel’s flow direction and shifts the four retained bundles to new positions. Use the outgoing average to compare candidates. Each outgoing bundle scores its burnup in MWd/kg minus 6." },
   { title: "Read liquid-zone headroom", map: "inlet-zones", trend: "zones",
-    text: "The Inlet zones tab shows the inlet half, where six of the eight fresh bundles land. Avg. Zone Fill sits between Peak Channel and Score in the top readout. Check the individual gauges alongside the map for room to add water. The Zone fills trend below the gauges plots the core average and both ends of your selected channel." },
+    text: "The Inlet zones tab shows the inlet half, where six of the eight fresh bundles land. Compare Avg. Zone Fill with the individual gauges. A comfortable average can hide a nearly full zone. The Zone fills trend below the gauges plots the core average and both ends of your selected channel." },
   { title: "Read tilt, multiplication and poison", map: "power",
     text: "Global axial tilt shows which end carries more thermal flux. Positive means End B and negative means End A. Keff measures neutron multiplication. At 1 the neutron population is steady. Iodine decays into neutron-absorbing xenon, which changes reactivity and the power distribution as its concentration changes." },
   { title: "Check all four operating limits", map: "power",
     text: "Check the whole core before committing. The game checks the solved fuel batch and the half-day endpoint. Equality at a limit is allowed. In regular play, crossing a limit opens the Run ended dialog with the reason. Retry seed repeats that core and New core draws a different one. A rejected solve leaves the previous state available for inspection." },
   { title: "Compare two channels and refuel one", map: "burnup",
-    text: "Look for high outgoing burnup with room below the power limits. Check ripple and inlet zone fill. Fresh fuel can raise power in nearby channels too. Engineers and physicists use core models to assess predicted power and burnup distributions against plant limits. Compare the two channel cards, then use Queue fuel here and advance 12 hours. In regular play, Queue fuel is beside Selected Channel in the top readout." },
+    text: "Look for high outgoing burnup with room below the power limits. Check ripple and inlet zone fill. Fresh fuel can raise power in nearby channels too. Compare the two channel cards, then use Queue fuel here and advance 12 hours. In regular play, use Queue fuel in the Selected channel panel." },
   { title: "Review the solved result", map: "power", trend: "zones",
-    text: "Compare the starting and final readings. In Live trends, switch between Power and Zone fills to see each change over time. Under the map, Zone response to last fuel batch separates the immediate fuel move from the half-day endpoint. The score combines outgoing burnup minus fuel cost, zone balance, and operating points from ripple and tilt. Regular play advances automatically. Use Pause to inspect the core." },
+    text: "Compare the starting and final readings. In Live trends, switch between Power and Zone fills to see each change over time. Open Zone response to last fuel batch in Fuel orders to compare the immediate move with the half-day endpoint. The score combines outgoing burnup minus fuel cost, zone balance, and operating points from ripple and tilt. Regular play advances automatically. Use Pause to inspect the core." },
 ];
 const exercise = lessons.length - 2;
 const result = lessons.length - 1;

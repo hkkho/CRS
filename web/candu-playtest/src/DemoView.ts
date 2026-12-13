@@ -12,7 +12,6 @@ import { isRunTerminal, type CanduSnapshot } from "./protocol";
 import { channelLimit, channelWatts } from "./studio/powerReadings";
 import { refuellingZoneReadings, renderTimeMapScale, timeMapCell, timeMapLegend, timeZoneLabel, zoneDisplayOrder, type TimeMapMode } from "./timeMapPresentation";
 import { nextTabIndex, zoneAlert } from "./demoPresentation";
-import "./arcade.css";
 import "./demo.css";
 
 const maps = [["power", "Power"], ["bundle-power", "Max bundle power"], ["ripple", "Ripple"], ["burnup", "Burnup"], ["inlet-zones", "Inlet zones"], ["fuel-history", "Fuelling history"]] as const;
@@ -51,7 +50,7 @@ export class DemoView {
   constructor(parent: HTMLElement, seed: number, private readonly leave: () => void, restore?: Promise<RunSave>,
     onStart?: () => void, customPhysics?: CustomPhysics, readonly isTutorial = false) {
     this.element.className = "reactor-arcade reactor-demo";
-    this.element.innerHTML = `<header><div><p class="arcade-kicker">CRS / TIME BASED</p><span data-live>Preparing core…</span><h1>Reactor Simulator</h1></div><nav aria-label="Time based controls">
+    this.element.innerHTML = `<header><i class="station-symbol" aria-hidden="true"></i><div class="station-name"><p class="arcade-kicker">CRS / TIME BASED</p><h1>Reactor Simulator</h1></div><div class="station-status"><span data-live>Preparing core…</span><span data-core-id></span></div><nav aria-label="Time based controls">
       <div class="demo-playback" role="group" aria-label="Playback">
         <button type="button" data-action="slow" aria-label="0.5× speed (10 seconds per half-day)" aria-pressed="false" title="0.5× · 10 seconds per half-day. Press again for normal speed.">0.5×</button>
         <button type="button" data-action="pause" aria-label="Resume" title="Resume">
@@ -62,8 +61,21 @@ export class DemoView {
         </button>
         <button type="button" data-action="fast" aria-label="1.5× speed (5 seconds per half-day)" aria-pressed="false" title="1.5× · 5 seconds per half-day. Press again for normal speed.">1.5×</button>
       </div><button data-action="leave">Main screen</button></nav></header>
-      <div class="demo-hud"><div><span>SIMULATION TIME</span><strong data-day>Day 0 · 00:00</strong></div><div><span>PEAK CHANNEL</span><strong data-peak>—</strong></div><div class="demo-zone-mean"><span>AVG. ZONE FILL</span><strong data-zone-mean>—</strong><small data-zone-risk></small></div><div><span>SCORE</span><strong data-score>0</strong><small data-score-rate></small></div><div class="demo-selected-hud"><div><span>SELECTED CHANNEL <b data-selected-channel>—</b></span><strong><b data-power>—</b> <small>kW</small></strong><span data-channel-limit></span><span data-selected-zone hidden></span></div><button class="arcade-primary" data-action="fuel">Queue fuel</button></div></div>
-      <progress class="demo-clock" max="1" value="0" aria-label="Time step progress"></progress>
+      <div class="station-layout">
+      <aside class="demo-hud" aria-label="Run and fuel controls">
+        <div class="station-time"><span>Simulation time</span><strong data-day></strong>
+          <progress class="demo-clock" max="1" value="0" aria-label="Time step progress"></progress></div>
+        <div><span>Peak channel</span><strong data-peak></strong></div>
+        <div class="demo-zone-mean"><span>Avg. zone fill</span><strong data-zone-mean></strong><small data-zone-risk></small></div>
+        <div class="station-score"><span>Score</span><strong data-score>0</strong><small data-score-rate></small></div>
+        <div class="demo-selected-hud">
+          <div><span>Selected channel</span><b data-selected-channel></b></div>
+          <div><strong><b data-power></b> <small>kW</small></strong><span data-channel-limit></span></div>
+          <span data-selected-zone hidden></span>
+          <button class="arcade-primary" data-action="fuel">Queue fuel</button>
+        </div>
+        <div class="demo-command-deck" aria-label="Fuel orders"><div><span class="demo-deck-label">FUEL ORDERS</span><strong data-fuel-queue>Queue empty</strong></div><p data-fuel-eta></p><p data-fuel-receipt role="status"></p><p data-message role="status"></p></div>
+      </aside>
       <section class="demo-workspace"><div class="demo-core"><div class="demo-map-heading">
         <div class="demo-tabs demo-map-tabs" role="tablist" aria-label="Core map">${maps.map(([mode, label]) => `
           <button type="button" role="tab" id="demo-map-${mode}" data-action="map" data-map-tab="${mode}" aria-controls="${mode === "fuel-history" ? "demo-history-panel" : "demo-map-panel"}" aria-selected="${mode === this.mapMode}" tabindex="${mode === this.mapMode ? 0 : -1}">${label}</button>`).join("")}</div></div>
@@ -74,16 +86,20 @@ export class DemoView {
           <p>Latest fuelling in this game. Score is the net points from that channel’s last fuel move; ongoing ripple and tilt points are separate.</p>
           <div class="demo-history-scroll" tabindex="0" role="region" aria-label="Channel fuelling history"><table><thead><tr><th scope="col">Channel</th><th scope="col">Last fuelled</th><th scope="col">Score (pts)</th></tr></thead><tbody data-fuel-history></tbody></table></div>
         </div>
-        <div class="demo-command-deck" aria-label="Fuel orders"><div><span class="demo-deck-label">FUEL ORDERS</span><strong data-fuel-queue>Queue empty</strong></div><p data-fuel-eta></p><p data-fuel-receipt role="status"></p><p data-message role="status"></p></div><p class="demo-queue-key"><span>Yellow inset: waiting</span> &middot; <span>Blue inset: submitted</span> &middot; White outline: selected</p><p class="demo-controls"><kbd>Arrows</kbd> Inspect <kbd>Enter</kbd> Queue or remove <span data-gamepad-hint hidden><kbd>D-pad</kbd> Inspect <kbd>Bottom button</kbd> Queue or remove <kbd>Shoulders</kbd> Change map <kbd>Start</kbd> Pause</span></p></div>
+        <p class="demo-queue-key"><span>Waiting</span><span>Submitted</span><span>Selected</span></p><p class="demo-controls"><kbd>Arrows</kbd> Inspect <kbd>Enter</kbd> Queue or remove <span data-gamepad-hint hidden><kbd>D-pad</kbd> Inspect <kbd>Bottom button</kbd> Queue or remove <kbd>Shoulders</kbd> Change map <kbd>Start</kbd> Pause</span></p></div>
         <div class="demo-readout">
           <section class="demo-zones" aria-label="14 liquid zone levels"><h2>Liquid zones <small>14 levels</small></h2>
             <div class="demo-zone-grid">${zoneDisplayOrder.map((id, i) => `<div class="demo-zone" data-zone="${id}"><span>Z${i + 1}</span><div class="demo-zone-track"><i></i></div><strong>—</strong><small>—</small></div>`).join("")}</div>
           </section>
           <div class="demo-retry"><button type="button" data-action="retry">Retry seed</button><button type="button" data-action="new">New core</button><button type="button" data-action="result" hidden>Run result</button></div>
         </div>
-      </section>
+      </section></div>
       <dialog class="demo-end-dialog" aria-labelledby="demo-end-title" aria-describedby="demo-end-reason">
         <h2 id="demo-end-title">Run ended</h2><p id="demo-end-reason"></p>
+        <dl class="station-result">
+          <div><dt>Final score</dt><dd data-final-score></dd></div>
+          <div><dt>Simulation time</dt><dd data-final-day></dd></div>
+        </dl>
         <p data-restart-status role="status"></p>
         <div class="demo-end-actions">
           <button type="button" class="arcade-primary" data-action="retry-ended" autofocus>Retry seed</button>
@@ -162,6 +178,7 @@ export class DemoView {
     this.element.dataset.solving = String(loop.busy);
     this.element.dataset.running = String(loop.running);
     this.field<HTMLProgressElement>("progress").value = loop.dayProgress;
+    this.text("[data-core-id]", snapshot.shift ? `Seed ${snapshot.shift.seed}` : "");
     this.text("[data-live]", !loop.isReady ? "Preparing core…" : ended ? "Final core" : this.tutorial
       ? loop.busy ? "Calculating…" : "Tutorial · paused" : !loop.running ? "Paused" : "Live power");
     const minutes = Math.floor(loop.playbackDay * 24 * 60);
@@ -218,6 +235,7 @@ export class DemoView {
       this.map = new ArcadeMap(snapshot, index => { this.selected = index; this.render(); }, index => this.editFuel(index), true);
       this.field("[data-map]").append(this.map.element);
     }
+    this.map.showProgress(loop.dayProgress);
     if (this.legendMode !== this.mapMode) {
       renderTimeMapScale(this.field("[data-scale]"), this.mapMode);
       this.legendMode = this.mapMode;
@@ -247,7 +265,10 @@ export class DemoView {
       if (this.endDialog.open) this.closeEndDialog();
       return;
     }
-    this.text("#demo-end-reason", this.loop.snapshot.runEndReason || "The run reached its end.");
+    const snapshot = this.loop.snapshot;
+    this.text("[data-final-score]", snapshot.scoreTotal.toFixed(1));
+    this.text("[data-final-day]", shiftTime(Math.floor(snapshot.simulationTimeSeconds / 60)));
+    this.text("#demo-end-reason", snapshot.runEndReason || "The run reached its end.");
     if (this.started && !this.endPresented) this.showEndDialog();
   }
   private showEndDialog(): void {

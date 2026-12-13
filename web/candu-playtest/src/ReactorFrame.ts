@@ -1,3 +1,4 @@
+import { dialCellCenter, stationDial } from "./StationDial";
 import type { CanduChannelSnapshot, CanduSnapshot } from "./protocol";
 
 /** Original vector housing and selection frame. Published channels remain the input/state layer. */
@@ -10,12 +11,14 @@ export class ReactorFrame {
 
   constructor(private readonly svg: SVGSVGElement, private readonly arcade = false) {
     const ns = "http://www.w3.org/2000/svg", prefix = arcade ? "arcade-housing" : "studio-housing";
-    const defs = document.createElementNS(ns, "defs");
-    defs.innerHTML = `<linearGradient id="${prefix}-metal" x2=".7" y2="1"><stop stop-color="#d3d0ad"/><stop offset=".16" stop-color="#809385"/><stop offset=".4" stop-color="#344b4f"/><stop offset=".7" stop-color="#b2baa0"/><stop offset="1" stop-color="#385153"/></linearGradient><pattern id="${prefix}-grain" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 1H4" stroke="#e2e7ca" stroke-opacity=".1" stroke-width=".6"/></pattern><radialGradient id="${prefix}-well" cx=".4" cy=".3"><stop stop-color="#334b46"/><stop offset=".8" stop-color="#1b3437"/><stop offset="1" stop-color="#10262e"/></radialGradient>`;
-    svg.prepend(defs);
+    if (!arcade) {
+      const defs = document.createElementNS(ns, "defs");
+      defs.innerHTML = `<linearGradient id="${prefix}-metal" x2=".7" y2="1"><stop stop-color="#d3d0ad"/><stop offset=".16" stop-color="#809385"/><stop offset=".4" stop-color="#344b4f"/><stop offset=".7" stop-color="#b2baa0"/><stop offset="1" stop-color="#385153"/></linearGradient><pattern id="${prefix}-grain" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 1H4" stroke="#e2e7ca" stroke-opacity=".1" stroke-width=".6"/></pattern><radialGradient id="${prefix}-well" cx=".4" cy=".3"><stop stop-color="#334b46"/><stop offset=".8" stop-color="#1b3437"/><stop offset="1" stop-color="#10262e"/></radialGradient>`;
+      svg.prepend(defs);
+    }
     const housing = document.createElementNS(ns, "g"); housing.classList.add("reactor-housing");
     housing.setAttribute("aria-hidden", "true"); housing.setAttribute("pointer-events", "none");
-    housing.innerHTML = `      <circle cx="282" cy="284" r="273" fill="#04151d"/><circle cx="280" cy="280" r="269" fill="url(#${prefix}-metal)" stroke="#c3c9a4" stroke-width="1"/><circle cx="280" cy="280" r="254" fill="url(#${prefix}-well)" stroke="#0b2024" stroke-width="4"/><circle cx="280" cy="280" r="269" fill="url(#${prefix}-grain)"/><circle cx="280" cy="280" r="259" fill="none" stroke="#e6e2b3" stroke-opacity=".4" stroke-width=".8"/>
+    housing.innerHTML = arcade ? stationDial() : `      <circle cx="282" cy="284" r="273" fill="#04151d"/><circle cx="280" cy="280" r="269" fill="url(#${prefix}-metal)" stroke="#c3c9a4" stroke-width="1"/><circle cx="280" cy="280" r="254" fill="url(#${prefix}-well)" stroke="#0b2024" stroke-width="4"/><circle cx="280" cy="280" r="269" fill="url(#${prefix}-grain)"/><circle cx="280" cy="280" r="259" fill="none" stroke="#e6e2b3" stroke-opacity=".4" stroke-width=".8"/>
       ${Array.from({ length: 24 }, (_, i) => { const a = i * Math.PI / 12, x = 280 + Math.cos(a) * 262, y = 280 + Math.sin(a) * 262; return `<g transform="translate(${x.toFixed(2)} ${y.toFixed(2)}) rotate(${i * 15})"><path d="M-4-2l4-2 4 2v4l-4 2-4-2z" fill="#20353a" stroke="#c9cdae" stroke-width=".8"/><path d="M-2 0H2" stroke="#a4b396" stroke-width=".7"/></g>`; }).join("")}`;
     const channels = svg.querySelector('[data-field="channels"]');
     svg.insertBefore(housing, svg.querySelector(":scope > circle") ?? channels);
@@ -41,7 +44,7 @@ export class ReactorFrame {
   update(snapshot: CanduSnapshot, selected: number): void {
     const channel = snapshot.core.channels.find(c => c.channelIndex === selected);
     const position = (c: CanduChannelSnapshot) => this.arcade
-      ? { x: 56 + (c.gridColumn + 1.468) / 24 * 448, y: 56 + (c.gridRow + 1.468) / 24 * 448 }
+      ? { x: dialCellCenter(c.gridColumn), y: dialCellCenter(c.gridRow) }
       : { x: 70 + c.gridColumn * 20, y: 70 + c.gridRow * 20 };
     this.selection.style.display = channel ? "" : "none";
     if (channel) {
