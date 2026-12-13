@@ -62,16 +62,25 @@ export class CoreMapTooltip {
   private render(): void {
     const channel = this.snapshot?.core.channels.find(c => String(c.channelIndex) === this.active?.getAttribute("data-channel"));
     if (!channel || !this.snapshot || !this.active) { this.hide(); return; }
-    const outgoing = exitBurnup(this.snapshot, channel);
-    this.tip.textContent = this.instantFuel
+    const outgoing = this.instantFuel ? null : exitBurnup(this.snapshot, channel);
+    const content = this.instantFuel
       ? `${gridCoordinateLabel(channel)} · ${this.readings?.get(channel.channelIndex) ?? `${(channelWatts(this.snapshot, channel) / 1000).toFixed(0)} kW`}\n${this.active.getAttribute("data-fuel-state") === "submitted" ? "Fuel order submitted" : "Double-click to queue or remove a waiting order"}`
       : `${gridCoordinateLabel(channel)} · ${(channelWatts(this.snapshot, channel) / 1000).toFixed(0)} kW\nExit burnup ${outgoing === null ? "unavailable" : `${outgoing.toFixed(2)} MWd/kg`}\nClick to inspect · Double-click to queue/remove`;
+    if (!this.tip.hidden && this.tip.textContent === content && this.active.getAttribute("aria-describedby") === this.tip.id) return;
+    this.tip.textContent = content;
     this.active.setAttribute("aria-describedby", this.tip.id);
     this.tip.hidden = false;
     const cell = this.active.getBoundingClientRect();
     const size = this.tip.getBoundingClientRect();
-    this.tip.style.left = `${Math.max(8, Math.min(cell.right + 12, window.innerWidth - size.width - 8))}px`;
-    this.tip.style.top = `${Math.max(8, Math.min(cell.top, window.innerHeight - size.height - 8))}px`;
+    const maxLeft = window.innerWidth - size.width - 8;
+    const maxTop = window.innerHeight - size.height - 8;
+    const right = cell.right + 12, left = cell.left - size.width - 12;
+    // On phones neither side fits. Keep the inspected channel clear vertically.
+    const beside = right <= maxLeft || left >= 8;
+    const x = right <= maxLeft ? right : left >= 8 ? left : cell.left - size.width / 2;
+    const y = beside ? cell.top : cell.bottom + 12 <= maxTop ? cell.bottom + 12 : cell.top - size.height - 12;
+    this.tip.style.left = `${Math.max(8, Math.min(x, maxLeft))}px`;
+    this.tip.style.top = `${Math.max(8, Math.min(y, maxTop))}px`;
   }
   private readonly leave = (): void => { this.keep(); this.timer = setTimeout(this.hide, 140); };
   private readonly onPointerDown = (event: Event): void => { this.touchInput = (event as PointerEvent).pointerType === "touch"; if (this.touchInput) this.hide(); };

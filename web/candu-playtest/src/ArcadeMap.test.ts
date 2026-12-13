@@ -19,3 +19,27 @@ it("keeps spatial keyboard selection and planned markings separate, and locks in
   expect(first.disabled).toBe(true);
   map.destroy(); map.element.remove();
 });
+
+it("patches only affected time-map cells and refreshes readings on a new snapshot or mode", () => {
+  const snapshot = createSnapshot();
+  const map = new ArcadeMap(snapshot, () => {}, () => {}, true);
+  const cell = (index: number) => map.element.querySelector<HTMLButtonElement>(`[data-channel="${index}"]`)!;
+  map.update(snapshot, 0, [], "power", false);
+  const observer = new MutationObserver(() => {});
+  observer.observe(map.element, { attributes: true, subtree: true });
+  map.update(snapshot, 1, [1], "power", false, new Set([1]));
+  const changed = observer.takeRecords().map(record => record.target).filter(node => node instanceof HTMLButtonElement);
+  observer.disconnect();
+  expect(new Set(changed)).toEqual(new Set([cell(0), cell(1)]));
+  expect(cell(1).getAttribute("aria-label")).toContain("Fuel waiting");
+  expect(cell(1).tabIndex).toBe(0);
+  map.update(snapshot, 1, [1], "burnup", false);
+  expect(cell(1).getAttribute("aria-label")).toContain("Burnup");
+  expect(cell(1).dataset.fuelState).toBe("submitted");
+  const next = createSnapshot();
+  next.core.channels[1].averageBurnupMwdPerKg = 4;
+  map.update(next, 1, [], "burnup", false);
+  expect(cell(1).getAttribute("aria-label")).toContain("4.00 MWd/kg");
+  expect(cell(1).dataset.fuelState).toBe("");
+  map.destroy();
+});

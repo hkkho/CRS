@@ -51,7 +51,7 @@ export class DemoView {
   constructor(parent: HTMLElement, seed: number, private readonly leave: () => void, restore?: Promise<RunSave>,
     onStart?: () => void, customPhysics?: CustomPhysics, readonly isTutorial = false) {
     this.element.className = "reactor-arcade reactor-demo";
-    this.element.innerHTML = `<header><div><p class="arcade-kicker">CRS / TIME BASED</p><h1>Reactor Simulator</h1></div><nav aria-label="Time based controls">
+    this.element.innerHTML = `<header><div><p class="arcade-kicker">CRS / TIME BASED</p><span data-live>Preparing core…</span><h1>Reactor Simulator</h1></div><nav aria-label="Time based controls">
       <div class="demo-playback" role="group" aria-label="Playback">
         <button type="button" data-action="slow" aria-label="0.5× speed (10 seconds per half-day)" aria-pressed="false" title="0.5× · 10 seconds per half-day. Press again for normal speed.">0.5×</button>
         <button type="button" data-action="pause" aria-label="Resume" title="Resume">
@@ -66,8 +66,7 @@ export class DemoView {
       <progress class="demo-clock" max="1" value="0" aria-label="Time step progress"></progress>
       <section class="demo-workspace"><div class="demo-core"><div class="demo-map-heading">
         <div class="demo-tabs demo-map-tabs" role="tablist" aria-label="Core map">${maps.map(([mode, label]) => `
-          <button type="button" role="tab" id="demo-map-${mode}" data-action="map" data-map-tab="${mode}" aria-controls="${mode === "fuel-history" ? "demo-history-panel" : "demo-map-panel"}" aria-selected="${mode === this.mapMode}" tabindex="${mode === this.mapMode ? 0 : -1}">${label}</button>`).join("")}</div>
-        <span data-live>Preparing core…</span></div>
+          <button type="button" role="tab" id="demo-map-${mode}" data-action="map" data-map-tab="${mode}" aria-controls="${mode === "fuel-history" ? "demo-history-panel" : "demo-map-panel"}" aria-selected="${mode === this.mapMode}" tabindex="${mode === this.mapMode ? 0 : -1}">${label}</button>`).join("")}</div></div>
         <div id="demo-map-panel" role="tabpanel" aria-labelledby="demo-map-power">
           <div class="arcade-map-scroll" data-map></div><div class="demo-map-scale" data-scale role="group"></div><p class="arcade-legend" data-legend></p>
         </div>

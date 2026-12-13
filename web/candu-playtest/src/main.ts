@@ -53,6 +53,7 @@ function readCheckpoint(): { seed: number; id?: string; customPhysics?: CustomPh
 
 function closeGame(): void {
   unsubscribe();
+  if (game) document.body.append(updates.element);
   game?.destroy();
   game = undefined;
   activePhysics = undefined;
@@ -96,6 +97,7 @@ function openGame(coreSeed: number, id?: string, restored = false, customPhysics
   }, restore, () => {
     try { sessionStorage.removeItem(checkpointKey); } catch { /* The run can still start. */ }
   }, customPhysics, guided);
+  game.element.append(updates.element);
   unsubscribe = game.subscribe(() => renderVersion());
   renderVersion();
 }
@@ -110,10 +112,6 @@ resume.addEventListener("click", () => {
   const saved = readCheckpoint();
   if (saved) openGame(saved.seed, saved.id, true, saved.customPhysics);
 });
-const saved = readCheckpoint();
-if (saved) openGame(saved.seed, saved.id, true, saved.customPhysics);
-else showLauncher();
-
 const updates = new GameUpdateView({
   get snapshot() { return game?.snapshot; },
   get isPending() { return game?.isTutorial; },
@@ -126,5 +124,9 @@ const updates = new GameUpdateView({
     sessionStorage.setItem(checkpointKey, JSON.stringify({ seed: coreSeed, id: run?.id, customPhysics }));
   }) ?? Promise.resolve();
 });
+const saved = readCheckpoint();
+if (saved) openGame(saved.seed, saved.id, true, saved.customPhysics);
+else showLauncher();
+
 void updates.initialize(import.meta.env.BASE_URL, import.meta.env.PROD);
-window.addEventListener("beforeunload", () => { updates.destroy(); closeGame(); }, { once: true });
+window.addEventListener("beforeunload", () => { closeGame(); updates.destroy(); }, { once: true });

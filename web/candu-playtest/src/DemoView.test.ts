@@ -133,6 +133,9 @@ it("queues fuel without blocking the map, shows all zones and never advertises s
     expect(view.element.querySelector('.arcade-map')?.getAttribute('data-map-mode')).toBe(value);
     expect(view.element.querySelector('[data-legend]')?.textContent).toContain(value === "power" ? "Channel power (kW)" : value === "inlet-zones" ? "Inlet zone fill (%)" : value === "ripple" ? "Ripple" : "Average channel burnup");
   }
+  // Return to a different map so the inspected reading must actually change.
+  tabs[3].click();
+  expect(cell.getAttribute("aria-label")).toContain("Burnup");
   tabs[5].click();
   const historyRow = view.element.querySelector("[data-fuel-history] tr");
   const writeCellAttribute = vi.spyOn(cell, "setAttribute");
@@ -140,7 +143,7 @@ it("queues fuel without blocking the map, shows all zones and never advertises s
   expect(writeCellAttribute).not.toHaveBeenCalled();
   expect(view.element.querySelector("[data-fuel-history] tr")).toBe(historyRow);
   tabs[0].click();
-  expect(writeCellAttribute).toHaveBeenCalled();
+  expect(cell.getAttribute("aria-label")).toContain("6600 kW");
   writeCellAttribute.mockRestore();
   tabs[0].focus();
   for (const [key, index] of [["ArrowRight", 1], ["End", 5], ["ArrowRight", 0], ["ArrowLeft", 5], ["Home", 0]] as const) {

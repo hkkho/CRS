@@ -45,3 +45,21 @@ it("bounds zoom, preserves selection, and returns to fit without reactor command
   expect(canvas.querySelector('[aria-pressed="true"]')).not.toBeNull();
   zoom.destroy(); expect(document.querySelector('.core-map-zoom')).toBeNull();
 });
+
+it("keeps the focused channel clear when a tooltip cannot fit beside it", () => {
+  const map = document.createElement("div");
+  const cell = document.createElement("button");
+  cell.dataset.channel = "0";
+  map.append(cell);
+  document.body.append(map);
+  const tooltip = new CoreMapTooltip(map, true);
+  const tip = document.querySelector<HTMLElement>('[role="tooltip"]')!;
+  const center = window.innerWidth / 2;
+  cell.getBoundingClientRect = () => new DOMRect(center, 200, 12, 12);
+  tip.getBoundingClientRect = () => new DOMRect(0, 0, window.innerWidth - 16, 80);
+  tooltip.update(createSnapshot());
+  cell.focus();
+  expect(tip.style.left).toBe("8px");
+  expect(parseFloat(tip.style.top)).toBeGreaterThan(cell.getBoundingClientRect().bottom);
+  tooltip.destroy();
+});

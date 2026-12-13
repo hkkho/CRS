@@ -1,3 +1,4 @@
+import { setAttribute } from "./studio/domPatch";
 import { ReactorFrame } from "./ReactorFrame";
 import { CoreMapTooltip, channelTooltip } from "./CoreMapInteraction";
 import type { CanduSnapshot } from "./protocol";
@@ -10,6 +11,7 @@ import { channelColorMinimum, channelLimit, channelWatts, powerColor, powerBand,
 export class ArcadeMap {
   readonly element = document.createElement("div");
   private readonly cells = new Map<number, HTMLButtonElement>();
+  private readonly readings = new Map<number, string>();
   private snapshot: CanduSnapshot;
   private selected: number;
   private locked = false;
@@ -32,6 +34,7 @@ export class ArcadeMap {
       cell.style.left = `${10 + (channel.gridColumn + 1) / 24 * 80}%`;
       cell.style.top = `${10 + (channel.gridRow + 1) / 24 * 80}%`;
       cell.textContent = instantFuel ? "" : gridCoordinateLabel(channel);
+      if (instantFuel) cell.dataset.alert = "false";
       this.cells.set(channel.channelIndex, cell); this.element.append(cell);
     }
     this.element.addEventListener("click", this.onClick);
@@ -41,39 +44,47 @@ export class ArcadeMap {
   update(snapshot: CanduSnapshot, selected: number, planned: readonly number[], mode: TimeMapMode, locked: boolean,
     waiting?: ReadonlySet<number>): void {
     this.frame.update(snapshot, selected);
-    const readings = new Map<number, string>();
-    this.element.dataset.mapMode = mode;
-    if (this.instantFuel) this.element.setAttribute("aria-label", `${({ power: "Channel power", "bundle-power": "Maximum bundle power", ripple: "Ripple", burnup: "Burnup", "inlet-zones": "Inlet zone fill" })[mode]} map. Arrow keys inspect. Enter, Space, R or double-click queues fuel or removes a waiting order.`);
+    const modeChanged = this.element.dataset.mapMode !== mode;
+    const refreshReadings = modeChanged || snapshot !== this.snapshot;
+    if (modeChanged) this.element.dataset.mapMode = mode;
+    if (modeChanged && this.instantFuel) this.element.setAttribute("aria-label", `${({ power: "Channel power", "bundle-power": "Maximum bundle power", ripple: "Ripple", burnup: "Burnup", "inlet-zones": "Inlet zone fill" })[mode]} map. Arrow keys inspect. Enter, Space, R or double-click queues fuel or removes a waiting order.`);
     this.snapshot = snapshot; this.selected = selected; this.locked = locked;
     for (const channel of snapshot.core.channels) {
       const cell = this.cells.get(channel.channelIndex);
       if (!cell) continue;
-      const queued = planned.includes(channel.channelIndex);
-      cell.dataset.planned = String(queued);
-      cell.setAttribute("aria-pressed", String(selected === channel.channelIndex));
-      cell.tabIndex = selected === channel.channelIndex ? 0 : -1;
-      cell.disabled = locked;
-      const power = channelWatts(snapshot, channel);
-      const presentation = this.instantFuel ? timeMapCell(snapshot, channel, mode) : undefined;
-      cell.style.background = presentation ? presentation.background : mode === "power" ? powerColor(power, channelColorMinimum(snapshot), channelLimit(snapshot))
-        : burnupColor(channel.averageBurnupMwdPerKg);
+      const index = channel.channelIndex;
+      const queued = planned.includes(index);
+      const active = selected === index;
+      setAttribute(cell, "data-planned", String(queued));
+      setAttribute(cell, "aria-pressed", String(active));
+      setAttribute(cell, "tabindex", active ? "0" : "-1");
+      if (cell.disabled !== locked) cell.disabled = locked;
       if (this.instantFuel) {
-        const waitingOrder = waiting?.has(channel.channelIndex);
-        cell.dataset.fuelState = waitingOrder ? "waiting" : queued ? "submitted" : "";
-        cell.dataset.alert = "false";
-        cell.dataset.demoAlert = mode === "power" ? demoPowerAlert(power) : "normal";
-        const reading = presentation!.reading;
-        readings.set(channel.channelIndex, reading);
+        const waitingOrder = waiting?.has(index);
+        const fuelState = waitingOrder ? "waiting" : queued ? "submitted" : "";
+        if (!refreshReadings && cell.dataset.fuelState === fuelState) continue;
+        const power = channelWatts(snapshot, channel);
+        // Selection and queue changes reuse the current immutable snapshot.
+        if (refreshReadings) {
+          const { background, reading } = timeMapCell(snapshot, channel, mode);
+          if (cell.style.background !== background) cell.style.background = background;
+          this.readings.set(index, reading);
+          setAttribute(cell, "data-demo-alert", mode === "power" ? demoPowerAlert(power) : "normal");
+        }
+        setAttribute(cell, "data-fuel-state", fuelState);
+        const reading = this.readings.get(index);
         const order = waitingOrder ? "Fuel waiting. Double-click or press Enter to remove the order."
           : queued ? "Fuel order submitted." : channel.canRefuel === false ? "Cannot refuel." : "Double-click or press Enter to queue fuel.";
-        cell.setAttribute("aria-label", `${gridCoordinateLabel(channel)} · ${reading}. ${mode === "power" && power > 7_000_000 ? "Critical power. " : mode === "power" && power > 6_500_000 ? "High power. " : ""}${order}`);
+        setAttribute(cell, "aria-label", `${gridCoordinateLabel(channel)} · ${reading}. ${mode === "power" && power > 7_000_000 ? "Critical power. " : mode === "power" && power > 6_500_000 ? "High power. " : ""}${order}`);
       } else {
-        // Detailed bundle/burnup tooltips are unnecessary on every demo frame.
+        const power = channelWatts(snapshot, channel);
+        cell.style.background = mode === "power" ? powerColor(power, channelColorMinimum(snapshot), channelLimit(snapshot))
+          : burnupColor(channel.averageBurnupMwdPerKg);
         cell.dataset.alert = String(mode === "power" && powerBand(power, channelColorMinimum(snapshot), channelLimit(snapshot)) === "extreme");
-        cell.setAttribute("aria-label", `${queued ? "In fuel plan. " : ""}${cell.dataset.alert === "true" ? "Very high power. " : ""}${channelTooltip(snapshot, channel)}`);
+        setAttribute(cell, "aria-label", `${queued ? "In fuel plan. " : ""}${cell.dataset.alert === "true" ? "Very high power. " : ""}${channelTooltip(snapshot, channel)}`);
       }
     }
-    this.tooltip.update(snapshot, this.instantFuel ? readings : undefined);
+    this.tooltip.update(snapshot, this.instantFuel ? this.readings : undefined);
   }
   focusSelected(): void { this.cells.get(this.selected)?.focus({ preventScroll: true }); }
   private readonly onClick = (event: MouseEvent): void => {
