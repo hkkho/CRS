@@ -1,3 +1,4 @@
+import { fuelRail, keyIcon } from "./StationArt";
 import { ArcadeMap } from "./ArcadeMap";
 import { createCanduPlaytestBridge } from "./bridge";
 import { DemoTrends } from "./DemoTrends";
@@ -60,7 +61,7 @@ export class DemoView {
           </svg>
         </button>
         <button type="button" data-action="fast" aria-label="1.5× speed (5 seconds per half-day)" aria-pressed="false" title="1.5× · 5 seconds per half-day. Press again for normal speed.">1.5×</button>
-      </div><button data-action="leave">Main screen</button></nav></header>
+      </div><button data-action="leave">${keyIcon("home")}Main screen</button></nav></header>
       <div class="station-layout">
       <aside class="demo-hud" aria-label="Run and fuel controls">
         <div class="station-time"><span>Simulation time</span><strong data-day></strong>
@@ -72,13 +73,13 @@ export class DemoView {
           <div><span>Selected channel</span><b data-selected-channel></b></div>
           <div><strong><b data-power></b> <small>kW</small></strong><span data-channel-limit></span></div>
           <span data-selected-zone hidden></span>
-          <button class="arcade-primary" data-action="fuel">Queue fuel</button>
+          <button class="arcade-primary" data-action="fuel">${keyIcon("queue")}Queue fuel</button>
         </div>
-        <div class="demo-command-deck" aria-label="Fuel orders"><div><span class="demo-deck-label">FUEL ORDERS</span><strong data-fuel-queue>Queue empty</strong></div><p data-fuel-eta></p><p data-fuel-receipt role="status"></p><p data-message role="status"></p></div>
+        <div class="demo-command-deck" aria-label="Fuel orders">${fuelRail()}<div><span class="demo-deck-label">FUEL ORDERS</span><strong data-fuel-queue>Queue empty</strong></div><p data-fuel-eta></p><p data-fuel-receipt role="status"></p><p data-message role="status"></p></div>
       </aside>
       <section class="demo-workspace"><div class="demo-core"><div class="demo-map-heading">
         <div class="demo-tabs demo-map-tabs" role="tablist" aria-label="Core map">${maps.map(([mode, label]) => `
-          <button type="button" role="tab" id="demo-map-${mode}" data-action="map" data-map-tab="${mode}" aria-controls="${mode === "fuel-history" ? "demo-history-panel" : "demo-map-panel"}" aria-selected="${mode === this.mapMode}" tabindex="${mode === this.mapMode ? 0 : -1}">${label}</button>`).join("")}</div></div>
+          <button type="button" role="tab" id="demo-map-${mode}" data-action="map" data-map-tab="${mode}" aria-controls="${mode === "fuel-history" ? "demo-history-panel" : "demo-map-panel"}" aria-selected="${mode === this.mapMode}" tabindex="${mode === this.mapMode ? 0 : -1}">${keyIcon(mode)}${label}</button>`).join("")}</div></div>
         <div id="demo-map-panel" role="tabpanel" aria-labelledby="demo-map-power">
           <div class="arcade-map-scroll" data-map></div><div class="demo-map-scale" data-scale role="group"></div><p class="arcade-legend" data-legend></p>
         </div>
@@ -91,7 +92,7 @@ export class DemoView {
           <section class="demo-zones" aria-label="14 liquid zone levels"><h2>Liquid zones <small>14 levels</small></h2>
             <div class="demo-zone-grid">${zoneDisplayOrder.map((id, i) => `<div class="demo-zone" data-zone="${id}"><span>Z${i + 1}</span><div class="demo-zone-track"><i></i></div><strong>—</strong><small>—</small></div>`).join("")}</div>
           </section>
-          <div class="demo-retry"><button type="button" data-action="retry">Retry seed</button><button type="button" data-action="new">New core</button><button type="button" data-action="result" hidden>Run result</button></div>
+          <div class="demo-retry"><button type="button" data-action="retry">${keyIcon("retry")}Retry seed</button><button type="button" data-action="new">${keyIcon("core")}New core</button><button type="button" data-action="result" hidden>Run result</button></div>
         </div>
       </section></div>
       <dialog class="demo-end-dialog" aria-labelledby="demo-end-title" aria-describedby="demo-end-reason">
@@ -102,9 +103,9 @@ export class DemoView {
         </dl>
         <p data-restart-status role="status"></p>
         <div class="demo-end-actions">
-          <button type="button" class="arcade-primary" data-action="retry-ended" autofocus>Retry seed</button>
-          <button type="button" data-action="new-ended">New core</button>
-          <button type="button" data-action="leave-ended">Main screen</button>
+          <button type="button" class="arcade-primary" data-action="retry-ended" autofocus>${keyIcon("retry")}Retry seed</button>
+          <button type="button" data-action="new-ended">${keyIcon("core")}New core</button>
+          <button type="button" data-action="leave-ended">${keyIcon("home")}Main screen</button>
         </div>
       </dialog>`;
     this.field(".demo-retry").before(this.trends.element);
@@ -192,6 +193,9 @@ export class DemoView {
     const pendingFuel = loop.pendingFuel;
     const waiting = loop.waitingFuel.size, pending = pendingFuel.length;
     const unknown = loop.unconfirmedFuel.length;
+    const rail = this.field(".fuel-rail");
+    const state = pending > waiting ? "submitted" : waiting ? "waiting" : "idle";
+    if (rail.dataset.state !== state) rail.dataset.state = state;
     const queue = pending ? `${waiting} waiting · ${pending - waiting} submitted` : "";
     const unknownText = unknown ? `${unknown} with unknown result` : "";
     this.text("[data-fuel-queue]", [queue, unknownText].filter(Boolean).join(" · ") || "Queue empty");
@@ -226,7 +230,12 @@ export class DemoView {
     const removal = !this.tutorial && loop.waitingFuel.has(this.selected);
     const submitted = !removal && pendingFuel.includes(this.selected);
     const fuelLabel = removal ? "Remove order" : submitted && !this.tutorial ? "Order submitted" : "Queue fuel";
-    if (fuel.textContent !== fuelLabel) fuel.textContent = fuelLabel;
+    if (fuel.textContent !== fuelLabel) {
+      const icon = removal ? "remove" : submitted && !this.tutorial ? "submitted" : "queue";
+      fuel.innerHTML = keyIcon(icon);
+      fuel.append(fuelLabel);
+      fuel.dataset.order = icon;
+    }
     fuel.disabled = !this.started || (removal ? !loop.canRemoveFuel(this.selected)
       : !this.canQueue(this.selected) || !selected || selected.canRefuel === false || submitted);
     this.tutorial?.update(this.selected);

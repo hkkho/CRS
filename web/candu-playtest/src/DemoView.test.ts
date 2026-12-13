@@ -87,7 +87,7 @@ it("queues fuel without blocking the map, shows all zones and never advertises s
   expect(view.element.textContent).not.toContain("DEMO");
   expect(view.element.textContent).not.toContain("1 day / 5 sec");
   expect(view.element.querySelector("[data-day]")?.textContent).toMatch(/Day \d+ · \d\d:\d\d/);
-  expect(view.element.querySelectorAll(".demo-trends svg")).toHaveLength(2);
+  expect(view.element.querySelectorAll(".demo-trends svg[data-chart]")).toHaveLength(2);
   cell.click(); cell.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
   expect(view.element.querySelector('.demo-hud [data-power]')?.textContent).toBe("6600");
   const second = view.element.querySelector<HTMLButtonElement>('[data-channel="211"]')!;
@@ -100,6 +100,7 @@ it("queues fuel without blocking the map, shows all zones and never advertises s
   expect(cell.textContent).toBe(text); // No fabricated power response while solving.
   expect(cell.dataset.planned).toBe("true");
   expect(view.element.querySelector("[data-fuel-queue]")?.textContent).toBe("0 waiting · 2 submitted");
+  expect(view.element.querySelector(".fuel-rail")?.getAttribute("data-state")).toBe("submitted");
   expect(view.element.querySelector("dialog[open]")).toBeNull();
   expect(view.element.querySelector("[data-live]")?.textContent).toBe("Live power");
   expect(view.element.querySelectorAll("[data-zone]")).toHaveLength(14);

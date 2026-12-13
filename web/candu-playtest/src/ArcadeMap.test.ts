@@ -44,7 +44,7 @@ it("patches only affected time-map cells and refreshes readings on a new snapsho
   map.destroy();
 });
 
-it("aligns dial coordinates and step progress with the current selection and clock", () => {
+it("aligns straight, perpendicular rulers and step progress with selection and clock", () => {
   const snapshot = createSnapshot();
   const map = new ArcadeMap(snapshot, () => {}, () => {}, true);
   const labels = () => [...map.element.querySelectorAll(".dial-labels .current")].map(node => node.textContent);
@@ -52,6 +52,13 @@ it("aligns dial coordinates and step progress with the current selection and clo
   expect(labels()).toEqual(expect.arrayContaining(["A", "1"]));
   map.update(snapshot, 23, [], "power", false);
   expect(labels().sort()).toEqual(["2", "B"]);
+  const ruler = map.element.querySelector(".dial-labels")!;
+  const tick = (value: string) => [...ruler.querySelectorAll("text")].find(node => node.textContent === value)!;
+  expect(tick("A").getAttribute("x")).toBe(tick("B").getAttribute("x"));
+  expect(tick("1").getAttribute("y")).toBe(tick("2").getAttribute("y"));
+  expect(ruler.querySelector(".guide-x")?.getAttribute("transform")).toBe(`translate(${tick("2").getAttribute("x")} 0)`);
+  expect(ruler.querySelector(".guide-y")?.getAttribute("transform")).toBe(`translate(0 ${tick("B").getAttribute("y")})`);
+  expect(ruler.getAttribute("aria-hidden")).toBe("true");
   map.showProgress(.25);
   expect(map.element.querySelector(".dial-progress")?.getAttribute("stroke-dashoffset")).toBe("750");
   map.destroy();

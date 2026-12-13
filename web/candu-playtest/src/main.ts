@@ -1,3 +1,4 @@
+import { keyIcon, lakeshore } from "./StationArt";
 import { DemoView } from "./DemoView";
 import { TUTORIAL_SEED } from "./DemoTutorialView";
 import { CustomPhysicsView } from "./CustomPhysicsView";
@@ -19,16 +20,16 @@ let customView: CustomPhysicsView | undefined;
 
 const launcher = document.createElement("main");
 launcher.className = "reactor-launcher crs-launcher";
-launcher.innerHTML = `<section class="title-screen">
+launcher.innerHTML = `${lakeshore()}<section class="title-screen">
   <div class="station-brand"><i class="station-symbol" aria-hidden="true"></i> CRS <span>Reactor strategy</span></div>
   <div class="title-menu">
     <h1 aria-label="Candu Refuelling Simulator (CRS)">Candu <span>Refuelling Simulator</span></h1>
     <p class="title-intro">Keep the core in balance. Choose which channels to refuel as power shifts across the reactor.</p>
     <div class="launcher-actions">
-      <button data-action="demo" class="workspace-primary">Start game</button>
-      <button data-action="resume" hidden>Resume saved run</button>
-      <button data-action="tutorial">Tutorial</button>
-      <button data-action="custom">Custom physics</button>
+      <button data-action="demo" class="workspace-primary">${keyIcon("start")}Start game</button>
+      <button data-action="resume" hidden>${keyIcon("retry")}Resume saved run</button>
+      <button data-action="tutorial">${keyIcon("tutorial")}Tutorial</button>
+      <button data-action="custom">${keyIcon("custom")}Custom physics</button>
     </div>
     <div class="launcher-setup"><details><summary>Starting core</summary><label>Core seed<input data-field="seed" type="number" min="0" max="4294967295" step="1" required></label></details></div>
   </div>

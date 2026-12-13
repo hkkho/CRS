@@ -8,6 +8,14 @@
   content: ""; display: block; height: clamp(76px, 21vh, 178px); margin: 0 -24px 20px;
   background: var(--station) right 54% / cover; border-bottom: 3px solid var(--orange);
 }
+.station-cover { position: relative; overflow: hidden; background-image: url("./hall.webp"); background-position: center; }
+.game-loading-dialog[aria-busy=true] .station-cover::after {
+  content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 37%, #affff945 50%, transparent 63%);
+  animation: lamp-sweep 3.6s ease-in-out infinite;
+}
+@keyframes lamp-sweep { from { transform: translateX(-75%); } to { transform: translateX(75%); } }
+.game-loading-dialog[open], .demo-end-dialog[open] { animation: open-console .28s ease-out; }
+@keyframes open-console { from { opacity: 0; transform: translateY(12px); } }
 .game-loading-dialog h2, .demo-end-dialog h2 { margin: 0; font: 700 36px/1.1 var(--display); }
 .game-loading-dialog p, .demo-end-dialog p { color: #c8d4da; margin: 12px 0; }
 .game-loading-dialog progress { width: 100%; accent-color: var(--orange); }

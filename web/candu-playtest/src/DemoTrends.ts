@@ -1,3 +1,4 @@
+import { keyIcon } from "./StationArt";
 import { isRunTerminal, type CanduChannelSnapshot, type CanduSnapshot } from "./protocol";
 import { channelWatts } from "./studio/powerReadings";
 import { gridCoordinateLabel } from "./channelCoordinates";
@@ -8,6 +9,12 @@ const trendModes = ["power", "zones"] as const;
 export type DemoTrendMode = typeof trendModes[number];
 
 type Sample = { day: number; peak: number; powers: number[]; mean: number; zoneFills: number[] };
+type Trace = { values: number[]; marker: "circle" | "diamond" | "square" };
+const markers = {
+  circle: '<circle r="3.4"/>',
+  diamond: '<polygon points="0,-4.7 4.7,0 0,4.7 -4.7,0"/>',
+  square: '<rect x="-3.4" y="-3.4" width="6.8" height="6.8"/>',
+};
 const MAX_SAMPLES = 241;
 const SAMPLE_DAYS = .05;
 
@@ -28,8 +35,8 @@ export class DemoTrends {
     this.element.setAttribute("aria-label", "Live trend plots");
     this.element.innerHTML = `<h2>Live trends</h2>
       <div class="demo-tabs demo-trend-tabs" role="tablist" aria-label="Live trends">
-        <button type="button" id="demo-trend-power" role="tab" aria-selected="true" aria-controls="demo-trend-power-panel">Power</button>
-        <button type="button" id="demo-trend-zones" role="tab" aria-selected="false" aria-controls="demo-trend-zones-panel" tabindex="-1">Zone fills</button>
+        <button type="button" id="demo-trend-power" role="tab" aria-selected="true" aria-controls="demo-trend-power-panel">${keyIcon("chart")}Power</button>
+        <button type="button" id="demo-trend-zones" role="tab" aria-selected="false" aria-controls="demo-trend-zones-panel" tabindex="-1">${keyIcon("zones")}Zone fills</button>
       </div>
       <section class="demo-trend-card" id="demo-trend-power-panel" role="tabpanel" aria-labelledby="demo-trend-power" tabindex="0"><h3>Channel power <small>kW</small></h3><p class="demo-trend-key"><span class="trend-selected" data-trend-channel>Selected</span><span class="trend-peak">Core peak</span></p><svg data-chart="power" viewBox="0 0 260 180" role="img" aria-label="Selected channel and peak power history"></svg><p data-power-trend-reading></p></section>
       <section class="demo-trend-card" id="demo-trend-zones-panel" role="tabpanel" aria-labelledby="demo-trend-zones" tabindex="0" hidden><h3>Liquid-zone fill <small>%</small></h3><p class="demo-trend-key"><span class="trend-mean">Core average</span><span class="trend-end-a" data-trend-end-a></span><span class="trend-end-b" data-trend-end-b></span></p><svg data-chart="zones" viewBox="0 0 260 180" role="img" aria-label="Core average and selected channel End A and End B liquid zone history, with 10 and 90 percent limits"></svg><p data-zone-trend-reading></p><p class="demo-trend-note">Dashed lines: 10% / 90% limits</p></section>`;
@@ -98,7 +105,7 @@ export class DemoTrends {
         `${label}: ${latest.powers[selected]?.toFixed(0) ?? "—"} · Peak: ${latest.peak.toFixed(0)} kW`;
       const powerValues = this.samples.flatMap(s => [s.peak, s.powers[selected]]).filter(Number.isFinite);
       this.draw("power", Math.floor(Math.min(5000, ...powerValues) / 100) * 100, Math.ceil(Math.max(7100, ...powerValues) / 100) * 100,
-        [{ values: this.samples.map(s => s.peak), color: "#ffc262" }, { values: this.samples.map(s => s.powers[selected]), color: "#68ddff" }], [6500, 7100]);
+        [{ values: this.samples.map(s => s.peak), marker: "diamond" }, { values: this.samples.map(s => s.powers[selected]), marker: "circle" }], [6500, 7100]);
       return;
     }
 
@@ -110,30 +117,71 @@ export class DemoTrends {
       return Number.isFinite(fill) ? `${fill.toFixed(1)}%` : "—";
     };
     this.element.querySelector("[data-zone-trend-reading]")!.textContent = `${latest.mean.toFixed(1)}% core average · ${label} End A: ${zoneReading(endA)} · End B: ${zoneReading(endB)}`;
-    const zoneLines = [{ values: this.samples.map(s => s.mean), color: "#52efbc" }];
-    if (endA !== undefined) zoneLines.push({ values: this.samples.map(s => s.zoneFills[endA]), color: "#68ddff" });
-    if (endB !== undefined) zoneLines.push({ values: this.samples.map(s => s.zoneFills[endB]), color: "#ffc262" });
+    const zoneLines: Trace[] = [{ values: this.samples.map(s => s.mean), marker: "square" }];
+    if (endA !== undefined) zoneLines.push({ values: this.samples.map(s => s.zoneFills[endA]), marker: "circle" });
+    if (endB !== undefined) zoneLines.push({ values: this.samples.map(s => s.zoneFills[endB]), marker: "diamond" });
     this.draw("zones", 0, 100, zoneLines, [10, 90]);
   }
 
-  private draw(name: string, low: number, high: number, lines: { values: number[]; color: string }[], limits: number[]): void {
+  private draw(name: string, low: number, high: number, lines: Trace[], limits: number[]): void {
     const svg = this.element.querySelector<SVGSVGElement>(`[data-chart=${name}]`)!;
     const firstDay = this.samples[0].day, lastDay = this.samples.at(-1)!.day;
     const end = Math.max(firstDay + 1, lastDay);
     const x = (day: number) => 38 + (day - firstDay) / (end - firstDay) * 210;
     const y = (value: number) => 145 - (value - low) / (high - low) * 128;
-    const axis = [low, (low + high) / 2, high].map(value => `<path class="trend-grid" d="M38 ${y(value)}H248"/><text x="32" y="${y(value) + 3}" text-anchor="end">${value.toFixed(0)}</text>`).join("");
-    const thresholds = limits.map(value => `<path class="trend-limit" d="M38 ${y(value)}H248"/>`).join("");
-    const paths = lines.map(line => {
-      let penDown = false;
-      const path = line.values.map((value, i) => {
-        if (!Number.isFinite(value)) { penDown = false; return ""; }
-        const part = `${penDown ? "L" : "M"}${x(this.samples[i].day).toFixed(1)},${y(value).toFixed(1)}`;
-        penDown = true; return part;
-      }).join(" ");
-      const value = line.values.at(-1)!;
-      return `<path class="trend-line" stroke="${line.color}" d="${path}"/>${Number.isFinite(value) ? `<circle cx="${x(lastDay)}" cy="${y(value)}" r="3" fill="${line.color}"/>` : ""}`;
-    }).join("");
-    svg.innerHTML = `${axis}${thresholds}${paths}<text x="38" y="170">Day ${firstDay.toFixed(1)}</text><text x="248" y="170" text-anchor="end">${end.toFixed(1)}</text>`;
+    // Only rebuild the instrument when the scale or the visible series change.
+    const scale = [low, high, ...lines.map(line => line.marker)].join("/");
+    if (svg.dataset.scale !== scale) {
+      svg.dataset.scale = scale;
+      const axis = [low, (low + high) / 2, high].map(value =>
+        `<path class="trend-grid" d="M35 ${y(value)}H248"/><text x="30" y="${y(value) + 3}" text-anchor="end">${value.toFixed(0)}</text>`).join("");
+      const thresholds = limits.map(value => `<path class="trend-limit" d="M38 ${y(value)}H248"/>`).join("");
+      const primary = name === "power" ? "circle" : "square";
+      svg.innerHTML = `<defs>
+        <pattern id="grid-${name}" x="38" y="17" patternUnits="userSpaceOnUse" width="21" height="16">
+          <path d="M0 16V0H21" fill="none" stroke="#315461" stroke-width=".8"/>
+        </pattern>
+        <linearGradient id="wash-${name}" class="trace-${primary}" x1="0" x2="0" y1="0" y2="1">
+          <stop stop-color="currentColor" stop-opacity=".28"/><stop offset="1" stop-color="currentColor" stop-opacity=".015"/>
+        </linearGradient>
+      </defs>
+      <rect x="38" y="17" width="210" height="128" fill="url(#grid-${name})" stroke="#355361"/>
+      ${axis}${thresholds}
+      <path class="trend-wash" fill="url(#wash-${name})"/>
+      <path class="trend-cursor" d="M0 17V145"/>
+      ${lines.map(({marker}) => `<g class="trace-${marker}">
+        <path class="trend-line" stroke="currentColor"/>
+        <g class="trend-marker"><circle class="signal-halo" r="6"/>${markers[marker]}</g>
+      </g>`).join("")}
+      <text data-first x="38" y="166"></text><text data-last x="248" y="166" text-anchor="end"></text>`;
+    }
+    const currentX = x(lastDay).toFixed(1);
+    svg.querySelector(".trend-cursor")!.setAttribute("transform", `translate(${currentX} 0)`);
+    const paths = svg.querySelectorAll(".trend-line"), points = svg.querySelectorAll<SVGGElement>(".trend-marker");
+    lines.forEach(({values, marker}, index) => {
+      let start = "", last = "", path = "", area = "";
+      const shaded = marker === (name === "power" ? "circle" : "square");
+      // Close each segment separately, leaving missing samples blank.
+      const close = () => {
+        if (start && shaded) area += ` L${last},145 H${start} Z`;
+        start = "";
+      };
+      values.forEach((value, i) => {
+        if (!Number.isFinite(value)) { close(); return; }
+        last = x(this.samples[i].day).toFixed(1);
+        const part = `${start ? "L" : "M"}${last},${y(value).toFixed(1)}`;
+        if (!start) start = last;
+        path += (path ? " " : "") + part;
+        if (shaded) area += part;
+      });
+      close();
+      paths[index].setAttribute("d", path);
+      if (shaded) svg.querySelector(".trend-wash")!.setAttribute("d", area);
+      const value = values.at(-1)!;
+      points[index].style.display = Number.isFinite(value) ? "" : "none";
+      if (Number.isFinite(value)) points[index].setAttribute("transform", `translate(${currentX} ${y(value)})`);
+    });
+    svg.querySelector("[data-first]")!.textContent = `Day ${firstDay.toFixed(1)}`;
+    svg.querySelector("[data-last]")!.textContent = end.toFixed(1);
   }
 }

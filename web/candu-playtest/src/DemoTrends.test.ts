@@ -11,11 +11,13 @@ it("keeps bounded displayed history, changes channel traces, and resets on timel
   trends.update(snapshot, 0, 0); // Paused/held frames do not grow history.
   expect(trends.element.dataset.samples).toBe("1");
   trends.update(snapshot, .5, 0);
-  const previousPath = trends.element.querySelector('[data-chart=power] .trend-line:last-of-type')?.getAttribute("d");
+  const selectedTrace = trends.element.querySelector('[data-chart=power] .trace-circle .trend-line');
+  const previousPath = selectedTrace?.getAttribute("d");
   trends.update(snapshot, .5, 1);
   expect(trends.element.dataset.samples).toBe("2");
   expect(trends.element.querySelector('[data-power-trend-reading]')?.textContent).toContain("6200");
-  expect(trends.element.querySelector('[data-chart=power] .trend-line:last-of-type')?.getAttribute("d")).not.toBe(previousPath);
+  expect(trends.element.querySelector('[data-chart=power] .trace-circle .trend-line')).toBe(selectedTrace);
+  expect(selectedTrace?.getAttribute("d")).not.toBe(previousPath);
   for (let i = 1; i <= 260; i++) trends.update(snapshot, i, 1);
   expect(trends.element.dataset.samples).toBe("241");
   trends.update(snapshot, 0, 1);
@@ -79,4 +81,22 @@ it("switches both selected zone histories immediately, retaining the core averag
   trends.update(snapshot, .06, 2);
   expect(paths()).toEqual([original[0]]);
   expect(trends.element.querySelector("[data-zone-trend-reading]")?.textContent).toContain("End A: — · End B: —");
+});
+
+it("keeps gaps in the trace and shading when a reading is missing", () => {
+  const trends = new DemoTrends(), snapshot = createSnapshot();
+  const chart = trends.element.querySelector('[data-chart="power"]')!;
+  const sample = (day: number, watts: number) => {
+    snapshot.core.channels[0].powerWatts = watts;
+    trends.update(snapshot, day, 0);
+  };
+  sample(0, 5200000);
+  sample(.1, NaN);
+  const point = chart.querySelector<SVGGElement>(".trace-circle .trend-marker")!;
+  expect(point.style.display).toBe("none");
+  sample(.2, 5300000);
+  expect(point.style.display).toBe("");
+  expect(chart.querySelector(".trend-wash")?.getAttribute("d")?.match(/Z/g)).toHaveLength(2);
+  expect(chart.querySelector(".trace-circle .trend-line")?.getAttribute("d")?.match(/M/g)).toHaveLength(2);
+  expect(chart.innerHTML).not.toContain("NaN");
 });

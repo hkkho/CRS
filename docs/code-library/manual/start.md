@@ -4,7 +4,7 @@
 2. Press **Start** and inspect the core map and liquid-zone levels. Each simulated half-day takes 7.5 seconds to display when the next solution is ready. Choose **0.5×** for 10 seconds or **1.5×** for 5 seconds. Press the selected speed again to return to normal.
 3. Queue fuel when a channel needs it. Use **Pause** to inspect the core and edit waiting orders without advancing playback. Yellow insets mark waiting orders. Blue insets mark orders already submitted to the solver. **Retry seed** repeats the starting core and **New core** draws a different seed.
 
-The orange arc around the map tracks progress through the current half-day. The dial highlights the row and column of the selected channel. On wide screens, the selected channel and fuel orders sit to the left of the map. On narrow screens, they appear above it.
+The orange arc around the map tracks progress through the current half-day. The translucent rulers highlight the selected row on the left and column at the top. Follow the dashed guides to their intersection on the core. On wide screens, the selected channel and fuel orders sit to the left of the map. On narrow screens, they appear above it.
 
 If the run ends, the result dialog gives the reason and offers **Retry seed**, **New core** or **Main screen**. Press Escape to inspect the final core. **Run result** reopens the dialog.
 

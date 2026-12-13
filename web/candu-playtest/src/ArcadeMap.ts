@@ -33,7 +33,7 @@ export class ArcadeMap {
     housing.setAttribute("viewBox", "0 0 560 560"); housing.setAttribute("aria-hidden", "true"); housing.classList.add("arcade-vessel-art");
     this.element.append(housing); this.frame = new ReactorFrame(housing, true);
     this.progress = housing.querySelector(".dial-progress");
-    if (instantFuel) this.coordinates = new DialCoordinates(housing, snapshot.core.channels);
+    if (instantFuel) this.coordinates = new DialCoordinates(this.element, snapshot.core.channels);
     for (const channel of snapshot.core.channels) {
       const cell = document.createElement("button");
       cell.type = "button"; cell.dataset.channel = String(channel.channelIndex);

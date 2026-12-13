@@ -25,40 +25,63 @@ export function stationDial(): string {
   <path d="M1 21V1h20 M539 1h20v20 M559 539v20h-20 M21 559H1v-20" fill="none" stroke="#526e7a" stroke-width="2"/>`;
 }
 
-/** Place each label on one of two concentric scales so row and column labels never coincide. */
+const ns = "http://www.w3.org/2000/svg";
+
+/** Transparent targeting layer. Its projection matches the buttons underneath. */
 export class DialCoordinates {
   private readonly rows = new Map<number, SVGTextElement>();
   private readonly columns = new Map<number, SVGTextElement>();
+  private readonly guides = document.createElementNS(ns, "g");
   private active: SVGTextElement[] = [];
 
-  constructor(svg: SVGSVGElement, channels: readonly CanduChannelSnapshot[]) {
-    const group = document.createElementNS("http://www.w3.org/2000/svg", "g");
-    group.classList.add("dial-labels");
-    const label = (x: number, y: number, text: string) => {
-      const node = document.createElementNS("http://www.w3.org/2000/svg", "text");
-      node.setAttribute("x", String(x));
-      node.setAttribute("y", String(y));
-      node.textContent = text;
-      group.append(node);
+  constructor(map: HTMLElement, channels: readonly CanduChannelSnapshot[]) {
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 560 560");
+    svg.setAttribute("aria-hidden", "true");
+    svg.classList.add("dial-labels");
+    const rail = `<path class="ruler-glass" d="M67 33H493L500 40V60H60V40Z"/>
+      <path class="ruler-edge" d="M60 60H500 M67 33H114 M446 33H493"/>`;
+    svg.innerHTML = `${rail}<g transform="matrix(0 1 1 0 0 0)">${rail}</g>
+      <path class="ruler-zero" d="M34 49V34H49 M40 45H50 M45 40V50"/>`;
+    this.guides.classList.add("ruler-guides");
+    this.guides.innerHTML = `<g class="guide-x"><path class="guide-line"/><path class="guide-tab" d="M-9 34H9V54L0 62L-9 54Z"/></g>
+      <g class="guide-y"><path class="guide-line"/><path class="guide-tab" d="M34 -9V9H54L62 0L54 -9Z"/></g>`;
+    svg.append(this.guides);
+    const label = (index: number, horizontal: boolean) => {
+      const tick = document.createElementNS(ns, "path");
+      const center = dialCellCenter(index);
+      tick.setAttribute("d", horizontal ? `M${center} 56v8` : `M56 ${center}h8`);
+      tick.classList.add("ruler-tick");
+      const node = document.createElementNS(ns, "text");
+      node.setAttribute("x", String(horizontal ? center : 45));
+      node.setAttribute("y", String(horizontal ? 45 : center));
+      node.textContent = horizontal ? String(index + 1) : CANDU6_ROW_LABELS[index] ?? "";
+      if (index % 2 === 0) node.classList.add("minor");
+      svg.append(tick, node);
       return node;
     };
-    const edge = (index: number, radius: number) => 280 - Math.sqrt(radius ** 2 - (dialCellCenter(index) - 280) ** 2);
-    for (const { gridRow: row, gridColumn: column } of channels) {
-      if (!this.rows.has(row)) this.rows.set(row, label(edge(row, 221), dialCellCenter(row), CANDU6_ROW_LABELS[row] ?? ""));
-      if (!this.columns.has(column)) this.columns.set(column, label(dialCellCenter(column), edge(column, 235), String(column + 1)));
+    for (const { gridRow, gridColumn } of channels) {
+      if (!this.rows.has(gridRow)) this.rows.set(gridRow, label(gridRow, false));
+      if (!this.columns.has(gridColumn)) this.columns.set(gridColumn, label(gridColumn, true));
     }
-    svg.append(group);
+    map.append(svg);
   }
 
   select(channel?: CanduChannelSnapshot): void {
     for (const label of this.active) label.classList.remove("current");
     this.active = [];
+    this.guides.style.display = channel ? "" : "none";
     if (!channel) return;
+    const x = dialCellCenter(channel.gridColumn), y = dialCellCenter(channel.gridRow);
+    const column = this.guides.querySelector(".guide-x")!, row = this.guides.querySelector(".guide-y")!;
+    column.setAttribute("transform", `translate(${x} 0)`);
+    row.setAttribute("transform", `translate(0 ${y})`);
+    column.querySelector(".guide-line")!.setAttribute("d", `M0 62V${y - 13}`);
+    row.querySelector(".guide-line")!.setAttribute("d", `M62 0H${x - 13}`);
     for (const label of [this.rows.get(channel.gridRow), this.columns.get(channel.gridColumn)]) {
-      if (label) {
-        label.classList.add("current");
-        this.active.push(label);
-      }
+      if (!label) continue;
+      label.classList.add("current");
+      this.active.push(label);
     }
   }
 }
