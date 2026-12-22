@@ -17,9 +17,9 @@ namespace ReactorSim.Core
     /// geometry/material-interface data, not cross sections, and are kept
     /// separate from the burnup table by design.
     /// </summary>
-    public sealed class TwoGroupConductanceV1
+    public sealed class TwoGroupConductance
     {
-        internal TwoGroupConductanceV1(double group1M2, double group2M2)
+        internal TwoGroupConductance(double group1M2, double group2M2)
         {
             Group1M2 = group1M2;
             Group2M2 = group2M2;
@@ -36,7 +36,7 @@ namespace ReactorSim.Core
     /// conductances for the fixed CANDU-6 lattice. The active embedded pack is
     /// project-authored surrogate data consumed directly by the runtime solver.
     /// </summary>
-    public sealed partial class FullCoreDiffusionDataPackV1
+    public sealed partial class FullCoreDiffusionDataPack
     {
         public const uint CurrentSchemaVersion = 1;
         public const string SupportedUnitsProfileId = "SI-v1";
@@ -46,9 +46,9 @@ namespace ReactorSim.Core
             "ReactorSim.Core.Data.candu6-two-group-diffusion-pack-v1.json";
 
         private readonly ReadOnlyCollection<string> _energyGroupOrder;
-        private readonly ReadOnlyCollection<BurnupCoefficientTableV1> _coefficientTables;
+        private readonly ReadOnlyCollection<BurnupCoefficientTable> _coefficientTables;
 
-        private FullCoreDiffusionDataPackV1(
+        private FullCoreDiffusionDataPack(
             DataPackDescriptor descriptor,
             string modelId,
             string solverId,
@@ -58,19 +58,19 @@ namespace ReactorSim.Core
             string sourceToolchain,
             string transformId,
             double nodeVolumeM3,
-            TwoGroupConductanceV1 axialConductance,
-            TwoGroupConductanceV1 transverseConductance,
-            TwoGroupConductanceV1 vacuumBoundaryConductance,
-            TwoGroupConductanceV1 axialVacuumBoundaryConductance,
+            TwoGroupConductance axialConductance,
+            TwoGroupConductance transverseConductance,
+            TwoGroupConductance vacuumBoundaryConductance,
+            TwoGroupConductance axialVacuumBoundaryConductance,
             string axialBoundaryConditionId,
             double axialCellLengthM,
             CircularRadialBoundary? radialBoundary,
             SpatialLinearSolvePolicy linearSolvePolicy,
             SpatialConvergencePolicy convergencePolicy,
-            IEnumerable<BurnupCoefficientTableV1> coefficientTables,
-            StaticAbsorptionOverlayV1? adjusters,
-            PracticeXenonReferenceV1? xenonReference,
-            XenonBasisV1 declaredXenonBasis,
+            IEnumerable<BurnupCoefficientTable> coefficientTables,
+            StaticAbsorptionOverlay? adjusters,
+            PracticeXenonReference? xenonReference,
+            XenonBasis declaredXenonBasis,
             CustomPracticePhysics practicePhysics)
         {
             PracticePhysics = practicePhysics;
@@ -95,7 +95,7 @@ namespace ReactorSim.Core
             RadialBoundary = radialBoundary;
             LinearSolvePolicy = linearSolvePolicy;
             ConvergencePolicy = convergencePolicy;
-            _coefficientTables = new ReadOnlyCollection<BurnupCoefficientTableV1>(
+            _coefficientTables = new ReadOnlyCollection<BurnupCoefficientTable>(
                 coefficientTables.ToArray());
         }
 
@@ -119,23 +119,23 @@ namespace ReactorSim.Core
         public string TransformId { get; }
 
         /// <summary>Fixed nominal adjuster absorption, absent in archived packs.</summary>
-        public StaticAbsorptionOverlayV1? Adjusters { get; }
+        public StaticAbsorptionOverlay? Adjusters { get; }
 
-        public PracticeXenonReferenceV1? XenonReference { get; }
-        public XenonBasisV1 DeclaredXenonBasis { get; }
+        public PracticeXenonReference? XenonReference { get; }
+        public XenonBasis DeclaredXenonBasis { get; }
 
         public double NodeVolumeM3 { get; }
 
-        public TwoGroupConductanceV1 AxialConductance { get; }
+        public TwoGroupConductance AxialConductance { get; }
 
-        public TwoGroupConductanceV1 TransverseConductance { get; }
+        public TwoGroupConductance TransverseConductance { get; }
 
-        public TwoGroupConductanceV1 VacuumBoundaryConductance { get; }
+        public TwoGroupConductance VacuumBoundaryConductance { get; }
 
         public CircularRadialBoundary? RadialBoundary { get; }
 
         /// <summary>End-face leakage, independent of the radial boundary.</summary>
-        public TwoGroupConductanceV1 AxialVacuumBoundaryConductance { get; }
+        public TwoGroupConductance AxialVacuumBoundaryConductance { get; }
         public string AxialBoundaryConditionId { get; }
         public double AxialCellLengthM { get; }
 
@@ -143,14 +143,14 @@ namespace ReactorSim.Core
 
         public SpatialConvergencePolicy ConvergencePolicy { get; }
 
-        public IReadOnlyList<BurnupCoefficientTableV1> CoefficientTables
+        public IReadOnlyList<BurnupCoefficientTable> CoefficientTables
         {
             get { return _coefficientTables; }
         }
 
-        public static ContractValidationResult<FullCoreDiffusionDataPackV1> TryLoadEmbeddedCandu6()
+        public static ContractValidationResult<FullCoreDiffusionDataPack> TryLoadEmbeddedCandu6()
         {
-            Assembly assembly = typeof(FullCoreDiffusionDataPackV1).Assembly;
+            Assembly assembly = typeof(FullCoreDiffusionDataPack).Assembly;
             using (Stream? stream = assembly.GetManifestResourceStream(EmbeddedResourceName))
             {
                 if (stream == null)
@@ -168,10 +168,10 @@ namespace ReactorSim.Core
             }
         }
 
-        public static ContractValidationResult<FullCoreDiffusionDataPackV1> TryLoadJson(
+        public static ContractValidationResult<FullCoreDiffusionDataPack> TryLoadJson(
             string json) => TryLoadJson(json, null);
 
-        private static ContractValidationResult<FullCoreDiffusionDataPackV1> TryLoadJson(
+        private static ContractValidationResult<FullCoreDiffusionDataPack> TryLoadJson(
             string json, JObject? practiceOverrides)
         {
             if (string.IsNullOrWhiteSpace(json))
@@ -278,8 +278,8 @@ namespace ReactorSim.Core
                     "The pack solver identity must match the deterministic spatial-eigen-jacobi-v1 runtime.");
             }
 
-            if (channelCount != Candu6CoreTopologyFactoryV1.ChannelCount ||
-                bundlePositionCount != Candu6CoreTopologyFactoryV1.BundlePositionCount)
+            if (channelCount != Candu6CoreTopologyFactory.ChannelCount ||
+                bundlePositionCount != Candu6CoreTopologyFactory.BundlePositionCount)
             {
                 return Invalid(
                     "FullCoreDiffusionDataPack.Dimensions.Unsupported",
@@ -294,9 +294,9 @@ namespace ReactorSim.Core
 
             if (!TryReadObject(root, "geometry", "geometry", out JObject geometry, out failure) ||
                 !TryReadDouble(geometry, "node_volume_m3", "geometry.node_volume_m3", out double nodeVolumeM3, out failure) ||
-                !TryReadConductance(geometry, "axial_edge_conductance_m2", "geometry.axial_edge_conductance_m2", out TwoGroupConductanceV1 axial, out failure) ||
-                !TryReadConductance(geometry, "transverse_edge_conductance_m2", "geometry.transverse_edge_conductance_m2", out TwoGroupConductanceV1 transverse, out failure) ||
-                !TryReadConductance(geometry, "vacuum_boundary_conductance_m2", "geometry.vacuum_boundary_conductance_m2", out TwoGroupConductanceV1 vacuum, out failure))
+                !TryReadConductance(geometry, "axial_edge_conductance_m2", "geometry.axial_edge_conductance_m2", out TwoGroupConductance axial, out failure) ||
+                !TryReadConductance(geometry, "transverse_edge_conductance_m2", "geometry.transverse_edge_conductance_m2", out TwoGroupConductance transverse, out failure) ||
+                !TryReadConductance(geometry, "vacuum_boundary_conductance_m2", "geometry.vacuum_boundary_conductance_m2", out TwoGroupConductance vacuum, out failure))
             {
                 return Invalid(failure);
             }
@@ -328,7 +328,7 @@ namespace ReactorSim.Core
                 double fast = Boundary(axial.Group1M2), thermal = Boundary(axial.Group2M2);
                 if (!ContractValidation.IsFinite(fast) || !ContractValidation.IsFinite(thermal) || fast <= 0 || thermal <= 0)
                     return Invalid("FullCoreDiffusionDataPack.AxialBoundary.Invalid", "geometry.axial_boundary", "Derived axial boundary conductance must be finite and positive.");
-                axialVacuum = new TwoGroupConductanceV1(fast, thermal);
+                axialVacuum = new TwoGroupConductance(fast, thermal);
             }
 
             CircularRadialBoundary? radialBoundary = null;
@@ -343,7 +343,7 @@ namespace ReactorSim.Core
                     !ContractValidation.IsFinite(radius + distance) || !ContractValidation.IsFinite((radius + distance) * (radius + distance)))
                     return Invalid("FullCoreDiffusionDataPack.RadialBoundary.Invalid", "geometry.radial_boundary", "Supply a circular zero-flux boundary with finite positive SI geometry.");
                 // Enclose every physical cell corner, including staircase corners.
-                var topology = Candu6CoreTopologyFactoryV1.TryCreate().Value;
+                var topology = Candu6CoreTopologyFactory.TryCreate().Value;
                 foreach (var channel in topology.Channels)
                 {
                     double x = (Math.Abs(channel.CoordinateX - 10.5) + .5) * pitch;
@@ -400,7 +400,7 @@ namespace ReactorSim.Core
                 return Invalid(failure);
             }
 
-            var tables = new List<BurnupCoefficientTableV1>(tableArray.Count);
+            var tables = new List<BurnupCoefficientTable>(tableArray.Count);
             var materialIds = new HashSet<string>(StringComparer.Ordinal);
             for (int tableIndex = 0; tableIndex < tableArray.Count; tableIndex++)
             {
@@ -413,14 +413,14 @@ namespace ReactorSim.Core
                         "Every coefficient table must be a JSON object.");
                 }
 
-                ContractValidationResult<BurnupCoefficientTableV1> tableResult =
+                ContractValidationResult<BurnupCoefficientTable> tableResult =
                     TryReadTable(tableObject, tableIndex);
                 if (!tableResult.IsValid)
                 {
                     return Invalid(tableResult.FirstDiagnostic);
                 }
 
-                BurnupCoefficientTableV1 table = tableResult.Value;
+                BurnupCoefficientTable table = tableResult.Value;
                 if (!materialIds.Add(table.MaterialVariantId.Value))
                 {
                     return Invalid(
@@ -451,7 +451,7 @@ namespace ReactorSim.Core
                     "At least one burnup coefficient table is required.");
             }
 
-            StaticAbsorptionOverlayV1? adjusters = null;
+            StaticAbsorptionOverlay? adjusters = null;
             if (root["adjusters"] != null)
             {
                 if (!TryReadObject(root, "adjusters", "adjusters", out JObject device, out failure) ||
@@ -459,18 +459,18 @@ namespace ReactorSim.Core
                     !TryReadDouble(device, "inner_absorption_group1_per_m", "adjusters.inner_absorption_group1_per_m", out double a1, out failure) ||
                     !TryReadDouble(device, "inner_absorption_group2_per_m", "adjusters.inner_absorption_group2_per_m", out double a2, out failure))
                     return Invalid(failure);
-                if (layout != PracticeAdjustersV1.LayoutId || a1 < 0 || a2 < 0 ||
+                if (layout != PracticeAdjusters.LayoutId || a1 < 0 || a2 < 0 ||
                     (a1 == 0 && BitConverter.DoubleToInt64Bits(a1) < 0) ||
                     (a2 == 0 && BitConverter.DoubleToInt64Bits(a2) < 0))
                     return Invalid("FullCoreDiffusionDataPack.Adjusters.Invalid", "adjusters",
                         "Adjusters require the supported layout and nonnegative SI absorption strengths.");
-                adjusters = PracticeAdjustersV1.CreateOverlay(a1, a2);
+                adjusters = PracticeAdjusters.CreateOverlay(a1, a2);
             }
 
-            PracticeXenonReferenceV1? xenonReference = null;
-            XenonBasisV1 declaredXenonBasis = XenonBasisV1.Unspecified;
+            PracticeXenonReference? xenonReference = null;
+            XenonBasis declaredXenonBasis = XenonBasis.Unspecified;
             if (root["xenon_basis"]?.Type == JTokenType.String && root["xenon_basis"]!.Value<string>() == "excluded" && root["xenon_reference"] == null)
-                declaredXenonBasis = XenonBasisV1.Excluded;
+                declaredXenonBasis = XenonBasis.Excluded;
             else if (root["xenon_reference"] != null || root["xenon_basis"] != null)
             {
                 if (!TryReadString(root, "xenon_basis", "xenon_basis", out string basis, out failure) ||
@@ -480,8 +480,8 @@ namespace ReactorSim.Core
                     !TryReadDouble(reference, "reference_specific_power_w_per_kg_hm", "xenon_reference.reference_specific_power_w_per_kg_hm", out double referencePower, out failure) ||
                     !TryReadArray(reference, "rows", "xenon_reference.rows", out JArray referenceRows, out failure))
                     return Invalid(failure);
-                if (basis != PracticeXenonReferenceV1.BasisId || referenceId != PracticeXenonReferenceV1.Identity ||
-                    poisonId != PracticeXenonDataV1.Identity || referencePower <= 0 || tables.Count != 1 ||
+                if (basis != PracticeXenonReference.BasisId || referenceId != PracticeXenonReference.Identity ||
+                    poisonId != PracticeXenonData.Identity || referencePower <= 0 || tables.Count != 1 ||
                     referenceRows.Count != tables[0].Rows.Count)
                     return Invalid("FullCoreDiffusionDataPack.XenonReference.Invalid", "xenon_reference",
                         "The included Xe reference requires a supported identity and exactly the fuel table burnup knots.");
@@ -506,11 +506,11 @@ namespace ReactorSim.Core
                 if (referenceBurnup[0] != 0 || referenceXe[0] != 0)
                     return Invalid("FullCoreDiffusionDataPack.XenonReference.Fresh.Invalid", "xenon_reference.rows",
                         "Fresh fuel must carry zero included reference xenon.");
-                xenonReference = new PracticeXenonReferenceV1(referencePower, referenceBurnup, referenceXe);
-                declaredXenonBasis = XenonBasisV1.Included;
+                xenonReference = new PracticeXenonReference(referencePower, referenceBurnup, referenceXe);
+                declaredXenonBasis = XenonBasis.Included;
             }
 
-            byte[] topologyDigest = Sha256(Candu6CoreTopologyFactoryV1.GetTopologyIdentity());
+            byte[] topologyDigest = Sha256(Candu6CoreTopologyFactory.GetTopologyIdentity());
             byte[] contentDigest = Sha256(json);
             ContractValidationResult<DataPackDescriptor> descriptorResult =
                 DataPackDescriptor.TryCreate(
@@ -528,8 +528,8 @@ namespace ReactorSim.Core
                 return Invalid(descriptorResult.FirstDiagnostic);
             }
 
-            return ContractValidationResult<FullCoreDiffusionDataPackV1>.Valid(
-                new FullCoreDiffusionDataPackV1(
+            return ContractValidationResult<FullCoreDiffusionDataPack>.Valid(
+                new FullCoreDiffusionDataPack(
                     descriptorResult.Value,
                     modelId,
                     solverId,
@@ -555,7 +555,7 @@ namespace ReactorSim.Core
                     practicePhysics));
         }
 
-        private static ContractValidationResult<BurnupCoefficientTableV1> TryReadTable(
+        private static ContractValidationResult<BurnupCoefficientTable> TryReadTable(
             JObject tableObject,
             int tableIndex)
         {
@@ -573,7 +573,7 @@ namespace ReactorSim.Core
                 return InvalidTable(failure);
             }
 
-            var parsedRows = new List<BurnupCoefficientRowV1>(rows.Count);
+            var parsedRows = new List<BurnupCoefficientRow>(rows.Count);
             for (int rowIndex = 0; rowIndex < rows.Count; rowIndex++)
             {
                 if (!(rows[rowIndex] is JObject row))
@@ -600,8 +600,8 @@ namespace ReactorSim.Core
                     return InvalidTable(failure);
                 }
 
-                ContractValidationResult<BurnupCoefficientValuesV1> values =
-                    BurnupCoefficientValuesV1.TryCreate(
+                ContractValidationResult<BurnupCoefficientValues> values =
+                    BurnupCoefficientValues.TryCreate(
                         absorptionGroup1,
                         absorptionGroup2,
                         fissionGroup1,
@@ -616,8 +616,8 @@ namespace ReactorSim.Core
                     return InvalidTable(values.FirstDiagnostic);
                 }
 
-                ContractValidationResult<BurnupCoefficientRowV1> parsedRow =
-                    BurnupCoefficientRowV1.TryCreate(burnup, values.Value);
+                ContractValidationResult<BurnupCoefficientRow> parsedRow =
+                    BurnupCoefficientRow.TryCreate(burnup, values.Value);
                 if (!parsedRow.IsValid)
                 {
                     return InvalidTable(parsedRow.FirstDiagnostic);
@@ -626,7 +626,7 @@ namespace ReactorSim.Core
                 parsedRows.Add(parsedRow.Value);
             }
 
-            return BurnupCoefficientTableV1.TryCreate(
+            return BurnupCoefficientTable.TryCreate(
                 tableId,
                 schemaVersion,
                 dataVersion,
@@ -641,7 +641,7 @@ namespace ReactorSim.Core
             JObject parent,
             string propertyName,
             string path,
-            out TwoGroupConductanceV1 conductance,
+            out TwoGroupConductance conductance,
             out ContractDiagnostic failure)
         {
             conductance = null!;
@@ -661,7 +661,7 @@ namespace ReactorSim.Core
                 return false;
             }
 
-            conductance = new TwoGroupConductanceV1(group1, group2);
+            conductance = new TwoGroupConductance(group1, group2);
             failure = null!;
             return true;
         }
@@ -956,24 +956,24 @@ namespace ReactorSim.Core
             return true;
         }
 
-        private static ContractValidationResult<FullCoreDiffusionDataPackV1> Invalid(
+        private static ContractValidationResult<FullCoreDiffusionDataPack> Invalid(
             ContractDiagnostic diagnostic)
         {
             return Invalid(diagnostic.Code, diagnostic.Path, diagnostic.Message);
         }
 
-        private static ContractValidationResult<FullCoreDiffusionDataPackV1> Invalid(
+        private static ContractValidationResult<FullCoreDiffusionDataPack> Invalid(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<FullCoreDiffusionDataPackV1>.Invalid(code, path, message);
+            return ContractValidationResult<FullCoreDiffusionDataPack>.Invalid(code, path, message);
         }
 
-        private static ContractValidationResult<BurnupCoefficientTableV1> InvalidTable(
+        private static ContractValidationResult<BurnupCoefficientTable> InvalidTable(
             ContractDiagnostic diagnostic)
         {
-            return ContractValidationResult<BurnupCoefficientTableV1>.Invalid(
+            return ContractValidationResult<BurnupCoefficientTable>.Invalid(
                 diagnostic.Code,
                 diagnostic.Path,
                 diagnostic.Message);

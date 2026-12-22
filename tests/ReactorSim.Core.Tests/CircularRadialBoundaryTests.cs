@@ -22,13 +22,13 @@ public sealed class CircularRadialBoundaryTests
     public void FaceRaysIntersectOneCircleAndAxialConductanceIsUnchanged()
     {
         var json = Source();
-        var old = Require(FullCoreDiffusionDataPackV1.TryLoadJson(json.ToString()));
+        var old = Require(FullCoreDiffusionDataPack.TryLoadJson(json.ToString()));
         json["geometry"]!["radial_boundary"] = Declaration();
-        var pack = Require(FullCoreDiffusionDataPackV1.TryLoadJson(json.ToString()));
+        var pack = Require(FullCoreDiffusionDataPack.TryLoadJson(json.ToString()));
         Assert.Equal(old.AxialVacuumBoundaryConductance.Group1M2, pack.AxialVacuumBoundaryConductance.Group1M2);
         Assert.Equal(old.AxialVacuumBoundaryConductance.Group2M2, pack.AxialVacuumBoundaryConductance.Group2M2);
-        var model = Require(FullCoreDiffusionModelV1.TryCreateCandu6(pack));
-        var coefficients = Require(model.TryPrepareSolve(SyntheticGameCoreStateV1.CreateAgedPractice(1001).EnumerateBundles())).BaseCoefficients;
+        var model = Require(FullCoreDiffusionModel.TryCreateCandu6(pack));
+        var coefficients = Require(model.TryPrepareSolve(SyntheticGameCoreState.CreateAgedPractice(1001).EnumerateBundles())).BaseCoefficients;
         var circle = pack.RadialBoundary!;
         var distances = new List<double>();
         foreach (var node in model.Stencil.Nodes)
@@ -68,7 +68,7 @@ public sealed class CircularRadialBoundaryTests
         var radial = Declaration();
         radial[field] = value;
         json["geometry"]!["radial_boundary"] = radial;
-        var result = FullCoreDiffusionDataPackV1.TryLoadJson(json.ToString());
+        var result = FullCoreDiffusionDataPack.TryLoadJson(json.ToString());
         Assert.False(result.IsValid);
         Assert.Equal("FullCoreDiffusionDataPack.RadialBoundary.Invalid", result.FirstDiagnostic.Code);
     }
@@ -78,14 +78,14 @@ public sealed class CircularRadialBoundaryTests
     {
         var json = Source();
         json["geometry"]!["radial_boundary"] = Declaration();
-        var pack = Require(FullCoreDiffusionDataPackV1.TryLoadJson(json.ToString()));
-        var topology = Candu6CoreTopologyFactoryV1.Create();
+        var pack = Require(FullCoreDiffusionDataPack.TryLoadJson(json.ToString()));
+        var topology = Candu6CoreTopologyFactory.Create();
         var boundary = topology.Channels.SelectMany(c => c.BoundaryFaces)
             .First(b => b.Face is not TopologyFace.EndA and not TopologyFace.EndB);
         var node = new NodeKey(boundary.ChannelId, boundary.Position);
-        var reflected = Require(Candu6CoreTopologyFactoryV1.TryCreate(new[] { new ReflectiveFaceOverrideV1(node, boundary.Face) }));
-        var model = Require(FullCoreDiffusionModelV1.TryCreate(pack, reflected, Require(SpatialStencil.TryCreate(reflected))));
-        var coefficients = Require(model.TryPrepareSolve(SyntheticGameCoreStateV1.CreateAgedPractice().EnumerateBundles())).BaseCoefficients;
+        var reflected = Require(Candu6CoreTopologyFactory.TryCreate(new[] { new ReflectiveFaceOverride(node, boundary.Face) }));
+        var model = Require(FullCoreDiffusionModel.TryCreate(pack, reflected, Require(SpatialStencil.TryCreate(reflected))));
+        var coefficients = Require(model.TryPrepareSolve(SyntheticGameCoreState.CreateAgedPractice().EnumerateBundles())).BaseCoefficients;
         Assert.True(coefficients.TryGetBoundary(new SpatialBoundaryKey(node, boundary.Face), out var c));
         Assert.Equal(0, c.Group1);
         Assert.Equal(0, c.Group2);

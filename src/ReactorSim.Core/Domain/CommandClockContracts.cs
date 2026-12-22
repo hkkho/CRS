@@ -20,11 +20,11 @@ namespace ReactorSim.Core
     /// Unity frame timing are never inputs. The caller supplies every advance
     /// interval or target boundary; this contract does not execute a model.
     /// </summary>
-    public sealed class SimulationClockV1
+    public sealed class SimulationClock
     {
         public const uint CurrentSchemaVersion = 1;
 
-        private SimulationClockV1(
+        private SimulationClock(
             uint schemaVersion,
             double currentSimulationTimeSeconds,
             ulong stepIndex)
@@ -40,14 +40,14 @@ namespace ReactorSim.Core
 
         public ulong StepIndex { get; }
 
-        public static ContractValidationResult<SimulationClockV1> TryCreate(
+        public static ContractValidationResult<SimulationClock> TryCreate(
             uint schemaVersion,
             double currentSimulationTimeSeconds,
             ulong stepIndex)
         {
             if (schemaVersion != CurrentSchemaVersion)
             {
-                return ContractValidationResult<SimulationClockV1>.Invalid(
+                return ContractValidationResult<SimulationClock>.Invalid(
                     "SimulationClock.SchemaVersion.Unsupported",
                     "schema_version",
                     "Only simulation clock schema version 1 is supported.");
@@ -55,22 +55,22 @@ namespace ReactorSim.Core
 
             if (!CommandClockValidation.IsCanonicalNonnegativeFinite(currentSimulationTimeSeconds))
             {
-                return ContractValidationResult<SimulationClockV1>.Invalid(
+                return ContractValidationResult<SimulationClock>.Invalid(
                     "SimulationClock.Time.Invalid",
                     "current_simulation_time_s",
                     "Current simulation time must be finite and nonnegative SI seconds.");
             }
 
-            return ContractValidationResult<SimulationClockV1>.Valid(
-                new SimulationClockV1(schemaVersion, currentSimulationTimeSeconds, stepIndex));
+            return ContractValidationResult<SimulationClock>.Valid(
+                new SimulationClock(schemaVersion, currentSimulationTimeSeconds, stepIndex));
         }
 
-        public ContractValidationResult<SimulationClockV1> TryAdvanceBy(
+        public ContractValidationResult<SimulationClock> TryAdvanceBy(
             double deltaTimeSeconds)
         {
             if (!ContractValidation.IsFinite(deltaTimeSeconds) || deltaTimeSeconds <= 0)
             {
-                return ContractValidationResult<SimulationClockV1>.Invalid(
+                return ContractValidationResult<SimulationClock>.Invalid(
                     "SimulationClock.Advance.Interval.Invalid",
                     "delta_time_s",
                     "An explicit clock interval must be finite and strictly positive SI seconds.");
@@ -78,7 +78,7 @@ namespace ReactorSim.Core
 
             if (StepIndex == ulong.MaxValue)
             {
-                return ContractValidationResult<SimulationClockV1>.Invalid(
+                return ContractValidationResult<SimulationClock>.Invalid(
                     "SimulationClock.StepIndex.Overflow",
                     "step_index",
                     "The explicit simulation step index cannot advance past UInt64.MaxValue.");
@@ -87,7 +87,7 @@ namespace ReactorSim.Core
             double nextTime = CurrentSimulationTimeSeconds + deltaTimeSeconds;
             if (!ContractValidation.IsFinite(nextTime))
             {
-                return ContractValidationResult<SimulationClockV1>.Invalid(
+                return ContractValidationResult<SimulationClock>.Invalid(
                     "SimulationClock.Time.Overflow",
                     "current_simulation_time_s",
                     "The explicit time addition produced a non-finite simulation time.");
@@ -95,22 +95,22 @@ namespace ReactorSim.Core
 
             if (nextTime <= CurrentSimulationTimeSeconds)
             {
-                return ContractValidationResult<SimulationClockV1>.Invalid(
+                return ContractValidationResult<SimulationClock>.Invalid(
                     "SimulationClock.Time.NoProgress",
                     "current_simulation_time_s",
                     "The explicit interval must advance representable simulation time.");
             }
 
-            return ContractValidationResult<SimulationClockV1>.Valid(
-                new SimulationClockV1(SchemaVersion, nextTime, StepIndex + 1));
+            return ContractValidationResult<SimulationClock>.Valid(
+                new SimulationClock(SchemaVersion, nextTime, StepIndex + 1));
         }
 
-        public ContractValidationResult<SimulationClockV1> TryAdvanceTo(
+        public ContractValidationResult<SimulationClock> TryAdvanceTo(
             double targetSimulationTimeSeconds)
         {
             if (!CommandClockValidation.IsCanonicalNonnegativeFinite(targetSimulationTimeSeconds))
             {
-                return ContractValidationResult<SimulationClockV1>.Invalid(
+                return ContractValidationResult<SimulationClock>.Invalid(
                     "SimulationClock.TargetTime.Invalid",
                     "target_simulation_time_s",
                     "The target simulation time must be finite and nonnegative SI seconds.");
@@ -118,7 +118,7 @@ namespace ReactorSim.Core
 
             if (targetSimulationTimeSeconds < CurrentSimulationTimeSeconds)
             {
-                return ContractValidationResult<SimulationClockV1>.Invalid(
+                return ContractValidationResult<SimulationClock>.Invalid(
                     "SimulationClock.TargetTime.Backward",
                     "target_simulation_time_s",
                     "The explicit simulation clock cannot move backward.");
@@ -126,19 +126,19 @@ namespace ReactorSim.Core
 
             if (targetSimulationTimeSeconds == CurrentSimulationTimeSeconds)
             {
-                return ContractValidationResult<SimulationClockV1>.Valid(this);
+                return ContractValidationResult<SimulationClock>.Valid(this);
             }
 
             if (StepIndex == ulong.MaxValue)
             {
-                return ContractValidationResult<SimulationClockV1>.Invalid(
+                return ContractValidationResult<SimulationClock>.Invalid(
                     "SimulationClock.StepIndex.Overflow",
                     "step_index",
                     "The explicit simulation step index cannot advance past UInt64.MaxValue.");
             }
 
-            return ContractValidationResult<SimulationClockV1>.Valid(
-                new SimulationClockV1(
+            return ContractValidationResult<SimulationClock>.Valid(
+                new SimulationClock(
                     SchemaVersion,
                     targetSimulationTimeSeconds,
                     StepIndex + 1));
@@ -150,17 +150,17 @@ namespace ReactorSim.Core
     /// approved event-body contract; named command bodies are added by their
     /// own bounded tasks. This type only records scheduling and ordering data.
     /// </summary>
-    public sealed class SimulationCommandV1
+    public sealed class SimulationCommand
     {
-        private SimulationCommandV1(
-            EventRankV1 eventRank,
+        private SimulationCommand(
+            EventRank eventRank,
             ulong sequence,
             StableId commandId,
-            EventOwnerV1 owner,
-            EventBodyV1 body,
+            EventOwner owner,
+            EventBody body,
             double enqueueTimeSeconds,
             double dueTimeSeconds,
-            StateBindingV1 stateBinding)
+            StateBinding stateBinding)
         {
             EventRank = eventRank;
             Sequence = sequence;
@@ -172,35 +172,35 @@ namespace ReactorSim.Core
             StateBinding = stateBinding;
         }
 
-        public EventRankV1 EventRank { get; }
+        public EventRank EventRank { get; }
 
         public ulong Sequence { get; }
 
         public StableId CommandId { get; }
 
-        public EventOwnerV1 Owner { get; }
+        public EventOwner Owner { get; }
 
-        public EventBodyV1 Body { get; }
+        public EventBody Body { get; }
 
         public double EnqueueTimeSeconds { get; }
 
         public double DueTimeSeconds { get; }
 
-        public StateBindingV1 StateBinding { get; }
+        public StateBinding StateBinding { get; }
 
-        public static ContractValidationResult<SimulationCommandV1> TryCreate(
-            EventRankV1 eventRank,
+        public static ContractValidationResult<SimulationCommand> TryCreate(
+            EventRank eventRank,
             ulong sequence,
             StableId commandId,
-            EventOwnerV1 owner,
-            EventBodyV1 body,
+            EventOwner owner,
+            EventBody body,
             double enqueueTimeSeconds,
             double dueTimeSeconds,
-            StateBindingV1 stateBinding)
+            StateBinding stateBinding)
         {
-            if (!Enum.IsDefined(typeof(EventRankV1), eventRank))
+            if (!Enum.IsDefined(typeof(EventRank), eventRank))
             {
-                return ContractValidationResult<SimulationCommandV1>.Invalid(
+                return ContractValidationResult<SimulationCommand>.Invalid(
                     "SimulationCommand.EventRank.Invalid",
                     "event_rank",
                     "The command event rank is not part of the approved closed enum.");
@@ -208,7 +208,7 @@ namespace ReactorSim.Core
 
             if (commandId.IsEmpty)
             {
-                return ContractValidationResult<SimulationCommandV1>.Invalid(
+                return ContractValidationResult<SimulationCommand>.Invalid(
                     "SimulationCommand.Id.Empty",
                     "command_id",
                     "A command requires an explicit stable identity.");
@@ -216,7 +216,7 @@ namespace ReactorSim.Core
 
             if (owner == null)
             {
-                return ContractValidationResult<SimulationCommandV1>.Invalid(
+                return ContractValidationResult<SimulationCommand>.Invalid(
                     "SimulationCommand.Owner.Missing",
                     "owner",
                     "A command owner key is required.");
@@ -224,7 +224,7 @@ namespace ReactorSim.Core
 
             if (body == null)
             {
-                return ContractValidationResult<SimulationCommandV1>.Invalid(
+                return ContractValidationResult<SimulationCommand>.Invalid(
                     "SimulationCommand.Body.Missing",
                     "body",
                     "A command body is required.");
@@ -232,7 +232,7 @@ namespace ReactorSim.Core
 
             if (!CommandClockValidation.IsCanonicalNonnegativeFinite(enqueueTimeSeconds))
             {
-                return ContractValidationResult<SimulationCommandV1>.Invalid(
+                return ContractValidationResult<SimulationCommand>.Invalid(
                     "SimulationCommand.EnqueueTime.Invalid",
                     "enqueue_time_s",
                     "Command enqueue time must be finite and nonnegative SI seconds.");
@@ -240,7 +240,7 @@ namespace ReactorSim.Core
 
             if (!CommandClockValidation.IsCanonicalNonnegativeFinite(dueTimeSeconds))
             {
-                return ContractValidationResult<SimulationCommandV1>.Invalid(
+                return ContractValidationResult<SimulationCommand>.Invalid(
                     "SimulationCommand.DueTime.Invalid",
                     "due_time_s",
                     "Command due time must be finite and nonnegative SI seconds.");
@@ -248,7 +248,7 @@ namespace ReactorSim.Core
 
             if (dueTimeSeconds < enqueueTimeSeconds)
             {
-                return ContractValidationResult<SimulationCommandV1>.Invalid(
+                return ContractValidationResult<SimulationCommand>.Invalid(
                     "SimulationCommand.DueTime.BeforeEnqueue",
                     "due_time_s",
                     "A command due time may not precede its enqueue time.");
@@ -256,14 +256,14 @@ namespace ReactorSim.Core
 
             if (stateBinding == null)
             {
-                return ContractValidationResult<SimulationCommandV1>.Invalid(
+                return ContractValidationResult<SimulationCommand>.Invalid(
                     "SimulationCommand.StateBinding.Missing",
                     "state_binding",
                     "A command must bind the explicit lifecycle state tuple.");
             }
 
-            return ContractValidationResult<SimulationCommandV1>.Valid(
-                new SimulationCommandV1(
+            return ContractValidationResult<SimulationCommand>.Valid(
+                new SimulationCommand(
                     eventRank,
                     sequence,
                     commandId,
@@ -274,7 +274,7 @@ namespace ReactorSim.Core
                     stateBinding));
         }
 
-        internal int CompareCanonical(SimulationCommandV1 other)
+        internal int CompareCanonical(SimulationCommand other)
         {
             int dueTimeComparison = DueTimeSeconds.CompareTo(other.DueTimeSeconds);
             if (dueTimeComparison != 0)
@@ -300,20 +300,20 @@ namespace ReactorSim.Core
     /// Released commands are returned in canonical queue order and are not
     /// executed by this contract.
     /// </summary>
-    public sealed class CommandQueueReleaseV1
+    public sealed class CommandQueueRelease
     {
-        internal CommandQueueReleaseV1(
-            CommandQueueV1 queue,
-            IReadOnlyList<SimulationCommandV1> releasedCommands)
+        internal CommandQueueRelease(
+            CommandSchedule queue,
+            IReadOnlyList<SimulationCommand> releasedCommands)
         {
             Queue = queue;
-            ReleasedCommands = new ReadOnlyCollection<SimulationCommandV1>(
+            ReleasedCommands = new ReadOnlyCollection<SimulationCommand>(
                 releasedCommands.ToArray());
         }
 
-        public CommandQueueV1 Queue { get; }
+        public CommandSchedule Queue { get; }
 
-        public IReadOnlyList<SimulationCommandV1> ReleasedCommands { get; }
+        public IReadOnlyList<SimulationCommand> ReleasedCommands { get; }
     }
 
     /// <summary>
@@ -321,18 +321,18 @@ namespace ReactorSim.Core
     /// due release are the only transitions here; command execution, physics,
     /// refuelling, and replay codecs belong to later bounded tasks.
     /// </summary>
-    public sealed class CommandQueueV1
+    public sealed class CommandSchedule
     {
         private readonly ReadOnlyCollection<StableId> _allocatedCommandIds;
-        private readonly ReadOnlyCollection<SimulationCommandV1> _pendingCommands;
+        private readonly ReadOnlyCollection<SimulationCommand> _pendingCommands;
 
-        private CommandQueueV1(
+        private CommandSchedule(
             ulong initialNextSequence,
             ulong nextSequence,
             double currentSimulationTimeSeconds,
             ulong currentStepIndex,
             IReadOnlyList<StableId> allocatedCommandIds,
-            IReadOnlyList<SimulationCommandV1> pendingCommands)
+            IReadOnlyList<SimulationCommand> pendingCommands)
         {
             InitialNextSequence = initialNextSequence;
             NextSequence = nextSequence;
@@ -340,7 +340,7 @@ namespace ReactorSim.Core
             CurrentStepIndex = currentStepIndex;
             _allocatedCommandIds = new ReadOnlyCollection<StableId>(
                 allocatedCommandIds.ToArray());
-            _pendingCommands = new ReadOnlyCollection<SimulationCommandV1>(
+            _pendingCommands = new ReadOnlyCollection<SimulationCommand>(
                 pendingCommands.ToArray());
         }
 
@@ -357,7 +357,7 @@ namespace ReactorSim.Core
             get { return _allocatedCommandIds; }
         }
 
-        public IReadOnlyList<SimulationCommandV1> PendingCommands
+        public IReadOnlyList<SimulationCommand> PendingCommands
         {
             get { return _pendingCommands; }
         }
@@ -367,16 +367,16 @@ namespace ReactorSim.Core
             get { return _pendingCommands.Count == 0 ? (double?)null : _pendingCommands[0].DueTimeSeconds; }
         }
 
-        public static ContractValidationResult<CommandQueueV1> TryCreate(
+        public static ContractValidationResult<CommandSchedule> TryCreate(
             ulong initialNextSequence,
             ulong nextSequence,
             IEnumerable<StableId> allocatedCommandIds,
-            IEnumerable<SimulationCommandV1> pendingCommands,
-            SimulationClockV1 clock)
+            IEnumerable<SimulationCommand> pendingCommands,
+            SimulationClock clock)
         {
             if (allocatedCommandIds == null)
             {
-                return ContractValidationResult<CommandQueueV1>.Invalid(
+                return ContractValidationResult<CommandSchedule>.Invalid(
                     "CommandQueue.AllocatedIds.Missing",
                     "allocated_command_ids",
                     "The allocated-command identity registry is required.");
@@ -384,7 +384,7 @@ namespace ReactorSim.Core
 
             if (pendingCommands == null)
             {
-                return ContractValidationResult<CommandQueueV1>.Invalid(
+                return ContractValidationResult<CommandSchedule>.Invalid(
                     "CommandQueue.PendingCommands.Missing",
                     "pending_commands",
                     "The pending-command collection is required.");
@@ -392,7 +392,7 @@ namespace ReactorSim.Core
 
             if (clock == null)
             {
-                return ContractValidationResult<CommandQueueV1>.Invalid(
+                return ContractValidationResult<CommandSchedule>.Invalid(
                     "CommandQueue.Clock.Missing",
                     "clock",
                     "An explicit simulation clock is required for queue validation.");
@@ -400,7 +400,7 @@ namespace ReactorSim.Core
 
             if (nextSequence < initialNextSequence)
             {
-                return ContractValidationResult<CommandQueueV1>.Invalid(
+                return ContractValidationResult<CommandSchedule>.Invalid(
                     "CommandQueue.Sequence.Range.Invalid",
                     "next_sequence",
                     "NextSequence may not precede InitialNextSequence.");
@@ -413,7 +413,7 @@ namespace ReactorSim.Core
             {
                 if (canonicalIds[i].IsEmpty)
                 {
-                    return ContractValidationResult<CommandQueueV1>.Invalid(
+                    return ContractValidationResult<CommandSchedule>.Invalid(
                         "CommandQueue.CommandId.Empty",
                         "allocated_command_ids[" + i.ToString(System.Globalization.CultureInfo.InvariantCulture) + "]",
                         "An allocated-command identity may not be empty.");
@@ -424,7 +424,7 @@ namespace ReactorSim.Core
             {
                 if (canonicalIds[i - 1] == canonicalIds[i])
                 {
-                    return ContractValidationResult<CommandQueueV1>.Invalid(
+                    return ContractValidationResult<CommandSchedule>.Invalid(
                         "CommandQueue.CommandId.Duplicate",
                         "allocated_command_ids",
                         "Allocated-command identities must be unique.");
@@ -434,29 +434,29 @@ namespace ReactorSim.Core
             ulong allocatedCount = nextSequence - initialNextSequence;
             if (allocatedCount != (ulong)canonicalIds.Length)
             {
-                return ContractValidationResult<CommandQueueV1>.Invalid(
+                return ContractValidationResult<CommandSchedule>.Invalid(
                     "CommandQueue.Sequence.CountMismatch",
                     "allocated_command_ids",
                     "The allocated-command count must equal NextSequence minus InitialNextSequence.");
             }
 
-            List<SimulationCommandV1> pending = pendingCommands.ToList();
+            List<SimulationCommand> pending = pendingCommands.ToList();
             if (pending.Any(command => command == null))
             {
-                return ContractValidationResult<CommandQueueV1>.Invalid(
+                return ContractValidationResult<CommandSchedule>.Invalid(
                     "CommandQueue.PendingCommand.Null",
                     "pending_commands",
                     "A pending command may not be null.");
             }
 
-            SimulationCommandV1[] canonicalPending = pending
+            SimulationCommand[] canonicalPending = pending
                 .OrderBy(command => command.DueTimeSeconds)
                 .ThenBy(command => command.EventRank)
                 .ThenBy(command => command.Sequence)
                 .ThenBy(command => command.CommandId)
                 .ToArray();
 
-            SimulationCommandV1[] pendingById = pending
+            SimulationCommand[] pendingById = pending
                 .OrderBy(command => command.CommandId)
                 .ThenBy(command => command.Sequence)
                 .ThenBy(command => command.DueTimeSeconds)
@@ -465,14 +465,14 @@ namespace ReactorSim.Core
             {
                 if (pendingById[i - 1].CommandId == pendingById[i].CommandId)
                 {
-                    return ContractValidationResult<CommandQueueV1>.Invalid(
+                    return ContractValidationResult<CommandSchedule>.Invalid(
                         "CommandQueue.PendingCommand.Duplicate",
                         "pending_commands",
                         "A command identity may occur only once in the pending queue.");
                 }
             }
 
-            SimulationCommandV1[] pendingBySequence = pending
+            SimulationCommand[] pendingBySequence = pending
                 .OrderBy(command => command.Sequence)
                 .ThenBy(command => command.CommandId)
                 .ThenBy(command => command.DueTimeSeconds)
@@ -481,7 +481,7 @@ namespace ReactorSim.Core
             {
                 if (pendingBySequence[i - 1].Sequence == pendingBySequence[i].Sequence)
                 {
-                    return ContractValidationResult<CommandQueueV1>.Invalid(
+                    return ContractValidationResult<CommandSchedule>.Invalid(
                         "CommandQueue.Sequence.Duplicate",
                         "pending_commands",
                         "A sequence may occur only once in the pending queue.");
@@ -490,10 +490,10 @@ namespace ReactorSim.Core
 
             for (int i = 0; i < canonicalPending.Length; i++)
             {
-                SimulationCommandV1 command = canonicalPending[i];
+                SimulationCommand command = canonicalPending[i];
                 if (command.Sequence < initialNextSequence || command.Sequence >= nextSequence)
                 {
-                    return ContractValidationResult<CommandQueueV1>.Invalid(
+                    return ContractValidationResult<CommandSchedule>.Invalid(
                         "CommandQueue.Sequence.OutOfRange",
                         "pending_commands[" + i.ToString(System.Globalization.CultureInfo.InvariantCulture) + "].sequence",
                         "A pending command sequence must lie in the allocated half-open sequence range.");
@@ -501,7 +501,7 @@ namespace ReactorSim.Core
 
                 if (Array.BinarySearch(canonicalIds, command.CommandId) < 0)
                 {
-                    return ContractValidationResult<CommandQueueV1>.Invalid(
+                    return ContractValidationResult<CommandSchedule>.Invalid(
                         "CommandQueue.CommandId.NotAllocated",
                         "pending_commands[" + i.ToString(System.Globalization.CultureInfo.InvariantCulture) + "].command_id",
                         "Every pending command identity must be present in the allocated-command registry.");
@@ -509,7 +509,7 @@ namespace ReactorSim.Core
 
                 if (command.EnqueueTimeSeconds > clock.CurrentSimulationTimeSeconds)
                 {
-                    return ContractValidationResult<CommandQueueV1>.Invalid(
+                    return ContractValidationResult<CommandSchedule>.Invalid(
                         "CommandQueue.EnqueueTime.Future",
                         "pending_commands[" + i.ToString(System.Globalization.CultureInfo.InvariantCulture) + "].enqueue_time_s",
                         "A pending command may not be enqueued in the future of the supplied clock.");
@@ -517,7 +517,7 @@ namespace ReactorSim.Core
 
                 if (command.DueTimeSeconds < clock.CurrentSimulationTimeSeconds)
                 {
-                    return ContractValidationResult<CommandQueueV1>.Invalid(
+                    return ContractValidationResult<CommandSchedule>.Invalid(
                         "CommandQueue.DueTime.Stale",
                         "pending_commands[" + i.ToString(System.Globalization.CultureInfo.InvariantCulture) + "].due_time_s",
                         "A pending command may not have a due time earlier than the supplied clock.");
@@ -525,8 +525,8 @@ namespace ReactorSim.Core
 
             }
 
-            return ContractValidationResult<CommandQueueV1>.Valid(
-                new CommandQueueV1(
+            return ContractValidationResult<CommandSchedule>.Valid(
+                new CommandSchedule(
                     initialNextSequence,
                     nextSequence,
                     clock.CurrentSimulationTimeSeconds,
@@ -535,13 +535,13 @@ namespace ReactorSim.Core
                     canonicalPending));
         }
 
-        public ContractValidationResult<CommandQueueV1> TryEnqueue(
-            SimulationClockV1 clock,
-            SimulationCommandV1 command)
+        public ContractValidationResult<CommandSchedule> TryEnqueue(
+            SimulationClock clock,
+            SimulationCommand command)
         {
             if (clock == null)
             {
-                return ContractValidationResult<CommandQueueV1>.Invalid(
+                return ContractValidationResult<CommandSchedule>.Invalid(
                     "CommandQueue.Clock.Missing",
                     "clock",
                     "An explicit simulation clock is required for enqueue.");
@@ -549,7 +549,7 @@ namespace ReactorSim.Core
 
             if (command == null)
             {
-                return ContractValidationResult<CommandQueueV1>.Invalid(
+                return ContractValidationResult<CommandSchedule>.Invalid(
                     "CommandQueue.Command.Null",
                     "command",
                     "A command is required for enqueue.");
@@ -558,7 +558,7 @@ namespace ReactorSim.Core
             if (clock.CurrentSimulationTimeSeconds != CurrentSimulationTimeSeconds ||
                 clock.StepIndex != CurrentStepIndex)
             {
-                return ContractValidationResult<CommandQueueV1>.Invalid(
+                return ContractValidationResult<CommandSchedule>.Invalid(
                     "CommandQueue.Clock.BoundaryMismatch",
                     "clock",
                     "The enqueue clock must represent the queue's exact immutable time and step boundary.");
@@ -566,7 +566,7 @@ namespace ReactorSim.Core
 
             if (command.EnqueueTimeSeconds != clock.CurrentSimulationTimeSeconds)
             {
-                return ContractValidationResult<CommandQueueV1>.Invalid(
+                return ContractValidationResult<CommandSchedule>.Invalid(
                     "CommandQueue.EnqueueTime.Stale",
                     "command.enqueue_time_s",
                     "A newly enqueued command must bind the exact supplied clock time.");
@@ -574,7 +574,7 @@ namespace ReactorSim.Core
 
             if (NextSequence == ulong.MaxValue)
             {
-                return ContractValidationResult<CommandQueueV1>.Invalid(
+                return ContractValidationResult<CommandSchedule>.Invalid(
                     "CommandQueue.Sequence.Overflow",
                     "next_sequence",
                     "UInt64.MaxValue cannot be allocated because no next-unused sequence would remain.");
@@ -582,7 +582,7 @@ namespace ReactorSim.Core
 
             if (command.Sequence != NextSequence)
             {
-                return ContractValidationResult<CommandQueueV1>.Invalid(
+                return ContractValidationResult<CommandSchedule>.Invalid(
                     "CommandQueue.Sequence.Expected",
                     "command.sequence",
                     "A newly enqueued command must use the queue's explicit next-unused sequence.");
@@ -590,7 +590,7 @@ namespace ReactorSim.Core
 
             if (AllocatedCommandIds.Count >= int.MaxValue)
             {
-                return ContractValidationResult<CommandQueueV1>.Invalid(
+                return ContractValidationResult<CommandSchedule>.Invalid(
                     "CommandQueue.AllocatedIds.Capacity",
                     "allocated_command_ids",
                     "The UInt32-counted allocated-command registry is full.");
@@ -598,7 +598,7 @@ namespace ReactorSim.Core
 
             if (AllocatedCommandIds.Contains(command.CommandId))
             {
-                return ContractValidationResult<CommandQueueV1>.Invalid(
+                return ContractValidationResult<CommandSchedule>.Invalid(
                     "CommandQueue.CommandId.Duplicate",
                     "command.command_id",
                     "A command identity may be allocated only once.");
@@ -612,12 +612,12 @@ namespace ReactorSim.Core
                 clock);
         }
 
-        public ContractValidationResult<CommandQueueReleaseV1> TryReleaseDue(
-            SimulationClockV1 clock)
+        public ContractValidationResult<CommandQueueRelease> TryReleaseDue(
+            SimulationClock clock)
         {
             if (clock == null)
             {
-                return ContractValidationResult<CommandQueueReleaseV1>.Invalid(
+                return ContractValidationResult<CommandQueueRelease>.Invalid(
                     "CommandQueue.Clock.Missing",
                     "clock",
                     "An explicit simulation clock is required for due release.");
@@ -625,7 +625,7 @@ namespace ReactorSim.Core
 
             if (clock.CurrentSimulationTimeSeconds < CurrentSimulationTimeSeconds)
             {
-                return ContractValidationResult<CommandQueueReleaseV1>.Invalid(
+                return ContractValidationResult<CommandQueueRelease>.Invalid(
                     "CommandQueue.Clock.Backward",
                     "clock.current_simulation_time_s",
                     "A queue may not be released against a clock earlier than its immutable boundary.");
@@ -633,7 +633,7 @@ namespace ReactorSim.Core
 
             if (clock.StepIndex < CurrentStepIndex)
             {
-                return ContractValidationResult<CommandQueueReleaseV1>.Invalid(
+                return ContractValidationResult<CommandQueueRelease>.Invalid(
                     "CommandQueue.Clock.StepBackward",
                     "clock.step_index",
                     "A queue may not be released against a clock earlier than its immutable step boundary.");
@@ -642,18 +642,18 @@ namespace ReactorSim.Core
             if ((clock.CurrentSimulationTimeSeconds == CurrentSimulationTimeSeconds) !=
                 (clock.StepIndex == CurrentStepIndex))
             {
-                return ContractValidationResult<CommandQueueReleaseV1>.Invalid(
+                return ContractValidationResult<CommandQueueRelease>.Invalid(
                     "CommandQueue.Clock.BoundaryMismatch",
                     "clock",
                     "The release clock must advance time and step index as one explicit boundary.");
             }
 
-            List<SimulationCommandV1> released = new List<SimulationCommandV1>();
+            List<SimulationCommand> released = new List<SimulationCommand>();
             int firstFutureIndex = 0;
             while (firstFutureIndex < _pendingCommands.Count &&
                    _pendingCommands[firstFutureIndex].DueTimeSeconds < clock.CurrentSimulationTimeSeconds)
             {
-                return ContractValidationResult<CommandQueueReleaseV1>.Invalid(
+                return ContractValidationResult<CommandQueueRelease>.Invalid(
                     "CommandQueue.DueTime.Missed",
                     "pending_commands[" + firstFutureIndex.ToString(System.Globalization.CultureInfo.InvariantCulture) + "].due_time_s",
                     "The caller must split the explicit advance at every due-time boundary.");
@@ -671,11 +671,11 @@ namespace ReactorSim.Core
                 if (clock.CurrentSimulationTimeSeconds == CurrentSimulationTimeSeconds &&
                     clock.StepIndex == CurrentStepIndex)
                 {
-                    return ContractValidationResult<CommandQueueReleaseV1>.Valid(
-                        new CommandQueueReleaseV1(this, Array.Empty<SimulationCommandV1>()));
+                    return ContractValidationResult<CommandQueueRelease>.Valid(
+                        new CommandQueueRelease(this, Array.Empty<SimulationCommand>()));
                 }
 
-                ContractValidationResult<CommandQueueV1> advancedQueue = TryCreate(
+                ContractValidationResult<CommandSchedule> advancedQueue = TryCreate(
                     InitialNextSequence,
                     NextSequence,
                     AllocatedCommandIds,
@@ -683,20 +683,20 @@ namespace ReactorSim.Core
                     clock);
                 if (!advancedQueue.IsValid)
                 {
-                    return ContractValidationResult<CommandQueueReleaseV1>.Invalid(
+                    return ContractValidationResult<CommandQueueRelease>.Invalid(
                         advancedQueue.FirstDiagnostic.Code,
                         advancedQueue.FirstDiagnostic.Path,
                         advancedQueue.FirstDiagnostic.Message);
                 }
 
-                return ContractValidationResult<CommandQueueReleaseV1>.Valid(
-                    new CommandQueueReleaseV1(advancedQueue.Value, Array.Empty<SimulationCommandV1>()));
+                return ContractValidationResult<CommandQueueRelease>.Valid(
+                    new CommandQueueRelease(advancedQueue.Value, Array.Empty<SimulationCommand>()));
             }
 
-            SimulationCommandV1[] remaining = _pendingCommands
+            SimulationCommand[] remaining = _pendingCommands
                 .Skip(firstFutureIndex)
                 .ToArray();
-            ContractValidationResult<CommandQueueV1> nextQueue = TryCreate(
+            ContractValidationResult<CommandSchedule> nextQueue = TryCreate(
                 InitialNextSequence,
                 NextSequence,
                 AllocatedCommandIds,
@@ -704,14 +704,14 @@ namespace ReactorSim.Core
                 clock);
             if (!nextQueue.IsValid)
             {
-                return ContractValidationResult<CommandQueueReleaseV1>.Invalid(
+                return ContractValidationResult<CommandQueueRelease>.Invalid(
                     nextQueue.FirstDiagnostic.Code,
                     nextQueue.FirstDiagnostic.Path,
                     nextQueue.FirstDiagnostic.Message);
             }
 
-            return ContractValidationResult<CommandQueueReleaseV1>.Valid(
-                new CommandQueueReleaseV1(nextQueue.Value, released));
+            return ContractValidationResult<CommandQueueRelease>.Valid(
+                new CommandQueueRelease(nextQueue.Value, released));
         }
     }
 }

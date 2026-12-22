@@ -18,7 +18,7 @@ internal static class XenonTiltBenchmark
         if (stepsPerHour <= 0 || 3600 % stepsPerHour != 0)
             throw new ArgumentOutOfRangeException(nameof(stepsPerHour), "Use a positive divisor of 3600.");
         int stepSeconds = 3600 / stepsPerHour;
-        var core = SyntheticGameCoreStateV1.CreateAgedPractice(seed);
+        var core = SyntheticGameCoreState.CreateAgedPractice(seed);
         var inventory = core.EnumerateBundles().ToArray();
         // Resolve small late-time tilts above the drift of gameplay-tolerance warm starts.
         var overrides = new Dictionary<string, double>
@@ -31,10 +31,10 @@ internal static class XenonTiltBenchmark
             ["solver.source_shape_tolerance"] = 1e-7,
             ["practice.xenon_thermal_absorption_multiplier"] = xenonAbsorptionMultiplier
         };
-        FullCoreDiffusionDataPackV1 pack;
+        FullCoreDiffusionDataPack pack;
         if (packPath == null)
         {
-            pack = Require(FullCoreDiffusionDataPackV1.TryLoadPracticeOverrides(overrides));
+            pack = Require(FullCoreDiffusionDataPack.TryLoadPracticeOverrides(overrides));
         }
         else
         {
@@ -43,26 +43,26 @@ internal static class XenonTiltBenchmark
             var candidate = JsonNode.Parse(File.ReadAllText(packPath))!;
             foreach (var setting in overrides.Where(pair => pair.Key.StartsWith("solver.", StringComparison.Ordinal)))
                 candidate["solver"]![setting.Key["solver.".Length..]] = setting.Value;
-            pack = Require(FullCoreDiffusionDataPackV1.TryLoadJson(candidate.ToJsonString()));
+            pack = Require(FullCoreDiffusionDataPack.TryLoadJson(candidate.ToJsonString()));
         }
-        var model = Require(FullCoreDiffusionModelV1.TryCreateCandu6(pack));
+        var model = Require(FullCoreDiffusionModel.TryCreateCandu6(pack));
         const double thermalPowerWatts = PracticeGameSessionFactory.PracticeReferenceThermalPowerWatts;
-        var solver = Require(EquilibriumCoreSolverV1.TryCreate(model, inventory, thermalPowerWatts));
+        var solver = Require(EquilibriumCoreSolver.TryCreate(model, inventory, thermalPowerWatts));
         var mapping = pack.CreatePracticeZoneMapping();
-        var compartments = PracticeLiquidZoneTubesV1.Compartments.OrderBy(t => t.ZoneId).ToArray();
+        var compartments = PracticeLiquidZoneTubes.Compartments.OrderBy(t => t.ZoneId).ToArray();
         var neutralFills = compartments.Select(_ => .5).ToArray();
         var tiltedFills = compartments.Select(t => t.HorizontalCentreM < 0 ? .8 : t.HorizontalCentreM > 0 ? .2 : .5).ToArray();
         var neutralZones = Require(mapping.TryBuildOverlay(neutralFills));
         var tiltedZones = Require(mapping.TryBuildOverlay(tiltedFills));
         if (neutralZones.Entries.Count != inventory.Length || tiltedZones.Entries.Count != inventory.Length)
             throw new InvalidOperationException("The fixed-zone overlays must cover the complete poison inventory.");
-        var initial = Require(PracticeXenonEquilibriumV1.TryCreate(solver, core, neutralFills));
+        var initial = Require(PracticeXenonEquilibrium.TryCreate(solver, core, neutralFills));
         var left = Enumerable.Range(0, inventory.Length).Where(n =>
-            Candu6CoreTopologyFactoryV1.GetPosition(inventory[n].Node.ChannelId.Value).Column <= 10).ToArray();
+            Candu6CoreTopologyFactory.GetPosition(inventory[n].Node.ChannelId.Value).Column <= 10).ToArray();
         var right = Enumerable.Range(0, inventory.Length).Where(n =>
-            Candu6CoreTopologyFactoryV1.GetPosition(inventory[n].Node.ChannelId.Value).Column >= 11).ToArray();
+            Candu6CoreTopologyFactory.GetPosition(inventory[n].Node.ChannelId.Value).Column >= 11).ToArray();
 
-        Sample Measure(int hour, EquilibriumCoreProjectionV1 projection, PracticeXenonStateV1 poison)
+        Sample Measure(int hour, EquilibriumCoreProjection projection, PracticeXenonState poison)
         {
             var power = projection.ShapeNodePowerWatts;
             Region Summarize(int[] nodes) => new(nodes.Sum(n => power[n]), nodes.Average(n => poison.Iodine[n]),
@@ -76,11 +76,11 @@ internal static class XenonTiltBenchmark
                 projection.SpatialSolve.EffectiveK, projection.SpatialSolve.ResidualRelativeInfinity);
         }
 
-        EquilibriumCoreProjectionV1 Solve(StaticAbsorptionOverlayV1 zones, PracticeXenonStateV1 poison,
-            EquilibriumCoreProjectionV1 previous)
+        EquilibriumCoreProjection Solve(StaticAbsorptionOverlay zones, PracticeXenonState poison,
+            EquilibriumCoreProjection previous)
         {
-            var overlay = Require(StaticAbsorptionOverlayV1.TryCreate("xenon-tilt-fixed-zones",
-                zones.Entries.Select(e => new StaticAbsorptionOverlayEntryV1(e.Node,
+            var overlay = Require(StaticAbsorptionOverlay.TryCreate("xenon-tilt-fixed-zones",
+                zones.Entries.Select(e => new StaticAbsorptionOverlayEntry(e.Node,
                     e.DeltaAbsorptionGroup1PerM + poison.Overlay.GetDeltaAbsorptionGroup1PerM(e.Node),
                     e.DeltaAbsorptionGroup2PerM + poison.Overlay.GetDeltaAbsorptionGroup2PerM(e.Node)))));
             return Require(solver.TrySolveCandidate(inventory, overlay, previous.SpatialSolve));
@@ -89,8 +89,8 @@ internal static class XenonTiltBenchmark
         double? equilibriumXenonWorthMk = null;
         if (pack.XenonReference != null)
         {
-            var noXenon = Require(StaticAbsorptionOverlayV1.TryCreate("xenon-tilt-remove-included-xe",
-                inventory.Select((bundle, n) => new StaticAbsorptionOverlayEntryV1(bundle.Node,
+            var noXenon = Require(StaticAbsorptionOverlay.TryCreate("xenon-tilt-remove-included-xe",
+                inventory.Select((bundle, n) => new StaticAbsorptionOverlayEntry(bundle.Node,
                     neutralZones.GetDeltaAbsorptionGroup1PerM(bundle.Node) -
                         initial.Poison.FastAbsorptionCrossSectionM2 * initial.Poison.IncludedReferenceXenon[n],
                     neutralZones.GetDeltaAbsorptionGroup2PerM(bundle.Node) -
@@ -100,9 +100,9 @@ internal static class XenonTiltBenchmark
         }
         var tilted = Solve(tiltedZones, initial.Poison, initial.Projection);
         var baseline = Measure(0, initial.Projection, initial.Poison);
-        (EquilibriumCoreProjectionV1 Projection, PracticeXenonStateV1 Poison) RunTransient(
-            StaticAbsorptionOverlayV1 zones, int startHour, int endHour, EquilibriumCoreProjectionV1 projection,
-            PracticeXenonStateV1 poison, List<Sample> samples)
+        (EquilibriumCoreProjection Projection, PracticeXenonState Poison) RunTransient(
+            StaticAbsorptionOverlay zones, int startHour, int endHour, EquilibriumCoreProjection projection,
+            PracticeXenonState poison, List<Sample> samples)
         {
             for (int hour = startHour + 1; hour <= endHour; hour++)
             {
@@ -134,7 +134,7 @@ internal static class XenonTiltBenchmark
             xenonAbsorptionMultiplier,
             xenonThermalAbsorptionM2 = initial.Poison.ThermalAbsorptionCrossSectionM2,
             xenonThermalCaptureM2 = initial.Poison.ThermalCaptureCrossSectionM2,
-            xenonDecayPerSecond = PracticeXenonDataV1.LambdaXe,
+            xenonDecayPerSecond = PracticeXenonData.LambdaXe,
             equilibriumXenonWorthMk,
             stepSeconds,
             sampleIntervalSeconds = 3600,

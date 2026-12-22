@@ -43,7 +43,7 @@ static void Measure(int count, bool chained, bool print)
                 Accepted = true,
                 StateDigest = "sha256:" + new string('0', 64)
             });
-            _ = PlaytestProtocolV2.ComputeDigest(prefix + string.Join("|", commands));
+            _ = PlaytestProtocol.ComputeDigest(prefix + string.Join("|", commands));
             // Same command reference in both lists: count its payload only once.
             retained += Encoding.UTF8.GetByteCount(command) + 71;
         }

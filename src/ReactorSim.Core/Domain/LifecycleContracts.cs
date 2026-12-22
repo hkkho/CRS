@@ -10,7 +10,7 @@ namespace ReactorSim.Core
     /// an audit value when the binding is invalid; this status is not inferred
     /// from a zero counter.
     /// </summary>
-    public enum BindingStatusV1 : byte
+    public enum BindingStatus : byte
     {
         Invalid = 0,
         Valid = 1
@@ -89,7 +89,7 @@ namespace ReactorSim.Core
     }
 
     /// <summary>
-    /// Explicit applicability wrapper used where P2-T05 requires a
+    /// Explicit applicability wrapper used where requires a
     /// NotApplicable tag instead of a sentinel digest.
     /// </summary>
     public sealed class OptionalDigest32 : IEquatable<OptionalDigest32>
@@ -234,9 +234,9 @@ namespace ReactorSim.Core
     /// persistent bundle identity. This is lifecycle metadata only; it does
     /// not implement I-135/Xe-135 integration.
     /// </summary>
-    public sealed class BundleNuclideVersionV1
+    public sealed class BundleNuclideVersion
     {
-        public BundleNuclideVersionV1(
+        public BundleNuclideVersion(
             StableId bundleId,
             ulong initialNuclideStateVersion,
             ulong nuclideStateVersion)
@@ -271,9 +271,9 @@ namespace ReactorSim.Core
     /// Refuelling owns location transitions; this contract uses the binding to
     /// reject a snapshot assembled from a relocated inventory.
     /// </summary>
-    public sealed class BundleLocationV1
+    public sealed class BundleLocation
     {
-        public BundleLocationV1(StableId bundleId, ChannelId channelId, BundlePosition position)
+        public BundleLocation(StableId bundleId, ChannelId channelId, BundlePosition position)
         {
             if (bundleId.IsEmpty)
             {
@@ -293,13 +293,13 @@ namespace ReactorSim.Core
     }
 
     /// <summary>
-    /// The P2-T05 state-binding tuple projected from a validated lifecycle.
+    /// The state-binding tuple projected from a validated lifecycle.
     /// Aggregate state does not invent a bundle nuclide version or a kinetic
     /// step, so those members remain explicitly NotApplicable here.
     /// </summary>
-    public sealed class StateBindingV1
+    public sealed class StateBinding
     {
-        internal StateBindingV1(
+        internal StateBinding(
             ulong coreStateVersion,
             OptionalUInt64 spatialStateVersion,
             OptionalStableId spatialSolveId,
@@ -349,19 +349,19 @@ namespace ReactorSim.Core
     }
 
     /// <summary>
-    /// Immutable shared lifecycle state for Phase 3 and later approved
+    /// Immutable shared lifecycle state for simulation
     /// runtime owners. The transition helpers only update counters and
     /// bindings; they do not solve physics, integrate burnup, or integrate
     /// nuclides.
     /// </summary>
-    public sealed class VersionLifecycleV1
+    public sealed class VersionLifecycle
     {
         public const uint CurrentSchemaVersion = 2;
 
-        private readonly ReadOnlyCollection<BundleNuclideVersionV1> _bundleNuclideVersions;
-        private readonly ReadOnlyCollection<BundleLocationV1> _bundleLocations;
+        private readonly ReadOnlyCollection<BundleNuclideVersion> _bundleNuclideVersions;
+        private readonly ReadOnlyCollection<BundleLocation> _bundleLocations;
 
-        private VersionLifecycleV1(
+        private VersionLifecycle(
             uint schemaVersion,
             CoreTopology topology,
             double currentSimulationTimeSeconds,
@@ -371,9 +371,9 @@ namespace ReactorSim.Core
             ulong spatialStateVersion,
             ulong initialPowerSnapshotVersion,
             ulong powerSnapshotVersion,
-            IReadOnlyList<BundleNuclideVersionV1> bundleNuclideVersions,
-            BindingStatusV1 spatialBindingStatus,
-            BindingStatusV1 powerBindingStatus,
+            IReadOnlyList<BundleNuclideVersion> bundleNuclideVersions,
+            BindingStatus spatialBindingStatus,
+            BindingStatus powerBindingStatus,
             OptionalStableId spatialSolveId,
             OptionalStableId powerSnapshotId,
             OptionalDigest32 stateDigest,
@@ -383,7 +383,7 @@ namespace ReactorSim.Core
             OptionalDigest32 snapshotDigest,
             string topologyVersion,
             string dataPackVersion,
-            IReadOnlyList<BundleLocationV1> bundleLocations,
+            IReadOnlyList<BundleLocation> bundleLocations,
             OptionalDigest32? powerSnapshotInventoryDigest = null,
             OptionalDigest32? powerSnapshotAcceptedInventoryDigest = null,
             OptionalDigest32? powerSnapshotBurnupEnergyDigest = null)
@@ -397,9 +397,9 @@ namespace ReactorSim.Core
             SpatialStateVersion = spatialStateVersion;
             InitialPowerSnapshotVersion = initialPowerSnapshotVersion;
             PowerSnapshotVersion = powerSnapshotVersion;
-            _bundleNuclideVersions = new ReadOnlyCollection<BundleNuclideVersionV1>(
+            _bundleNuclideVersions = new ReadOnlyCollection<BundleNuclideVersion>(
                 bundleNuclideVersions.ToArray());
-            _bundleLocations = new ReadOnlyCollection<BundleLocationV1>(
+            _bundleLocations = new ReadOnlyCollection<BundleLocation>(
                 bundleLocations.ToArray());
             SpatialBindingStatus = spatialBindingStatus;
             PowerBindingStatus = powerBindingStatus;
@@ -435,19 +435,19 @@ namespace ReactorSim.Core
 
         public ulong PowerSnapshotVersion { get; }
 
-        public IReadOnlyList<BundleNuclideVersionV1> BundleNuclideVersions
+        public IReadOnlyList<BundleNuclideVersion> BundleNuclideVersions
         {
             get { return _bundleNuclideVersions; }
         }
 
-        public IReadOnlyList<BundleLocationV1> BundleLocations
+        public IReadOnlyList<BundleLocation> BundleLocations
         {
             get { return _bundleLocations; }
         }
 
-        public BindingStatusV1 SpatialBindingStatus { get; }
+        public BindingStatus SpatialBindingStatus { get; }
 
-        public BindingStatusV1 PowerBindingStatus { get; }
+        public BindingStatus PowerBindingStatus { get; }
 
         public OptionalStableId SpatialSolveId { get; }
 
@@ -485,15 +485,15 @@ namespace ReactorSim.Core
 
         public string DataPackVersion { get; }
 
-        public static ContractValidationResult<VersionLifecycleV1> TryCreate(
+        public static ContractValidationResult<VersionLifecycle> TryCreate(
             SimulationConfiguration configuration,
             BundleInventory inventory,
-            IEnumerable<BundleNuclideVersionV1> initialBundleNuclideVersions,
+            IEnumerable<BundleNuclideVersion> initialBundleNuclideVersions,
             Digest32 initialStateDigest)
         {
             if (configuration == null)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.Configuration.Missing",
                     "configuration",
                     "A validated simulation configuration is required.");
@@ -501,7 +501,7 @@ namespace ReactorSim.Core
 
             if (inventory == null)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.Inventory.Missing",
                     "inventory",
                     "A validated bundle inventory is required.");
@@ -509,7 +509,7 @@ namespace ReactorSim.Core
 
             if (initialBundleNuclideVersions == null)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.BundleVersions.Missing",
                     "bundle_nuclide_versions",
                     "Every persistent bundle requires an explicit nuclide-version record.");
@@ -517,7 +517,7 @@ namespace ReactorSim.Core
 
             if (initialStateDigest == null)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.StateDigest.Missing",
                     "state_digest",
                     "The initial state digest must be explicit.");
@@ -525,7 +525,7 @@ namespace ReactorSim.Core
 
             if (configuration.SchemaVersion != SimulationConfiguration.CurrentSchemaVersion)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.Configuration.Unsupported",
                     "configuration.schema_version",
                     "The lifecycle requires the current simulation configuration schema.");
@@ -535,7 +535,7 @@ namespace ReactorSim.Core
                 configuration.DataPack.ValidateCompatibility(configuration.Topology);
             if (!compatibility.IsValid)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     compatibility.FirstDiagnostic.Code,
                     compatibility.FirstDiagnostic.Path,
                     compatibility.FirstDiagnostic.Message);
@@ -543,30 +543,30 @@ namespace ReactorSim.Core
 
             if (!AreTopologiesEquivalent(inventory.Topology, configuration.Topology))
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.Inventory.TopologyMismatch",
                     "inventory.topology",
                     "The inventory topology must match the simulation configuration structurally.");
             }
 
-            List<BundleNuclideVersionV1> records = initialBundleNuclideVersions.ToList();
+            List<BundleNuclideVersion> records = initialBundleNuclideVersions.ToList();
             if (records.Any(record => record == null))
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.BundleVersion.Null",
                     "bundle_nuclide_versions",
                     "A bundle nuclide-version record may not be null.");
             }
 
-            BundleNuclideVersionV1[] canonical = records
+            BundleNuclideVersion[] canonical = records
                 .OrderBy(record => record.BundleId)
                 .ToArray();
             for (int i = 0; i < canonical.Length; i++)
             {
-                BundleNuclideVersionV1 record = canonical[i];
+                BundleNuclideVersion record = canonical[i];
                 if (record.BundleId.IsEmpty)
                 {
-                    return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                    return ContractValidationResult<VersionLifecycle>.Invalid(
                         "VersionLifecycle.BundleId.Empty",
                         "bundle_nuclide_versions",
                         "A bundle nuclide-version record requires a stable identity.");
@@ -574,7 +574,7 @@ namespace ReactorSim.Core
 
                 if (record.InitialNuclideStateVersion != record.NuclideStateVersion)
                 {
-                    return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                    return ContractValidationResult<VersionLifecycle>.Invalid(
                         "VersionLifecycle.BundleVersion.InitialMismatch",
                         "bundle[" + record.BundleId + "].nuclide_state_version",
                         "Initialization requires current and explicit initial nuclide versions to match.");
@@ -582,7 +582,7 @@ namespace ReactorSim.Core
 
                 if (i > 0 && canonical[i - 1].BundleId == record.BundleId)
                 {
-                    return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                    return ContractValidationResult<VersionLifecycle>.Invalid(
                         "VersionLifecycle.BundleId.Duplicate",
                         "bundle[" + record.BundleId + "].bundle_id",
                         "Bundle nuclide identities must be unique.");
@@ -595,7 +595,7 @@ namespace ReactorSim.Core
                 .ToArray();
             if (inventoryIds.Length != canonical.Length)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.BundleVersion.CountMismatch",
                     "bundle_nuclide_versions",
                     "The lifecycle requires exactly one nuclide-version record for each live bundle.");
@@ -605,20 +605,20 @@ namespace ReactorSim.Core
             {
                 if (inventoryIds[i] != canonical[i].BundleId)
                 {
-                    return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                    return ContractValidationResult<VersionLifecycle>.Invalid(
                         "VersionLifecycle.BundleVersion.IdentityMismatch",
                         "bundle_nuclide_versions",
                         "The lifecycle bundle identities must equal the canonical live inventory identities.");
                 }
             }
 
-            BundleLocationV1[] locations = inventory.EnumerateOccupied()
-                .Select(bundle => new BundleLocationV1(bundle.BundleId, bundle.ChannelId, bundle.Position))
+            BundleLocation[] locations = inventory.EnumerateOccupied()
+                .Select(bundle => new BundleLocation(bundle.BundleId, bundle.ChannelId, bundle.Position))
                 .OrderBy(location => location.BundleId)
                 .ToArray();
 
-            return ContractValidationResult<VersionLifecycleV1>.Valid(
-                new VersionLifecycleV1(
+            return ContractValidationResult<VersionLifecycle>.Valid(
+                new VersionLifecycle(
                     CurrentSchemaVersion,
                     configuration.Topology,
                     configuration.InitialSimulationTimeSeconds,
@@ -629,8 +629,8 @@ namespace ReactorSim.Core
                     configuration.InitialPowerSnapshotVersion,
                     configuration.InitialPowerSnapshotVersion,
                     canonical,
-                    BindingStatusV1.Invalid,
-                    BindingStatusV1.Invalid,
+                    BindingStatus.Invalid,
+                    BindingStatus.Invalid,
                     OptionalStableId.NotApplicable,
                     OptionalStableId.NotApplicable,
                     OptionalDigest32.Applicable(initialStateDigest),
@@ -643,9 +643,9 @@ namespace ReactorSim.Core
                     locations));
         }
 
-        public ContractValidationResult<VersionLifecycleV1> TryAcceptSpatialSolve(
+        public ContractValidationResult<VersionLifecycle> TryAcceptSpatialSolve(
             ulong expectedCoreStateVersion,
-            IEnumerable<BundleNuclideVersionV1> expectedBundleNuclideVersions,
+            IEnumerable<BundleNuclideVersion> expectedBundleNuclideVersions,
             string expectedTopologyVersion,
             string expectedDataPackVersion,
             Digest32 expectedTopologyDigest,
@@ -662,7 +662,7 @@ namespace ReactorSim.Core
         {
             if (expectedCoreStateVersion != CoreStateVersion)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.SpatialSolve.CoreVersion.Stale",
                     "expected_core_state_version",
                     "The candidate solve must bind the current core state version.");
@@ -672,7 +672,7 @@ namespace ReactorSim.Core
                 expectedBundleNuclideVersions);
             if (!bundleMatch.IsValid)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     bundleMatch.FirstDiagnostic.Code,
                     bundleMatch.FirstDiagnostic.Path,
                     bundleMatch.FirstDiagnostic.Message);
@@ -681,7 +681,7 @@ namespace ReactorSim.Core
             if (string.IsNullOrWhiteSpace(expectedTopologyVersion) ||
                 !string.Equals(expectedTopologyVersion, TopologyVersion, StringComparison.Ordinal))
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.SpatialSolve.TopologyVersion.Stale",
                     "expected_topology_version",
                     "The candidate solve must bind the current topology version.");
@@ -690,7 +690,7 @@ namespace ReactorSim.Core
             if (string.IsNullOrWhiteSpace(expectedDataPackVersion) ||
                 !string.Equals(expectedDataPackVersion, DataPackVersion, StringComparison.Ordinal))
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.SpatialSolve.DataPackVersion.Stale",
                     "expected_data_pack_version",
                     "The candidate solve must bind the current data-pack version.");
@@ -698,7 +698,7 @@ namespace ReactorSim.Core
 
             if (expectedTopologyDigest == null || !expectedTopologyDigest.Equals(TopologyDigest.Value))
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.SpatialSolve.TopologyDigest.Stale",
                     "expected_topology_digest",
                     "The candidate solve must bind the current topology digest.");
@@ -706,7 +706,7 @@ namespace ReactorSim.Core
 
             if (expectedDataPackDigest == null || !expectedDataPackDigest.Equals(DataPackDigest.Value))
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.SpatialSolve.DataPackDigest.Stale",
                     "expected_data_pack_digest",
                     "The candidate solve must bind the current data-pack digest.");
@@ -714,7 +714,7 @@ namespace ReactorSim.Core
 
             if (expectedStateDigest == null || !expectedStateDigest.Equals(StateDigest.Value))
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.SpatialSolve.StateDigest.Stale",
                     "expected_state_digest",
                     "The candidate solve must bind the current state digest.");
@@ -722,7 +722,7 @@ namespace ReactorSim.Core
 
             if (spatialSolveId.IsEmpty)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.SpatialSolve.Id.Empty",
                     "spatial_solve_id",
                     "An accepted spatial solve requires a stable identity.");
@@ -730,7 +730,7 @@ namespace ReactorSim.Core
 
             if (powerSnapshotId.IsEmpty)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.PowerSnapshot.Id.Empty",
                     "power_snapshot_id",
                     "An accepted power snapshot requires a stable identity.");
@@ -738,7 +738,7 @@ namespace ReactorSim.Core
 
             if (coefficientDigest == null)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.CoefficientDigest.Missing",
                     "coefficient_digest",
                     "An accepted solve requires an explicit coefficient digest.");
@@ -746,7 +746,7 @@ namespace ReactorSim.Core
 
             if (snapshotDigest == null)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.SnapshotDigest.Missing",
                     "snapshot_digest",
                     "An accepted power snapshot requires an explicit snapshot digest.");
@@ -760,7 +760,7 @@ namespace ReactorSim.Core
                  powerSnapshotAcceptedInventoryDigest == null ||
                  powerSnapshotBurnupEnergyDigest == null))
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.PowerSnapshotStateDigest.Incomplete",
                     "power_snapshot_state_digests",
                     "The accepted power snapshot must supply pre-accept inventory, post-accept inventory, and burnup/energy digests together.");
@@ -769,7 +769,7 @@ namespace ReactorSim.Core
             if (!ContractValidation.IsFinite(exactSimulationTimeSeconds) || exactSimulationTimeSeconds < 0 ||
                 exactSimulationTimeSeconds != CurrentSimulationTimeSeconds)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.SpatialSolve.Time.Stale",
                     "simulation_time_s",
                     "The accepted solve time must equal the current explicit state time.");
@@ -777,7 +777,7 @@ namespace ReactorSim.Core
 
             if (SpatialStateVersion == ulong.MaxValue)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.SpatialStateVersion.Overflow",
                     "spatial_state_version",
                     "The spatial state version cannot increment beyond UInt64.MaxValue.");
@@ -785,14 +785,14 @@ namespace ReactorSim.Core
 
             if (PowerSnapshotVersion == ulong.MaxValue)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.PowerSnapshotVersion.Overflow",
                     "power_snapshot_version",
                     "The power snapshot version cannot increment beyond UInt64.MaxValue.");
             }
 
-            return ContractValidationResult<VersionLifecycleV1>.Valid(
-                new VersionLifecycleV1(
+            return ContractValidationResult<VersionLifecycle>.Valid(
+                new VersionLifecycle(
                     SchemaVersion,
                     Topology,
                     CurrentSimulationTimeSeconds,
@@ -803,8 +803,8 @@ namespace ReactorSim.Core
                     InitialPowerSnapshotVersion,
                     PowerSnapshotVersion + 1,
                     _bundleNuclideVersions,
-                    BindingStatusV1.Valid,
-                    BindingStatusV1.Valid,
+                    BindingStatus.Valid,
+                    BindingStatus.Valid,
                     OptionalStableId.Applicable(spatialSolveId),
                     OptionalStableId.Applicable(powerSnapshotId),
                     StateDigest,
@@ -826,13 +826,13 @@ namespace ReactorSim.Core
                         : OptionalDigest32.Applicable(powerSnapshotBurnupEnergyDigest)));
         }
 
-        public ContractValidationResult<VersionLifecycleV1> TryCommitCoreState(
+        public ContractValidationResult<VersionLifecycle> TryCommitCoreState(
             ulong expectedCoreStateVersion,
             Digest32 nextStateDigest)
         {
             if (expectedCoreStateVersion != CoreStateVersion)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.CoreStateVersion.Stale",
                     "expected_core_state_version",
                     "The commit must bind the current core state version.");
@@ -840,7 +840,7 @@ namespace ReactorSim.Core
 
             if (nextStateDigest == null)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.StateDigest.Missing",
                     "state_digest",
                     "A committed core state requires an explicit state digest.");
@@ -848,14 +848,14 @@ namespace ReactorSim.Core
 
             if (CoreStateVersion == ulong.MaxValue)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.CoreStateVersion.Overflow",
                     "core_state_version",
                     "The core state version cannot increment beyond UInt64.MaxValue.");
             }
 
-            return ContractValidationResult<VersionLifecycleV1>.Valid(
-                new VersionLifecycleV1(
+            return ContractValidationResult<VersionLifecycle>.Valid(
+                new VersionLifecycle(
                     SchemaVersion,
                     Topology,
                     CurrentSimulationTimeSeconds,
@@ -866,8 +866,8 @@ namespace ReactorSim.Core
                     InitialPowerSnapshotVersion,
                     PowerSnapshotVersion,
                     _bundleNuclideVersions,
-                    BindingStatusV1.Invalid,
-                    BindingStatusV1.Invalid,
+                    BindingStatus.Invalid,
+                    BindingStatus.Invalid,
                     OptionalStableId.NotApplicable,
                     OptionalStableId.NotApplicable,
                     OptionalDigest32.Applicable(nextStateDigest),
@@ -887,22 +887,22 @@ namespace ReactorSim.Core
         /// and the core epoch together, then invalidates the old spatial and
         /// power bindings so another snapshot is mandatory.
         /// </summary>
-        public ContractValidationResult<VersionLifecycleV1> TryCommitBurnupInterval(
+        public ContractValidationResult<VersionLifecycle> TryCommitBurnupInterval(
             ulong expectedCoreStateVersion,
             double targetTimeSeconds,
             Digest32 nextStateDigest)
         {
             if (expectedCoreStateVersion != CoreStateVersion)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.Burnup.CoreVersion.Stale",
                     "expected_core_state_version",
                     "The burnup commit must bind the current core state version.");
             }
 
-            if (!PowerHistoryRecordV1.IsCanonicalTime(targetTimeSeconds))
+            if (!PowerHistoryRecord.IsCanonicalTime(targetTimeSeconds))
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.Burnup.TargetTime.Invalid",
                     "target_time_s",
                     "The burnup target time must be finite, nonnegative, and canonical.");
@@ -910,7 +910,7 @@ namespace ReactorSim.Core
 
             if (targetTimeSeconds <= CurrentSimulationTimeSeconds)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.Burnup.TargetTime.NotAfterCurrent",
                     "target_time_s",
                     "A burnup commit requires a strictly later target time.");
@@ -918,20 +918,20 @@ namespace ReactorSim.Core
 
             if (nextStateDigest == null)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.Burnup.StateDigest.Missing",
                     "state_digest",
                     "A committed burnup state requires an explicit next state digest.");
             }
 
-            if (SpatialBindingStatus != BindingStatusV1.Valid ||
-                PowerBindingStatus != BindingStatusV1.Valid ||
+            if (SpatialBindingStatus != BindingStatus.Valid ||
+                PowerBindingStatus != BindingStatus.Valid ||
                 !SpatialSolveId.IsApplicable ||
                 !PowerSnapshotId.IsApplicable ||
                 !CoefficientDigest.IsApplicable ||
                 !SnapshotDigest.IsApplicable)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.Burnup.PowerSnapshot.Invalid",
                     "power_snapshot",
                     "A positive-duration burnup commit requires one complete accepted spatial and power binding.");
@@ -939,14 +939,14 @@ namespace ReactorSim.Core
 
             if (CoreStateVersion == ulong.MaxValue)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.Burnup.CoreStateVersion.Overflow",
                     "core_state_version",
                     "The core state version cannot increment beyond UInt64.MaxValue.");
             }
 
-            return ContractValidationResult<VersionLifecycleV1>.Valid(
-                new VersionLifecycleV1(
+            return ContractValidationResult<VersionLifecycle>.Valid(
+                new VersionLifecycle(
                     SchemaVersion,
                     Topology,
                     targetTimeSeconds,
@@ -957,8 +957,8 @@ namespace ReactorSim.Core
                     InitialPowerSnapshotVersion,
                     PowerSnapshotVersion,
                     _bundleNuclideVersions,
-                    BindingStatusV1.Invalid,
-                    BindingStatusV1.Invalid,
+                    BindingStatus.Invalid,
+                    BindingStatus.Invalid,
                     OptionalStableId.NotApplicable,
                     OptionalStableId.NotApplicable,
                     OptionalDigest32.Applicable(nextStateDigest),
@@ -976,16 +976,16 @@ namespace ReactorSim.Core
         /// only for records that changed; the global core epoch is unchanged,
         /// while both spatial/power bindings become explicitly invalid.
         /// </summary>
-        public ContractValidationResult<VersionLifecycleV1> TryAcceptNuclideIntegration(
-            IEnumerable<BundleNuclideVersionV1> expectedCurrentVersions,
-            IEnumerable<BundleNuclideVersionV1> proposedVersions,
+        public ContractValidationResult<VersionLifecycle> TryAcceptNuclideIntegration(
+            IEnumerable<BundleNuclideVersion> expectedCurrentVersions,
+            IEnumerable<BundleNuclideVersion> proposedVersions,
             Digest32 nextStateDigest)
         {
             ContractValidationResult<bool> currentMatch = ValidateExpectedBundleVersions(
                 expectedCurrentVersions);
             if (!currentMatch.IsValid)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     currentMatch.FirstDiagnostic.Code,
                     currentMatch.FirstDiagnostic.Path,
                     currentMatch.FirstDiagnostic.Message);
@@ -993,27 +993,27 @@ namespace ReactorSim.Core
 
             if (proposedVersions == null || nextStateDigest == null)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.NuclideIntegration.Input.Missing",
                     "proposed_versions",
                     "An I/Xe commit requires proposed versions and an explicit next state digest.");
             }
 
-            BundleNuclideVersionV1[] proposedInput = proposedVersions.ToArray();
+            BundleNuclideVersion[] proposedInput = proposedVersions.ToArray();
             if (proposedInput.Any(record => record == null))
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.NuclideIntegration.BundleVersions.Invalid",
                     "proposed_versions",
                     "The proposed I/Xe version set may not contain null records.");
             }
 
-            BundleNuclideVersionV1[] proposed = proposedInput
+            BundleNuclideVersion[] proposed = proposedInput
                 .OrderBy(record => record.BundleId)
                 .ToArray();
             if (proposed.Length != _bundleNuclideVersions.Count)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.NuclideIntegration.BundleVersions.Invalid",
                     "proposed_versions",
                     "The proposed I/Xe version set must contain exactly the current live bundle identities.");
@@ -1022,15 +1022,15 @@ namespace ReactorSim.Core
             bool anyChanged = false;
             for (int index = 0; index < proposed.Length; index++)
             {
-                BundleNuclideVersionV1 current = _bundleNuclideVersions[index];
-                BundleNuclideVersionV1 next = proposed[index];
+                BundleNuclideVersion current = _bundleNuclideVersions[index];
+                BundleNuclideVersion next = proposed[index];
                 if (current.BundleId != next.BundleId ||
                     current.InitialNuclideStateVersion != next.InitialNuclideStateVersion ||
                     next.NuclideStateVersion < current.NuclideStateVersion ||
                     next.NuclideStateVersion > current.NuclideStateVersion +
                         (current.NuclideStateVersion == ulong.MaxValue ? 0UL : 1UL))
                 {
-                    return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                    return ContractValidationResult<VersionLifecycle>.Invalid(
                         "VersionLifecycle.NuclideIntegration.VersionStep.Invalid",
                         "proposed_versions",
                         "Each affected bundle version must advance exactly once and every other version must remain unchanged.");
@@ -1040,7 +1040,7 @@ namespace ReactorSim.Core
                 {
                     if (current.NuclideStateVersion == ulong.MaxValue)
                     {
-                        return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                        return ContractValidationResult<VersionLifecycle>.Invalid(
                             "VersionLifecycle.NuclideIntegration.VersionOverflow",
                             "proposed_versions",
                             "A nuclide version cannot increment beyond UInt64.MaxValue.");
@@ -1052,14 +1052,14 @@ namespace ReactorSim.Core
 
             if (!anyChanged)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.NuclideIntegration.NoChange",
                     "proposed_versions",
                     "An accepted I/Xe integration must increment at least one bundle version.");
             }
 
-            return ContractValidationResult<VersionLifecycleV1>.Valid(
-                new VersionLifecycleV1(
+            return ContractValidationResult<VersionLifecycle>.Valid(
+                new VersionLifecycle(
                     SchemaVersion,
                     Topology,
                     CurrentSimulationTimeSeconds,
@@ -1070,8 +1070,8 @@ namespace ReactorSim.Core
                     InitialPowerSnapshotVersion,
                     PowerSnapshotVersion,
                     proposed,
-                    BindingStatusV1.Invalid,
-                    BindingStatusV1.Invalid,
+                    BindingStatus.Invalid,
+                    BindingStatus.Invalid,
                     OptionalStableId.NotApplicable,
                     OptionalStableId.NotApplicable,
                     OptionalDigest32.Applicable(nextStateDigest),
@@ -1090,16 +1090,16 @@ namespace ReactorSim.Core
         /// explicit envelopes, and the location binding is replaced with the
         /// proposed live inventory.
         /// </summary>
-        public ContractValidationResult<VersionLifecycleV1> TryCommitRefuelling(
+        public ContractValidationResult<VersionLifecycle> TryCommitRefuelling(
             BundleInventory resultingInventory,
-            IEnumerable<BundleNuclideVersionV1> expectedCurrentVersions,
+            IEnumerable<BundleNuclideVersion> expectedCurrentVersions,
             Digest32 nextStateDigest)
         {
             ContractValidationResult<bool> currentMatch = ValidateExpectedBundleVersions(
                 expectedCurrentVersions);
             if (!currentMatch.IsValid)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     currentMatch.FirstDiagnostic.Code,
                     currentMatch.FirstDiagnostic.Path,
                     currentMatch.FirstDiagnostic.Message);
@@ -1108,7 +1108,7 @@ namespace ReactorSim.Core
             if (resultingInventory == null || nextStateDigest == null ||
                 !AreTopologiesEquivalent(Topology, resultingInventory.Topology))
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.Refuelling.Input.Invalid",
                     "resulting_inventory",
                     "A refuelling commit requires a matching topology, complete result, and next state digest.");
@@ -1116,7 +1116,7 @@ namespace ReactorSim.Core
 
             if (CoreStateVersion == ulong.MaxValue)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.CoreStateVersion.Overflow",
                     "core_state_version",
                     "The core state version cannot increment beyond UInt64.MaxValue.");
@@ -1125,42 +1125,42 @@ namespace ReactorSim.Core
             BundleState[] resultBundles = resultingInventory.EnumerateOccupied()
                 .OrderBy(bundle => bundle.BundleId)
                 .ToArray();
-            var resultVersions = new List<BundleNuclideVersionV1>(resultBundles.Length);
+            var resultVersions = new List<BundleNuclideVersion>(resultBundles.Length);
             foreach (BundleState bundle in resultBundles)
             {
                 if (bundle.NuclideState == null || bundle.NuclideState.BundleId != bundle.BundleId)
                 {
-                    return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                    return ContractValidationResult<VersionLifecycle>.Invalid(
                         "VersionLifecycle.Refuelling.NuclideState.Missing",
                         "resulting_inventory",
                         "Every live bundle in a complete refuelling commit requires its explicit nuclide envelope.");
                 }
 
-                resultVersions.Add(new BundleNuclideVersionV1(
+                resultVersions.Add(new BundleNuclideVersion(
                     bundle.BundleId,
                     bundle.NuclideState.NuclideStateVersion,
                     bundle.NuclideState.NuclideStateVersion));
             }
 
-            BundleNuclideVersionV1[] currentVersions = _bundleNuclideVersions.ToArray();
+            BundleNuclideVersion[] currentVersions = _bundleNuclideVersions.ToArray();
             var currentById = currentVersions.ToDictionary(record => record.BundleId, record => record);
-            var preservedResultVersions = new List<BundleNuclideVersionV1>(resultVersions.Count);
+            var preservedResultVersions = new List<BundleNuclideVersion>(resultVersions.Count);
             foreach (BundleState bundle in resultBundles)
             {
-                BundleNuclideVersionV1 result = resultVersions
+                BundleNuclideVersion result = resultVersions
                     .Single(candidate => candidate.BundleId == bundle.BundleId);
-                BundleNuclideVersionV1 current;
+                BundleNuclideVersion current;
                 if (currentById.TryGetValue(result.BundleId, out current))
                 {
                     if (result.NuclideStateVersion != current.NuclideStateVersion)
                     {
-                        return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                        return ContractValidationResult<VersionLifecycle>.Invalid(
                             "VersionLifecycle.Refuelling.MovedVersion.Changed",
                             "resulting_inventory",
                             "A moved live bundle may not change its nuclide version during refuelling.");
                     }
 
-                    preservedResultVersions.Add(new BundleNuclideVersionV1(
+                    preservedResultVersions.Add(new BundleNuclideVersion(
                         result.BundleId,
                         current.InitialNuclideStateVersion,
                         result.NuclideStateVersion));
@@ -1171,13 +1171,13 @@ namespace ReactorSim.Core
                 }
             }
 
-            BundleLocationV1[] locations = resultBundles
-                .Select(bundle => new BundleLocationV1(bundle.BundleId, bundle.ChannelId, bundle.Position))
+            BundleLocation[] locations = resultBundles
+                .Select(bundle => new BundleLocation(bundle.BundleId, bundle.ChannelId, bundle.Position))
                 .OrderBy(location => location.BundleId)
                 .ToArray();
 
-            return ContractValidationResult<VersionLifecycleV1>.Valid(
-                new VersionLifecycleV1(
+            return ContractValidationResult<VersionLifecycle>.Valid(
+                new VersionLifecycle(
                     SchemaVersion,
                     Topology,
                     CurrentSimulationTimeSeconds,
@@ -1188,8 +1188,8 @@ namespace ReactorSim.Core
                     InitialPowerSnapshotVersion,
                     PowerSnapshotVersion,
                     preservedResultVersions,
-                    BindingStatusV1.Invalid,
-                    BindingStatusV1.Invalid,
+                    BindingStatus.Invalid,
+                    BindingStatus.Invalid,
                     OptionalStableId.NotApplicable,
                     OptionalStableId.NotApplicable,
                     OptionalDigest32.Applicable(nextStateDigest),
@@ -1202,11 +1202,11 @@ namespace ReactorSim.Core
                     locations));
         }
 
-        public StateBindingV1 CreateStateBinding()
+        public StateBinding CreateStateBinding()
         {
-            bool spatialValid = SpatialBindingStatus == BindingStatusV1.Valid;
-            bool powerValid = PowerBindingStatus == BindingStatusV1.Valid;
-            return new StateBindingV1(
+            bool spatialValid = SpatialBindingStatus == BindingStatus.Valid;
+            bool powerValid = PowerBindingStatus == BindingStatus.Valid;
+            return new StateBinding(
                 CoreStateVersion,
                 spatialValid ? OptionalUInt64.Applicable(SpatialStateVersion) : OptionalUInt64.NotApplicable,
                 spatialValid ? SpatialSolveId : OptionalStableId.NotApplicable,
@@ -1220,7 +1220,7 @@ namespace ReactorSim.Core
                 powerValid ? SnapshotDigest : OptionalDigest32.NotApplicable);
         }
 
-        internal static ContractValidationResult<VersionLifecycleV1> TryRestoreFromSerialization(
+        internal static ContractValidationResult<VersionLifecycle> TryRestoreFromSerialization(
             SimulationConfiguration configuration,
             BundleInventory inventory,
             uint schemaVersion,
@@ -1231,9 +1231,9 @@ namespace ReactorSim.Core
             ulong spatialStateVersion,
             ulong initialPowerSnapshotVersion,
             ulong powerSnapshotVersion,
-            IEnumerable<BundleNuclideVersionV1> bundleNuclideVersions,
-            BindingStatusV1 spatialBindingStatus,
-            BindingStatusV1 powerBindingStatus,
+            IEnumerable<BundleNuclideVersion> bundleNuclideVersions,
+            BindingStatus spatialBindingStatus,
+            BindingStatus powerBindingStatus,
             OptionalStableId spatialSolveId,
             OptionalStableId powerSnapshotId,
             OptionalDigest32 stateDigest,
@@ -1243,14 +1243,14 @@ namespace ReactorSim.Core
             OptionalDigest32 snapshotDigest,
             string topologyVersion,
             string dataPackVersion,
-            IEnumerable<BundleLocationV1> bundleLocations,
+            IEnumerable<BundleLocation> bundleLocations,
             OptionalDigest32? powerSnapshotInventoryDigest = null,
             OptionalDigest32? powerSnapshotAcceptedInventoryDigest = null,
             OptionalDigest32? powerSnapshotBurnupEnergyDigest = null)
         {
             if (configuration == null)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.Restore.Configuration.Missing",
                     "configuration",
                     "A validated simulation configuration is required for lifecycle restore.");
@@ -1258,7 +1258,7 @@ namespace ReactorSim.Core
 
             if (inventory == null)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.Restore.Inventory.Missing",
                     "inventory",
                     "A validated bundle inventory is required for lifecycle restore.");
@@ -1266,7 +1266,7 @@ namespace ReactorSim.Core
 
             if (schemaVersion != CurrentSchemaVersion)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.SchemaVersion.Unsupported",
                     "lifecycle.schema_version",
                     "Only version lifecycle schema version 2 is supported.");
@@ -1274,7 +1274,7 @@ namespace ReactorSim.Core
 
             if (configuration.SchemaVersion != SimulationConfiguration.CurrentSchemaVersion)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.Restore.Configuration.Unsupported",
                     "configuration.schema_version",
                     "The lifecycle restore requires the current simulation configuration schema.");
@@ -1284,7 +1284,7 @@ namespace ReactorSim.Core
                 configuration.DataPack.ValidateCompatibility(configuration.Topology);
             if (!compatibility.IsValid)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     compatibility.FirstDiagnostic.Code,
                     compatibility.FirstDiagnostic.Path,
                     compatibility.FirstDiagnostic.Message);
@@ -1292,7 +1292,7 @@ namespace ReactorSim.Core
 
             if (!AreTopologiesEquivalent(configuration.Topology, inventory.Topology))
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.Restore.TopologyMismatch",
                     "inventory.topology",
                     "The restored inventory topology must match the configuration topology.");
@@ -1301,7 +1301,7 @@ namespace ReactorSim.Core
             if (!CommandClockValidation.IsCanonicalNonnegativeFinite(currentSimulationTimeSeconds) ||
                 currentSimulationTimeSeconds < configuration.InitialSimulationTimeSeconds)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.Restore.Time.Invalid",
                     "lifecycle.current_simulation_time_s",
                     "The restored lifecycle time must be canonical, finite, nonnegative, and not precede configuration time.");
@@ -1311,7 +1311,7 @@ namespace ReactorSim.Core
                 initialSpatialStateVersion != configuration.InitialSpatialStateVersion ||
                 initialPowerSnapshotVersion != configuration.InitialPowerSnapshotVersion)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.Restore.InitialVersion.Mismatch",
                     "lifecycle.initial_versions",
                     "Serialized initial lifecycle counters must equal the immutable configuration counters.");
@@ -1321,16 +1321,16 @@ namespace ReactorSim.Core
                 spatialStateVersion < initialSpatialStateVersion ||
                 powerSnapshotVersion < initialPowerSnapshotVersion)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.Restore.Version.Range",
                     "lifecycle.current_versions",
                     "Serialized current lifecycle counters may not precede their initial counters.");
             }
 
-            if (!Enum.IsDefined(typeof(BindingStatusV1), spatialBindingStatus) ||
-                !Enum.IsDefined(typeof(BindingStatusV1), powerBindingStatus))
+            if (!Enum.IsDefined(typeof(BindingStatus), spatialBindingStatus) ||
+                !Enum.IsDefined(typeof(BindingStatus), powerBindingStatus))
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.Restore.BindingStatus.Invalid",
                     "lifecycle.binding_status",
                     "Serialized binding status is not part of the approved closed enum.");
@@ -1338,7 +1338,7 @@ namespace ReactorSim.Core
 
             if (bundleNuclideVersions == null || bundleLocations == null)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.Restore.Collections.Missing",
                     "lifecycle",
                     "Serialized bundle version and location collections are required.");
@@ -1348,7 +1348,7 @@ namespace ReactorSim.Core
                 coefficientDigest == null || topologyDigest == null || dataPackDigest == null ||
                 snapshotDigest == null)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.Restore.OptionalField.Missing",
                     "lifecycle",
                     "Serialized optional lifecycle fields are required, including explicit applicability tags.");
@@ -1358,7 +1358,7 @@ namespace ReactorSim.Core
                 powerSnapshotAcceptedInventoryDigest == null ||
                 powerSnapshotBurnupEnergyDigest == null)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.Restore.PowerSnapshotStateDigest.Missing",
                     "lifecycle.power_snapshot_state_digests",
                     "Serialized lifecycle restore requires all three power-snapshot state digest wrappers.");
@@ -1372,7 +1372,7 @@ namespace ReactorSim.Core
                 powerSnapshotBurnupEnergyDigest.IsApplicable;
             if (anyPowerSnapshotStateDigest != allPowerSnapshotStateDigests)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.Restore.PowerSnapshotStateDigest.Incomplete",
                     "lifecycle.power_snapshot_state_digests",
                     "Serialized power-snapshot inventory and burnup digests must be all applicable or all NotApplicable.");
@@ -1382,7 +1382,7 @@ namespace ReactorSim.Core
                 !string.Equals(topologyVersion, configuration.DataPack.TopologySchemaId, StringComparison.Ordinal) ||
                 !string.Equals(dataPackVersion, configuration.DataPack.DataPackVersion, StringComparison.Ordinal))
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.Restore.Provenance.Mismatch",
                     "lifecycle.provenance",
                     "Serialized topology and data-pack versions must equal the validated configuration identities.");
@@ -1394,17 +1394,17 @@ namespace ReactorSim.Core
                 !topologyDigest.Value.Equals(new Digest32(configuration.DataPack.TopologyDigest.ToArray())) ||
                 !dataPackDigest.Value.Equals(new Digest32(configuration.DataPack.ContentDigest.ToArray())))
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.Restore.Digest.Mismatch",
                     "lifecycle.digests",
                     "Serialized lifecycle digests must include state identity and match the validated data-pack digests.");
             }
 
-            bool bindingsValid = spatialBindingStatus == BindingStatusV1.Valid &&
-                                 powerBindingStatus == BindingStatusV1.Valid;
+            bool bindingsValid = spatialBindingStatus == BindingStatus.Valid &&
+                                 powerBindingStatus == BindingStatus.Valid;
             if (spatialBindingStatus != powerBindingStatus)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.Restore.BindingStatus.Incoherent",
                     "lifecycle.binding_status",
                     "Spatial and power binding statuses must transition together in the current contract.");
@@ -1416,7 +1416,7 @@ namespace ReactorSim.Core
                     !coefficientDigest.IsApplicable || coefficientDigest.Value == null ||
                     !snapshotDigest.IsApplicable || snapshotDigest.Value == null)
                 {
-                    return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                    return ContractValidationResult<VersionLifecycle>.Invalid(
                         "VersionLifecycle.Restore.Binding.Missing",
                         "lifecycle.binding",
                         "A valid serialized solve binding requires all applicable identities and digests.");
@@ -1426,22 +1426,22 @@ namespace ReactorSim.Core
                      coefficientDigest.IsApplicable || snapshotDigest.IsApplicable ||
                      anyPowerSnapshotStateDigest)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.Restore.Binding.Stale",
                     "lifecycle.binding",
                     "An invalid serialized binding may not retain accepted solve identities or digests.");
             }
 
-            List<BundleNuclideVersionV1> records = bundleNuclideVersions.ToList();
+            List<BundleNuclideVersion> records = bundleNuclideVersions.ToList();
             if (records.Any(record => record == null))
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.Restore.BundleVersion.Null",
                     "lifecycle.bundle_nuclide_versions",
                     "A serialized bundle version record may not be null.");
             }
 
-            BundleNuclideVersionV1[] canonicalRecords = records
+            BundleNuclideVersion[] canonicalRecords = records
                 .OrderBy(record => record.BundleId)
                 .ToArray();
             BundleState[] inventoryBundles = inventory.EnumerateOccupied()
@@ -1452,7 +1452,7 @@ namespace ReactorSim.Core
                 .ToArray();
             if (canonicalRecords.Length != inventoryIds.Length)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.Restore.BundleVersion.CountMismatch",
                     "lifecycle.bundle_nuclide_versions",
                     "The serialized bundle version count must equal the live inventory count.");
@@ -1463,38 +1463,38 @@ namespace ReactorSim.Core
                 if (canonicalRecords[i].BundleId != inventoryIds[i] ||
                     (i > 0 && canonicalRecords[i - 1].BundleId == canonicalRecords[i].BundleId))
                 {
-                    return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                    return ContractValidationResult<VersionLifecycle>.Invalid(
                         "VersionLifecycle.Restore.BundleVersion.IdentityMismatch",
                         "lifecycle.bundle_nuclide_versions",
                         "Serialized bundle version identities must equal the unique canonical inventory identities.");
                 }
 
-                NuclideStateEnvelopeV1? inventoryState = inventoryBundles[i].NuclideState;
+                NuclideStateEnvelope? inventoryState = inventoryBundles[i].NuclideState;
                 if (inventoryState != null &&
                     canonicalRecords[i].NuclideStateVersion != inventoryState.NuclideStateVersion)
                 {
-                    return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                    return ContractValidationResult<VersionLifecycle>.Invalid(
                         "VersionLifecycle.Restore.BundleVersion.ValueMismatch",
                         "lifecycle.bundle_nuclide_versions",
                         "Serialized current bundle nuclide versions must equal the restored inventory envelope versions.");
                 }
             }
 
-            List<BundleLocationV1> locations = bundleLocations.ToList();
+            List<BundleLocation> locations = bundleLocations.ToList();
             if (locations.Any(location => location == null))
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.Restore.Location.Null",
                     "lifecycle.bundle_locations",
                     "A serialized bundle location record may not be null.");
             }
 
-            BundleLocationV1[] canonicalLocations = locations
+            BundleLocation[] canonicalLocations = locations
                 .OrderBy(location => location.BundleId)
                 .ToArray();
             if (canonicalLocations.Length != inventoryBundles.Length)
             {
-                return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                return ContractValidationResult<VersionLifecycle>.Invalid(
                     "VersionLifecycle.Restore.Location.CountMismatch",
                     "lifecycle.bundle_locations",
                     "The serialized bundle location count must equal the live inventory count.");
@@ -1502,20 +1502,20 @@ namespace ReactorSim.Core
 
             for (int i = 0; i < canonicalLocations.Length; i++)
             {
-                BundleLocationV1 location = canonicalLocations[i];
+                BundleLocation location = canonicalLocations[i];
                 BundleState bundle = inventoryBundles[i];
                 if (location.BundleId != bundle.BundleId || location.ChannelId != bundle.ChannelId ||
                     location.Position != bundle.Position ||
                     (i > 0 && canonicalLocations[i - 1].BundleId == location.BundleId))
                 {
-                    return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                    return ContractValidationResult<VersionLifecycle>.Invalid(
                         "VersionLifecycle.Restore.Location.Mismatch",
                         "lifecycle.bundle_locations",
                         "Serialized bundle locations must equal the canonical inventory locations.");
                 }
             }
 
-            VersionLifecycleV1 restored = new VersionLifecycleV1(
+            VersionLifecycle restored = new VersionLifecycle(
                 schemaVersion,
                 configuration.Topology,
                 currentSimulationTimeSeconds,
@@ -1544,18 +1544,18 @@ namespace ReactorSim.Core
 
             if (allPowerSnapshotStateDigests)
             {
-                ContractValidationResult<CompletePowerSnapshotV1> reconstructedSnapshot =
-                    CompletePowerSnapshotV1.TryReconstructFromAcceptedState(inventory, restored);
+                ContractValidationResult<CompletePowerSnapshot> reconstructedSnapshot =
+                    CompletePowerSnapshot.TryReconstructFromAcceptedState(inventory, restored);
                 if (!reconstructedSnapshot.IsValid)
                 {
-                    return ContractValidationResult<VersionLifecycleV1>.Invalid(
+                    return ContractValidationResult<VersionLifecycle>.Invalid(
                         "VersionLifecycle.Restore.PowerSnapshotState.Invalid",
                         reconstructedSnapshot.FirstDiagnostic.Path,
                         reconstructedSnapshot.FirstDiagnostic.Message);
                 }
             }
 
-            return ContractValidationResult<VersionLifecycleV1>.Valid(restored);
+            return ContractValidationResult<VersionLifecycle>.Valid(restored);
         }
 
         internal bool HasSameBundleIdentitySet(BundleInventory inventory)
@@ -1566,8 +1566,8 @@ namespace ReactorSim.Core
                 return false;
             }
 
-            BundleLocationV1[] inventoryLocations = inventory.EnumerateOccupied()
-                .Select(bundle => new BundleLocationV1(bundle.BundleId, bundle.ChannelId, bundle.Position))
+            BundleLocation[] inventoryLocations = inventory.EnumerateOccupied()
+                .Select(bundle => new BundleLocation(bundle.BundleId, bundle.ChannelId, bundle.Position))
                 .OrderBy(location => location.BundleId)
                 .ToArray();
             for (int i = 0; i < inventoryLocations.Length; i++)
@@ -1639,7 +1639,7 @@ namespace ReactorSim.Core
         }
 
         private ContractValidationResult<bool> ValidateExpectedBundleVersions(
-            IEnumerable<BundleNuclideVersionV1> expectedBundleNuclideVersions)
+            IEnumerable<BundleNuclideVersion> expectedBundleNuclideVersions)
         {
             if (expectedBundleNuclideVersions == null)
             {
@@ -1649,7 +1649,7 @@ namespace ReactorSim.Core
                     "An accepted solve must bind the explicit current bundle-version set.");
             }
 
-            List<BundleNuclideVersionV1> records = expectedBundleNuclideVersions.ToList();
+            List<BundleNuclideVersion> records = expectedBundleNuclideVersions.ToList();
             if (records.Any(record => record == null))
             {
                 return ContractValidationResult<bool>.Invalid(
@@ -1658,7 +1658,7 @@ namespace ReactorSim.Core
                     "A candidate solve may not contain a null bundle-version record.");
             }
 
-            BundleNuclideVersionV1[] canonical = records
+            BundleNuclideVersion[] canonical = records
                 .OrderBy(record => record.BundleId)
                 .ToArray();
             if (canonical.Length != _bundleNuclideVersions.Count)
@@ -1671,8 +1671,8 @@ namespace ReactorSim.Core
 
             for (int i = 0; i < canonical.Length; i++)
             {
-                BundleNuclideVersionV1 candidate = canonical[i];
-                BundleNuclideVersionV1 current = _bundleNuclideVersions[i];
+                BundleNuclideVersion candidate = canonical[i];
+                BundleNuclideVersion current = _bundleNuclideVersions[i];
                 if (candidate.BundleId != current.BundleId ||
                     candidate.InitialNuclideStateVersion != current.InitialNuclideStateVersion ||
                     candidate.NuclideStateVersion != current.NuclideStateVersion)

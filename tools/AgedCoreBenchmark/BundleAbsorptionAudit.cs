@@ -25,12 +25,12 @@ internal static class BundleAbsorptionAudit
             .Where(c => projection.SpatialSolve.Coefficients.Nodes.Any(n => n.Node.ChannelId.Value == c && water.GetDeltaAbsorptionGroup2PerM(n.Node) > 0))
             .OrderBy(c =>
             {
-                var grid = Candu6CoreTopologyFactoryV1.GetPosition(c);
+                var grid = Candu6CoreTopologyFactory.GetPosition(c);
                 return Math.Pow(grid.Column - 10.5, 2) + Math.Pow(grid.DisplayRow - 10.5, 2);
             }).ThenBy(c => c).ToArray();
         if (channels.Length == 0) throw new InvalidOperationException("No channel overlaps both an adjuster and wetted LZC cells.");
         uint channel = channels[0];
-        var position = Candu6CoreTopologyFactoryV1.GetPosition(channel);
+        var position = Candu6CoreTopologyFactory.GetPosition(channel);
         string[] labels = { "A", "B", "C", "D", "E", "F", "G", "H", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W" };
         var rows = projection.SpatialSolve.Coefficients.Nodes.Where(n => n.Node.ChannelId.Value == channel).Select(n =>
         {
@@ -39,8 +39,8 @@ internal static class BundleAbsorptionAudit
             if (!lookup.IsValid) throw new InvalidOperationException(lookup.FirstDiagnostic.ToString());
             var raw = lookup.Value.Coefficients;
             int index = checked((int)(channel * 12 + n.Node.Position.Value));
-            double referenceXe = PracticeXenonDataV1.SigmaGroup2M2 * poison.IncludedReferenceXenon[index];
-            double actualXe = PracticeXenonDataV1.SigmaGroup2M2 * poison.Xenon[index];
+            double referenceXe = PracticeXenonData.SigmaGroup2M2 * poison.IncludedReferenceXenon[index];
+            double actualXe = PracticeXenonData.SigmaGroup2M2 * poison.Xenon[index];
             double fuel2 = raw.AbsorptionGroup2PerM - referenceXe;
             double adjuster1 = rods.GetDeltaAbsorptionGroup1PerM(n.Node), adjuster2 = rods.GetDeltaAbsorptionGroup2PerM(n.Node);
             double lzc1 = water.GetDeltaAbsorptionGroup1PerM(n.Node), lzc2 = water.GetDeltaAbsorptionGroup2PerM(n.Node);
@@ -68,18 +68,18 @@ internal static class BundleAbsorptionAudit
                 componentSumErrorPerM = error
             };
         }).OrderBy(r => r.bundlePosition).ToArray();
-        var rodIds = PracticeAdjustersV1.Cells.Where(c => c.Node.ChannelId.Value == channel).Select(c => c.RodId).Distinct().ToHashSet();
-        var selectedRods = PracticeAdjustersV1.Rods.Where(r => rodIds.Contains(r.Id)).Select(r => new
+        var rodIds = PracticeAdjusters.Cells.Where(c => c.Node.ChannelId.Value == channel).Select(c => c.RodId).Distinct().ToHashSet();
+        var selectedRods = PracticeAdjusters.Rods.Where(r => rodIds.Contains(r.Id)).Select(r => new
         {
             id = r.Id,
-            axialBundleCoordinate = r.AxialCentreM / PracticeAdjustersV1.BundleLengthM + .5
+            axialBundleCoordinate = r.AxialCentreM / PracticeAdjusters.BundleLengthM + .5
         }).ToArray();
         var selectedZones = bindings.Values.Where(b => b.Node.ChannelId.Value == channel && b.WaterColumn != null).Select(b => b.AbsorberZoneId).ToHashSet();
-        var tubes = PracticeLiquidZoneTubesV1.Compartments.Where(t => selectedZones.Contains(t.ZoneId)).Select(t => new
+        var tubes = PracticeLiquidZoneTubes.Compartments.Where(t => selectedZones.Contains(t.ZoneId)).Select(t => new
         {
             zone = t.ZoneId + 1,
             fill = session.CurrentLiquidZoneRrs.ZoneFills[(int)t.ZoneId],
-            axialBundleCoordinate = t.AxialCentreM / PracticeAdjustersV1.BundleLengthM + .5
+            axialBundleCoordinate = t.AxialCentreM / PracticeAdjusters.BundleLengthM + .5
         }).ToArray();
         var report = new
         {

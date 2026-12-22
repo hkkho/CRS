@@ -11,7 +11,7 @@ public sealed class FullCoreTopologyAndNonfuelTests
     [Fact]
     public void ReflectiveInteriorOverrideRemovesSharedEdgeAndMirrorsBothFaces()
     {
-        CoreTopology baseline = Require(Candu6CoreTopologyFactoryV1.TryCreate());
+        CoreTopology baseline = Require(Candu6CoreTopologyFactory.TryCreate());
         NeighborRecord relation = baseline.Channels
             .SelectMany(channel => channel.Neighbors)
             .First(neighbor => IsCardinal(neighbor.Direction));
@@ -21,8 +21,8 @@ public sealed class FullCoreTopologyAndNonfuelTests
         TopologyFace targetFace = Inverse(sourceFace);
 
         CoreTopology reflected = Require(
-            Candu6CoreTopologyFactoryV1.TryCreate(
-                new[] { new ReflectiveFaceOverrideV1(source, sourceFace) }));
+            Candu6CoreTopologyFactory.TryCreate(
+                new[] { new ReflectiveFaceOverride(source, sourceFace) }));
 
         ChannelTopology reflectedSource = reflected.GetChannel(source.ChannelId);
         ChannelTopology reflectedTarget = reflected.GetChannel(target.ChannelId);
@@ -57,33 +57,33 @@ public sealed class FullCoreTopologyAndNonfuelTests
     [Fact]
     public void ReflectiveOuterOverrideChangesVacuumConductanceAndInputOrderIsStable()
     {
-        CoreTopology baseline = Require(Candu6CoreTopologyFactoryV1.TryCreate());
+        CoreTopology baseline = Require(Candu6CoreTopologyFactory.TryCreate());
         BoundaryFaceRecord vacuum = baseline.Channels
             .SelectMany(channel => channel.BoundaryFaces)
             .First(boundary => boundary.Classification == BoundaryClassification.Vacuum);
         NodeKey node = new NodeKey(vacuum.ChannelId, vacuum.Position);
-        var outerOverride = new ReflectiveFaceOverrideV1(node, vacuum.Face);
+        var outerOverride = new ReflectiveFaceOverride(node, vacuum.Face);
 
         CoreTopology reflected = Require(
-            Candu6CoreTopologyFactoryV1.TryCreate(new[] { outerOverride }));
+            Candu6CoreTopologyFactory.TryCreate(new[] { outerOverride }));
         BoundaryFaceRecord changed = reflected.GetChannel(vacuum.ChannelId).BoundaryFaces
             .Single(boundary => boundary.Position == vacuum.Position &&
                                 boundary.Face == vacuum.Face);
         Assert.Equal(BoundaryClassification.Reflective, changed.Classification);
 
-        FullCoreDiffusionDataPackV1 pack = Require(
-            FullCoreDiffusionDataPackV1.TryLoadEmbeddedCandu6());
-        SyntheticGameCoreStateV1 state = SyntheticGameCoreStateV1.CreatePractice();
-        FullCoreDiffusionModelV1 baselineModel = Require(
-            FullCoreDiffusionModelV1.TryCreateCandu6(pack));
-        FullCoreDiffusionModelV1 reflectedModel = Require(
-            FullCoreDiffusionModelV1.TryCreate(
+        FullCoreDiffusionDataPack pack = Require(
+            FullCoreDiffusionDataPack.TryLoadEmbeddedCandu6());
+        SyntheticGameCoreState state = SyntheticGameCoreState.CreatePractice();
+        FullCoreDiffusionModel baselineModel = Require(
+            FullCoreDiffusionModel.TryCreateCandu6(pack));
+        FullCoreDiffusionModel reflectedModel = Require(
+            FullCoreDiffusionModel.TryCreate(
                 pack,
                 reflected,
                 Require(SpatialStencil.TryCreate(reflected))));
-        FullCoreDiffusionPreparedSolveV1 baselinePrepared = Require(
+        FullCoreDiffusionPreparedSolve baselinePrepared = Require(
             baselineModel.TryPrepareSolve(state.EnumerateBundles()));
-        FullCoreDiffusionPreparedSolveV1 reflectedPrepared = Require(
+        FullCoreDiffusionPreparedSolve reflectedPrepared = Require(
             reflectedModel.TryPrepareSolve(state.EnumerateBundles()));
         SpatialBoundaryKey boundaryKey = new SpatialBoundaryKey(node, vacuum.Face);
         Assert.True(baselinePrepared.BaseCoefficients.TryGetBoundary(
@@ -101,19 +101,19 @@ public sealed class FullCoreTopologyAndNonfuelTests
     [Fact]
     public void FullCoreNonfuelNodeRetainsBundleAndHasZeroLocalPower()
     {
-        FullCoreDiffusionDataPackV1 pack = Require(
-            FullCoreDiffusionDataPackV1.TryLoadEmbeddedCandu6());
-        SyntheticGameCoreStateV1 state = SyntheticGameCoreStateV1.CreatePractice();
+        FullCoreDiffusionDataPack pack = Require(
+            FullCoreDiffusionDataPack.TryLoadEmbeddedCandu6());
+        SyntheticGameCoreState state = SyntheticGameCoreState.CreatePractice();
         NodeKey nonfuel = new NodeKey(new ChannelId(0), new BundlePosition(0));
-        FullCoreDiffusionModelV1 model = Require(
-            FullCoreDiffusionModelV1.TryCreateCandu6(pack, new[] { nonfuel }));
+        FullCoreDiffusionModel model = Require(
+            FullCoreDiffusionModel.TryCreateCandu6(pack, new[] { nonfuel }));
 
         Assert.Single(model.NonfuelNodes);
         Assert.Equal(nonfuel, Assert.Single(model.NonfuelNodes));
         Assert.True(model.IsNonfuel(nonfuel));
         Assert.False(model.IsNonfuel(new NodeKey(new ChannelId(0), new BundlePosition(1))));
 
-        FullCoreDiffusionPreparedSolveV1 prepared = Require(
+        FullCoreDiffusionPreparedSolve prepared = Require(
             model.TryPrepareSolve(state.EnumerateBundles()));
         int flatIndex = model.Topology.GetFlatIndex(nonfuel);
         SpatialNodeCoefficients moderator = prepared.BaseCoefficients.Nodes[flatIndex];
@@ -126,7 +126,7 @@ public sealed class FullCoreTopologyAndNonfuelTests
         Assert.Equal(0.0, moderator.NuFissionGroup2PerM, 14);
         Assert.Equal(state.GetBundle(0, 0).BundleId, state.EnumerateBundles().ElementAt(flatIndex).BundleId);
 
-        FullCoreDiffusionSolveResultV1 solved = Require(
+        FullCoreDiffusionSolveResult solved = Require(
             model.TrySolve(state.EnumerateBundles(), 1_000_000_000.0));
         Assert.Equal(0.0, solved.NodePowerWatts[flatIndex], 14);
         Assert.Equal(1_000_000_000.0, solved.TotalPowerWatts, 3);
@@ -136,57 +136,57 @@ public sealed class FullCoreTopologyAndNonfuelTests
     public void ReflectiveOverrideAndNonfuelInputsRejectInvalidNodesFacesAndDuplicates()
     {
         AssertInvalid(
-            Candu6CoreTopologyFactoryV1.TryCreate(
-                (IEnumerable<ReflectiveFaceOverrideV1>)null!),
+            Candu6CoreTopologyFactory.TryCreate(
+                (IEnumerable<ReflectiveFaceOverride>)null!),
             "Topology.ReflectiveOverride.Missing");
         AssertInvalid(
-            Candu6CoreTopologyFactoryV1.TryCreate(
-                new[] { (ReflectiveFaceOverrideV1)null! }),
+            Candu6CoreTopologyFactory.TryCreate(
+                new[] { (ReflectiveFaceOverride)null! }),
             "Topology.ReflectiveOverride.Null");
         AssertInvalid(
-            Candu6CoreTopologyFactoryV1.TryCreate(
+            Candu6CoreTopologyFactory.TryCreate(
                 new[]
                 {
-                    new ReflectiveFaceOverrideV1(
+                    new ReflectiveFaceOverride(
                         new NodeKey(
-                            new ChannelId(Candu6CoreTopologyFactoryV1.ChannelCount),
+                            new ChannelId(Candu6CoreTopologyFactory.ChannelCount),
                             new BundlePosition(0)),
                         TopologyFace.North)
                 }),
             "Topology.ReflectiveOverride.Node.OutOfRange");
         AssertInvalid(
-            Candu6CoreTopologyFactoryV1.TryCreate(
+            Candu6CoreTopologyFactory.TryCreate(
                 new[]
                 {
-                    new ReflectiveFaceOverrideV1(
+                    new ReflectiveFaceOverride(
                         new NodeKey(new ChannelId(0), new BundlePosition(0)),
                         (TopologyFace)99)
                 }),
             "Topology.ReflectiveOverride.Face.Invalid");
 
-        ReflectiveFaceOverrideV1 duplicate = new ReflectiveFaceOverrideV1(
+        ReflectiveFaceOverride duplicate = new ReflectiveFaceOverride(
             new NodeKey(new ChannelId(0), new BundlePosition(0)),
             TopologyFace.EndA);
         AssertInvalid(
-            Candu6CoreTopologyFactoryV1.TryCreate(new[] { duplicate, duplicate }),
+            Candu6CoreTopologyFactory.TryCreate(new[] { duplicate, duplicate }),
             "Topology.ReflectiveOverride.Duplicate");
 
-        FullCoreDiffusionDataPackV1 pack = Require(
-            FullCoreDiffusionDataPackV1.TryLoadEmbeddedCandu6());
+        FullCoreDiffusionDataPack pack = Require(
+            FullCoreDiffusionDataPack.TryLoadEmbeddedCandu6());
         AssertInvalid(
-            FullCoreDiffusionModelV1.TryCreateCandu6(
+            FullCoreDiffusionModel.TryCreateCandu6(
                 pack,
                 (IEnumerable<NodeKey>)null!),
             "FullCoreDiffusionModel.NonfuelNodes.Missing");
         NodeKey invalidNode = new NodeKey(
-            new ChannelId(Candu6CoreTopologyFactoryV1.ChannelCount),
+            new ChannelId(Candu6CoreTopologyFactory.ChannelCount),
             new BundlePosition(0));
         AssertInvalid(
-            FullCoreDiffusionModelV1.TryCreateCandu6(pack, new[] { invalidNode }),
+            FullCoreDiffusionModel.TryCreateCandu6(pack, new[] { invalidNode }),
             "FullCoreDiffusionModel.NonfuelNodes.OutOfRange");
         NodeKey duplicateNode = new NodeKey(new ChannelId(0), new BundlePosition(0));
         AssertInvalid(
-            FullCoreDiffusionModelV1.TryCreateCandu6(
+            FullCoreDiffusionModel.TryCreateCandu6(
                 pack,
                 new[] { duplicateNode, duplicateNode }),
             "FullCoreDiffusionModel.NonfuelNodes.Duplicate");
@@ -195,16 +195,16 @@ public sealed class FullCoreTopologyAndNonfuelTests
     [Fact]
     public void DefaultFactoriesKeepCanonicalFuelOnlySemantics()
     {
-        CoreTopology defaultTopology = Require(Candu6CoreTopologyFactoryV1.TryCreate());
+        CoreTopology defaultTopology = Require(Candu6CoreTopologyFactory.TryCreate());
         CoreTopology explicitDefaultTopology = Require(
-            Candu6CoreTopologyFactoryV1.TryCreate(
-                Array.Empty<ReflectiveFaceOverrideV1>()));
+            Candu6CoreTopologyFactory.TryCreate(
+                Array.Empty<ReflectiveFaceOverride>()));
         Assert.Equal(TopologySignature(defaultTopology), TopologySignature(explicitDefaultTopology));
 
-        FullCoreDiffusionDataPackV1 pack = Require(
-            FullCoreDiffusionDataPackV1.TryLoadEmbeddedCandu6());
-        FullCoreDiffusionModelV1 defaultModel = Require(
-            FullCoreDiffusionModelV1.TryCreateCandu6(pack));
+        FullCoreDiffusionDataPack pack = Require(
+            FullCoreDiffusionDataPack.TryLoadEmbeddedCandu6());
+        FullCoreDiffusionModel defaultModel = Require(
+            FullCoreDiffusionModel.TryCreateCandu6(pack));
         Assert.Empty(defaultModel.NonfuelNodes);
         Assert.False(defaultModel.IsNonfuel(new NodeKey(new ChannelId(0), new BundlePosition(0))));
     }

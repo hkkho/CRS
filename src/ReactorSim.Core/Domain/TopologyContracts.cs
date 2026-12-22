@@ -572,7 +572,7 @@ namespace ReactorSim.Core
                     return ContractValidationResult<CoreTopology>.Invalid(
                         "Topology.Neighbor.Direction.Invalid",
                         ContractValidation.ChannelPath(channel.ChannelId, ".neighbors"),
-                        "The neighbor direction is not a v1 direction.");
+                        "The neighbor direction is unsupported.");
                 }
 
                 if (IsCardinal(neighbor.Direction))
@@ -633,7 +633,7 @@ namespace ReactorSim.Core
                     return ContractValidationResult<CoreTopology>.Invalid(
                         "Topology.Boundary.Label.Invalid",
                         ContractValidation.ChannelPath(channel.ChannelId, ".boundary_faces"),
-                        "Boundary face and classification labels must be known v1 values.");
+                        "Boundary face and classification labels must be supported topology values.");
                 }
 
             }

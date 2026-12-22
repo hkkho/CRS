@@ -65,7 +65,7 @@ namespace ReactorSim.Core
                 return ContractValidationResult<SpatialLinearSolvePolicy>.Invalid(
                     "SpatialLinearSolvePolicy.Method.Unsupported",
                     "linear_solve_policy.method",
-                    "Only the approved deterministic jacobi-v1 method is available in P4-T03.");
+                    "Only deterministic Jacobi iteration is supported.");
             }
 
             if (!ContractValidation.IsFinite(absoluteResidualTolerance) ||
@@ -105,8 +105,8 @@ namespace ReactorSim.Core
     }
 
     /// <summary>
-    /// Immutable, power-normalized state produced by the P4-T03 source iteration.
-    /// Outer convergence diagnostics are added by a later Phase 4 task.
+    /// Immutable, power-normalized state produced by the source iteration.
+    /// SpatialEigenSolve evaluates outer convergence.
     /// </summary>
     public sealed class SpatialEigenIterationState
     {
@@ -157,7 +157,7 @@ namespace ReactorSim.Core
     }
 
     /// <summary>
-    /// Deterministic P2-T02 source/eigen iteration and fission-power normalization.
+    /// Deterministic source/eigen iteration and fission-power normalization.
     /// This class deliberately does not decide when the outer solve converges.
     /// </summary>
     public sealed class SpatialEigenIteration
@@ -170,6 +170,7 @@ namespace ReactorSim.Core
         private readonly double[] _group1Diagonal;
         private readonly double[] _group2Diagonal;
         private readonly double[] _fissionSource;
+        private readonly double[]? _returnScratch;
         private readonly double[] _group1Source;
         private readonly double[] _group2Source;
         private readonly double[] _group1Solution;
@@ -204,6 +205,7 @@ namespace ReactorSim.Core
 
             int nodeCount = stencil.NodeCount;
             _fissionSource = new double[nodeCount];
+            _returnScratch = coefficients.Circular?.Scratch();
             _group1Source = new double[nodeCount];
             _group2Source = new double[nodeCount];
             _group1Solution = new double[nodeCount];
@@ -443,7 +445,8 @@ namespace ReactorSim.Core
             {
                 SpatialNodeCoefficients coefficients = _coefficients.Nodes[nodeIndex];
                 double fissionOverK = _fissionSource[nodeIndex] / currentEigenvalue;
-                double group1Source = coefficients.ChiGroup1 * fissionOverK;
+                double group1Source = coefficients.ChiGroup1 * fissionOverK +
+                    coefficients.UpscatterGroup2To1PerM * state.Group2Flux[nodeIndex];
                 if (!ContractValidation.IsFinite(group1Source) || group1Source < 0)
                 {
                     return ContractValidationResult<SpatialEigenIterationState>.Invalid(
@@ -455,6 +458,7 @@ namespace ReactorSim.Core
                 _group1Source[nodeIndex] = group1Source;
             }
 
+            _coefficients.Circular?.AddReturns(false, state.Group1Flux, state.Group2Flux, _group1Source, _returnScratch!, 1);
             ContractDiagnostic solveDiagnostic;
             if (!TrySolve(
                     SpatialEnergyGroup.Group1,
@@ -490,6 +494,7 @@ namespace ReactorSim.Core
                 _group2Source[nodeIndex] = group2Source;
             }
 
+            _coefficients.Circular?.AddReturns(true, _group1Solution, state.Group2Flux, _group2Source, _returnScratch!, 1);
             if (!TrySolve(
                     SpatialEnergyGroup.Group2,
                     _group2Source,
@@ -733,12 +738,13 @@ namespace ReactorSim.Core
                     solution[nodeIndex] = initialValue;
                 }
             }
-            if (!_operator.TryApply(group, solution, applied, out ContractDiagnostic operatorDiagnostic))
+            if (!_operator.TryApplyValidated(group, solution, applied, out ContractDiagnostic operatorDiagnostic))
             {
                 diagnostic = operatorDiagnostic;
                 return false;
             }
 
+            double[] output = solution;
             for (int innerIteration = 0;
                  innerIteration < _linearSolvePolicy.MaximumInnerIterations;
                  innerIteration++)
@@ -769,7 +775,7 @@ namespace ReactorSim.Core
                     candidate[nodeIndex] = next;
                 }
 
-                if (!_operator.TryApply(group, candidate, applied, out operatorDiagnostic))
+                if (!_operator.TryApplyValidated(group, candidate, applied, out operatorDiagnostic))
                 {
                     diagnostic = operatorDiagnostic;
                     return false;
@@ -811,12 +817,14 @@ namespace ReactorSim.Core
                 if (absoluteResidual <= _linearSolvePolicy.AbsoluteResidualTolerance ||
                     relativeResidual <= _linearSolvePolicy.RelativeResidualTolerance)
                 {
-                    Array.Copy(candidate, solution, solution.Length);
+                    if (!ReferenceEquals(candidate, output))
+                        Array.Copy(candidate, output, output.Length);
                     diagnostic = null!;
                     return true;
                 }
 
-                Array.Copy(candidate, solution, solution.Length);
+                // Jacobi reads only the previous sweep. Rotate the two buffers.
+                (solution, candidate) = (candidate, solution);
             }
 
             diagnostic = new ContractDiagnostic(
@@ -917,7 +925,7 @@ namespace ReactorSim.Core
                 double removal = group == SpatialEnergyGroup.Group1
                     ? nodeCoefficients.AbsorptionGroup1PerM +
                       nodeCoefficients.DownscatterGroup1To2PerM
-                    : nodeCoefficients.AbsorptionGroup2PerM;
+                    : nodeCoefficients.AbsorptionGroup2PerM + nodeCoefficients.UpscatterGroup2To1PerM;
                 double conductanceSum = 0.0;
 
                 foreach (SpatialNeighborTerm neighbor in node.NeighborTerms)

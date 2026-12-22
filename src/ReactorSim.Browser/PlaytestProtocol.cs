@@ -11,7 +11,7 @@ using ReactorSim.Game;
 
 namespace ReactorSim.Browser
 {
-    public static class PlaytestProtocolV2
+    public static class PlaytestProtocol
     {
         public const string ProtocolId = "candu-playtest-v2";
         public const uint SchemaVersion = 2;
@@ -103,10 +103,10 @@ namespace ReactorSim.Browser
                         Ordering = "fast-to-thermal"
                     }
                 },
-                FormulationId = EquilibriumCoreSolverIdentityV1.FormulationId,
-                ShapeMethodId = EquilibriumCoreSolverIdentityV1.ShapeMethodId,
-                AmplitudeMethodId = EquilibriumCoreSolverIdentityV1.AmplitudeMethodId,
-                ReactivityMethodId = EquilibriumCoreSolverIdentityV1.ReactivityMethodId,
+                FormulationId = EquilibriumCoreSolverIdentity.FormulationId,
+                ShapeMethodId = EquilibriumCoreSolverIdentity.ShapeMethodId,
+                AmplitudeMethodId = EquilibriumCoreSolverIdentity.AmplitudeMethodId,
+                ReactivityMethodId = EquilibriumCoreSolverIdentity.ReactivityMethodId,
                 StateDigestAlgorithm = StateDigestAlgorithm,
                 CompactStateDigestAlgorithm = CompactStateDigestAlgorithm,
                 ReplayDigestAlgorithm = ReplayDigestAlgorithm
@@ -314,15 +314,15 @@ namespace ReactorSim.Browser
 
     public sealed class BridgeCapabilitiesDto
     {
-        public string Protocol { get; set; } = PlaytestProtocolV2.ProtocolId;
+        public string Protocol { get; set; } = PlaytestProtocol.ProtocolId;
 
-        public uint SchemaVersion { get; set; } = PlaytestProtocolV2.SchemaVersion;
+        public uint SchemaVersion { get; set; } = PlaytestProtocol.SchemaVersion;
 
         public List<string> Operations { get; set; } = new List<string>();
 
         public List<BridgeModeCapabilityDto> Modes { get; set; } = new List<BridgeModeCapabilityDto>();
 
-        public BridgeMetadataDto Metadata { get; set; } = PlaytestProtocolV2.CreateMetadata();
+        public BridgeMetadataDto Metadata { get; set; } = PlaytestProtocol.CreateMetadata();
     }
 
     public sealed class BridgeCommandHistoryDto
@@ -342,9 +342,9 @@ namespace ReactorSim.Browser
 
     public sealed class BridgeReplayDto
     {
-        public string Protocol { get; set; } = PlaytestProtocolV2.ProtocolId;
+        public string Protocol { get; set; } = PlaytestProtocol.ProtocolId;
 
-        public uint SchemaVersion { get; set; } = PlaytestProtocolV2.SchemaVersion;
+        public uint SchemaVersion { get; set; } = PlaytestProtocol.SchemaVersion;
 
         public string Mode { get; set; } = string.Empty;
 
@@ -367,7 +367,7 @@ namespace ReactorSim.Browser
 
         public string ReplayDigest { get; set; } = string.Empty;
 
-        public BridgeMetadataDto Metadata { get; set; } = PlaytestProtocolV2.CreateMetadata();
+        public BridgeMetadataDto Metadata { get; set; } = PlaytestProtocol.CreateMetadata();
 
         public object? Snapshot { get; set; }
 
@@ -392,9 +392,9 @@ namespace ReactorSim.Browser
 
     public sealed class BridgeResponseDto
     {
-        public string Protocol { get; set; } = PlaytestProtocolV2.ProtocolId;
+        public string Protocol { get; set; } = PlaytestProtocol.ProtocolId;
 
-        public uint SchemaVersion { get; set; } = PlaytestProtocolV2.SchemaVersion;
+        public uint SchemaVersion { get; set; } = PlaytestProtocol.SchemaVersion;
 
         public string Operation { get; set; } = string.Empty;
 

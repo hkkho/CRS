@@ -12,9 +12,9 @@ namespace ReactorSim.Core
     /// therefore store either orientation for a selected cell and receive a
     /// reciprocal topology that remains valid for stencil assembly.
     /// </summary>
-    public sealed class ReflectiveFaceOverrideV1
+    public sealed class ReflectiveFaceOverride
     {
-        public ReflectiveFaceOverrideV1(NodeKey node, TopologyFace face)
+        public ReflectiveFaceOverride(NodeKey node, TopologyFace face)
         {
             Node = node;
             Face = face;
@@ -31,7 +31,7 @@ namespace ReactorSim.Core
     /// mapped to the largest Y coordinate. Channel IDs are row-major over the
     /// stepped 380-channel outline, and bundle positions are channel-major.
     /// </summary>
-    public static class Candu6CoreTopologyFactoryV1
+    public static class Candu6CoreTopologyFactory
     {
         public const uint ChannelCount = 380;
         public const uint BundlePositionCount = 12;
@@ -46,7 +46,7 @@ namespace ReactorSim.Core
             20, 20, 18, 18, 16, 14, 12, 6
         };
 
-        private static readonly Candu6GridPositionV1[] Positions = CreatePositions();
+        private static readonly Candu6GridPosition[] Positions = CreatePositions();
         private static readonly Dictionary<int, uint> ChannelIndices = CreateChannelIndices();
 
         public static CoreTopology Create()
@@ -62,7 +62,7 @@ namespace ReactorSim.Core
 
         public static ContractValidationResult<CoreTopology> TryCreate()
         {
-            return TryCreate(Array.Empty<ReflectiveFaceOverrideV1>());
+            return TryCreate(Array.Empty<ReflectiveFaceOverride>());
         }
 
         /// <summary>
@@ -72,7 +72,7 @@ namespace ReactorSim.Core
         /// NodeKey/face order.
         /// </summary>
         public static ContractValidationResult<CoreTopology> TryCreate(
-            IEnumerable<ReflectiveFaceOverrideV1> reflectiveFaceOverrides)
+            IEnumerable<ReflectiveFaceOverride> reflectiveFaceOverrides)
         {
             if (reflectiveFaceOverrides == null)
             {
@@ -82,9 +82,9 @@ namespace ReactorSim.Core
                     "The reflective face override collection may not be null.");
             }
 
-            ReflectiveFaceOverrideV1[] overrides = reflectiveFaceOverrides.ToArray();
+            ReflectiveFaceOverride[] overrides = reflectiveFaceOverrides.ToArray();
             var facesByNode = new Dictionary<NodeKey, HashSet<TopologyFace>>();
-            ReflectiveFaceOverrideV1[] orderedOverrides = overrides
+            ReflectiveFaceOverride[] orderedOverrides = overrides
                 .Where(overrideRecord => overrideRecord != null)
                 .OrderBy(overrideRecord => overrideRecord.Node)
                 .ThenBy(overrideRecord => (byte)overrideRecord.Face)
@@ -100,7 +100,7 @@ namespace ReactorSim.Core
 
             for (int index = 0; index < orderedOverrides.Length; index++)
             {
-                ReflectiveFaceOverrideV1 overrideRecord = orderedOverrides[index];
+                ReflectiveFaceOverride overrideRecord = orderedOverrides[index];
                 if (overrideRecord.Node.ChannelId.Value >= ChannelCount ||
                     overrideRecord.Node.Position.Value >= BundlePositionCount)
                 {
@@ -140,7 +140,7 @@ namespace ReactorSim.Core
         }
 
         public static CoreTopology Create(
-            IEnumerable<ReflectiveFaceOverrideV1> reflectiveFaceOverrides)
+            IEnumerable<ReflectiveFaceOverride> reflectiveFaceOverrides)
         {
             ContractValidationResult<CoreTopology> result = TryCreate(reflectiveFaceOverrides);
             if (!result.IsValid)
@@ -157,7 +157,7 @@ namespace ReactorSim.Core
             var channels = new List<ChannelTopology>((int)ChannelCount);
             for (uint channelIndex = 0; channelIndex < ChannelCount; channelIndex++)
             {
-                Candu6GridPositionV1 position = GetPosition(channelIndex);
+                Candu6GridPosition position = GetPosition(channelIndex);
                 FlowDirection flowDirection = GetFlowDirection(position);
                 var neighbors = new List<NeighborRecord>();
                 var boundaries = new List<BoundaryFaceRecord>();
@@ -285,7 +285,7 @@ namespace ReactorSim.Core
             return CoreTopology.TryCreate(ChannelCount, BundlePositionCount, channels);
         }
 
-        public static Candu6GridPositionV1 GetPosition(uint channelIndex)
+        public static Candu6GridPosition GetPosition(uint channelIndex)
         {
             if (channelIndex >= ChannelCount)
             {
@@ -322,7 +322,7 @@ namespace ReactorSim.Core
                 out channelIndex);
         }
 
-        public static FlowDirection GetFlowDirection(Candu6GridPositionV1 position)
+        public static FlowDirection GetFlowDirection(Candu6GridPosition position)
         {
             return (position.Column + position.DisplayRow) % 2 == 0
                 ? FlowDirection.EndAtoEndB
@@ -351,7 +351,7 @@ namespace ReactorSim.Core
         private static void AddCardinalRelationOrBoundary(
             uint channelIndex,
             uint bundlePosition,
-            Candu6GridPositionV1 position,
+            Candu6GridPosition position,
             NeighborDirection direction,
             List<BoundaryFaceRecord> boundaries,
             List<NeighborRecord> neighbors,
@@ -447,16 +447,16 @@ namespace ReactorSim.Core
             }
         }
 
-        private static Candu6GridPositionV1[] CreatePositions()
+        private static Candu6GridPosition[] CreatePositions()
         {
-            var positions = new List<Candu6GridPositionV1>((int)ChannelCount);
+            var positions = new List<Candu6GridPosition>((int)ChannelCount);
             for (int displayRow = 0; displayRow < RowLengths.Length; displayRow++)
             {
                 int rowLength = RowLengths[displayRow];
                 int firstColumn = (GridWidth - rowLength) / 2;
                 for (int offset = 0; offset < rowLength; offset++)
                 {
-                    positions.Add(new Candu6GridPositionV1(
+                    positions.Add(new Candu6GridPosition(
                         firstColumn + offset,
                         displayRow,
                         GridHeight - 1 - displayRow));
@@ -477,7 +477,7 @@ namespace ReactorSim.Core
             var result = new Dictionary<int, uint>();
             for (uint channelIndex = 0; channelIndex < Positions.Length; channelIndex++)
             {
-                Candu6GridPositionV1 position = Positions[(int)channelIndex];
+                Candu6GridPosition position = Positions[(int)channelIndex];
                 result.Add(
                     checked(position.DisplayRow * GridWidth + position.Column),
                     channelIndex);
@@ -487,9 +487,9 @@ namespace ReactorSim.Core
         }
     }
 
-    public readonly struct Candu6GridPositionV1
+    public readonly struct Candu6GridPosition
     {
-        internal Candu6GridPositionV1(int column, int displayRow, int cartesianY)
+        internal Candu6GridPosition(int column, int displayRow, int cartesianY)
         {
             Column = column;
             DisplayRow = displayRow;

@@ -18,13 +18,13 @@ public sealed class PracticeXenonGameTests
         Assert.True(before.Xenon.MeanXe135NumberDensityM3 > 0);
         Assert.All(before.Rrs.Zones, z => Assert.True(z.MeanXe135NumberDensityM3 > 0));
         Assert.False(session.CurrentXenonState.Overlay.IsZero);
-        var localEquilibrium = PracticeXenonStateV1.CreateEquilibrium(session.CoreState, session.CurrentSpatialCandidate, 0);
+        var localEquilibrium = PracticeXenonState.CreateEquilibrium(session.CoreState, session.CurrentSpatialCandidate, 0);
         double tolerance = Math.Max(1e-7, 4 * session.CurrentSpatialCandidate.DataPack.ConvergencePolicy.SourceShapeTolerance);
         foreach (var (actual, expected) in session.CurrentXenonState.Iodine.Zip(localEquilibrium.Iodine)
             .Concat(session.CurrentXenonState.Xenon.Zip(localEquilibrium.Xenon)))
             Assert.InRange(Math.Abs(actual - expected) / Math.Max(1, expected), 0, tolerance);
         Assert.InRange(Math.Abs(session.CurrentLiquidZoneRrs.CompensatedNetReactivity), 0,
-            PracticeLiquidZoneRrsIdentityV1.CriticalityTolerance);
+            PracticeLiquidZoneRrsIdentity.CriticalityTolerance);
         Assert.True(session.Pause().Accepted);
         Assert.True(session.AdvanceWallMilliseconds(1000).Accepted);
         Assert.Equal(before.Xenon.StateDigestHex, session.Snapshot.Xenon.StateDigestHex);
@@ -92,15 +92,15 @@ public sealed class PracticeXenonGameTests
         var session = PracticeGameSessionFactory.CreateBrowserPlaytest(dailyTurns: false);
         var initial = session.CurrentEquilibriumProjection;
         var rrs = session.CurrentLiquidZoneRrs;
-        var moved = session.CoreState.TryRefuel(210, GameRefuellingDirectionV1.TowardEndB, 4, "NAT-U-SYNTHETIC", 0);
+        var moved = session.CoreState.TryRefuel(210, GameRefuellingDirection.TowardEndB, 4, "NAT-U-SYNTHETIC", 0);
         Assert.True(moved.IsValid, moved.IsValid ? null : moved.FirstDiagnostic.ToString());
         var poison = session.CurrentXenonState.Rebind(moved.Value.ResultingState);
-        var model = FullCoreDiffusionModelV1.TryCreateCandu6(initial.DataPack).Value;
-        var solver = EquilibriumCoreSolverV1.TryCreate(model, session.CoreState.EnumerateBundles(),
+        var model = FullCoreDiffusionModel.TryCreateCandu6(initial.DataPack).Value;
+        var solver = EquilibriumCoreSolver.TryCreate(model, session.CoreState.EnumerateBundles(),
             PracticeGameSessionFactory.PracticeReferencePowerWatts).Value;
-        var withXenon = PracticeLiquidZoneRrsV1.TryRunEquilibrium(solver,
+        var withXenon = PracticeLiquidZoneRrs.TryRunEquilibrium(solver,
             moved.Value.ResultingState.EnumerateBundles(), rrs, 0, backgroundOverlay: poison.Overlay);
-        var withoutXenon = PracticeLiquidZoneRrsV1.TryRunEquilibrium(solver,
+        var withoutXenon = PracticeLiquidZoneRrs.TryRunEquilibrium(solver,
             moved.Value.ResultingState.EnumerateBundles(), rrs, 0);
         Assert.True(withXenon.IsValid, withXenon.IsValid ? null : withXenon.FirstDiagnostic.ToString());
         Assert.True(withoutXenon.IsValid, withoutXenon.IsValid ? null : withoutXenon.FirstDiagnostic.ToString());
@@ -110,10 +110,10 @@ public sealed class PracticeXenonGameTests
         // both branches. Compare their settled response, keeping Xe frozen.
         for (int pass = 0; pass < 4; pass++)
         {
-            withXenon = PracticeLiquidZoneRrsV1.TryRunEquilibrium(solver,
+            withXenon = PracticeLiquidZoneRrs.TryRunEquilibrium(solver,
                 moved.Value.ResultingState.EnumerateBundles(), withXenon.Value.State, 0,
                 withXenon.Value.Projection.SpatialSolve, poison.Overlay);
-            withoutXenon = PracticeLiquidZoneRrsV1.TryRunEquilibrium(solver,
+            withoutXenon = PracticeLiquidZoneRrs.TryRunEquilibrium(solver,
                 moved.Value.ResultingState.EnumerateBundles(), withoutXenon.Value.State, 0,
                 withoutXenon.Value.Projection.SpatialSolve);
             Assert.True(withXenon.IsValid);
@@ -125,7 +125,7 @@ public sealed class PracticeXenonGameTests
 
         // A larger poison transient must still feed back into zone regulation.
         var transient = poison.Advance(withXenon.Value.Projection, 0.5, 6 * 3600);
-        var regulated = PracticeLiquidZoneRrsV1.TryRunEquilibrium(solver,
+        var regulated = PracticeLiquidZoneRrs.TryRunEquilibrium(solver,
             moved.Value.ResultingState.EnumerateBundles(), withXenon.Value.State, 6 * 3600,
             withXenon.Value.Projection.SpatialSolve, transient.Overlay);
         Assert.True(regulated.IsValid, regulated.IsValid ? null : regulated.FirstDiagnostic.ToString());
@@ -138,10 +138,10 @@ public sealed class PracticeXenonGameTests
     {
         var session = PracticeGameSessionFactory.CreateBrowserPlaytest(dailyTurns: false);
         Assert.True(session.RefuelChannel(210, "toward-end-b", 8, "NAT-U-SYNTHETIC").Accepted);
-        var model = FullCoreDiffusionModelV1.TryCreateCandu6(session.CurrentEquilibriumProjection.DataPack).Value;
-        var solver = EquilibriumCoreSolverV1.TryCreate(model, session.CoreState.EnumerateBundles(),
+        var model = FullCoreDiffusionModel.TryCreateCandu6(session.CurrentEquilibriumProjection.DataPack).Value;
+        var solver = EquilibriumCoreSolver.TryCreate(model, session.CoreState.EnumerateBundles(),
             PracticeGameSessionFactory.PracticeReferencePowerWatts).Value;
-        (PracticeXenonStateV1 Poison, PracticeLiquidZoneRrsV1 Rrs, EquilibriumCoreProjectionV1 Projection) Run(double step)
+        (PracticeXenonState Poison, PracticeLiquidZoneRrs Rrs, EquilibriumCoreProjection Projection) Run(double step)
         {
             var poison = session.CurrentXenonState;
             var rrs = session.CurrentLiquidZoneRrs;
@@ -149,7 +149,7 @@ public sealed class PracticeXenonGameTests
             for (double time = step; time <= 3600; time += step)
             {
                 poison = poison.Advance(projection, 0.8, step);
-                var solved = PracticeLiquidZoneRrsV1.TryRunEquilibrium(solver,
+                var solved = PracticeLiquidZoneRrs.TryRunEquilibrium(solver,
                     session.CoreState.EnumerateBundles(), rrs, time, projection.SpatialSolve, poison.Overlay);
                 Assert.True(solved.IsValid, solved.IsValid ? null : solved.FirstDiagnostic.ToString());
                 rrs = solved.Value.State; projection = solved.Value.Projection;

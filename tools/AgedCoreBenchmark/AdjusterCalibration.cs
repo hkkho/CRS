@@ -13,8 +13,8 @@ internal static class AdjusterCalibration
         Directory.CreateDirectory(outputDirectory);
         var source = JsonNode.Parse(File.ReadAllText(sourcePath))!;
         if (source["data_pack_version"]!.GetValue<string>() != "candu6-two-group-diffusion-v1-literature-geometry-v4")
-            throw new ArgumentException("Supply the archived v4 source pack.", nameof(sourcePath));
-        // Frozen v4 zone slopes make this fit reproducible after v5 is staged.
+            throw new ArgumentException("Supply the archived literature-based geometry pack.", nameof(sourcePath));
+        // Fixed reference zone slopes keep the adjuster fit reproducible.
         const double sourceZoneSlope1 = .0017635947814886662;
         const double sourceZoneSlope2 = .0007054379125954665;
 
@@ -22,16 +22,16 @@ internal static class AdjusterCalibration
         proposal["data_pack_version"] = "candu6-two-group-diffusion-v1-adjusters-v5";
         proposal["adjusters"] = new JsonObject
         {
-            ["layout_id"] = PracticeAdjustersV1.LayoutId,
+            ["layout_id"] = PracticeAdjusters.LayoutId,
             ["inner_absorption_group1_per_m"] = 0.0,
             ["inner_absorption_group2_per_m"] = 0.0
         };
-        var inventory = SyntheticGameCoreStateV1.CreateAgedPractice(1001);
-        var mapping = Require(PracticeLiquidZoneRrsMappingV1.TryCreateCandu6());
+        var inventory = SyntheticGameCoreState.CreateAgedPractice(1001);
+        var mapping = Require(PracticeLiquidZoneRrsMapping.TryCreateCandu6());
         double boundary = source["geometry"]!["vacuum_boundary_conductance_m2"]!["group1_m2"]!.GetValue<double>();
         double strength = .04, zoneScale = 1;
         var trials = new List<object>();
-        FullCoreDiffusionSolveResultV1 Solve(double rodStrength, double fill, bool tight = false)
+        FullCoreDiffusionSolveResult Solve(double rodStrength, double fill, bool tight = false)
         {
             var packJson = proposal.DeepClone();
             packJson["adjusters"]!["inner_absorption_group1_per_m"] = rodStrength * .1;
@@ -47,10 +47,10 @@ internal static class AdjusterCalibration
                 packJson["solver"]!["residual_tolerance"] = 2e-7;
                 packJson["solver"]!["source_shape_tolerance"] = 1e-7;
             }
-            var pack = Require(FullCoreDiffusionDataPackV1.TryLoadJson(packJson.ToJsonString()));
-            var model = Require(FullCoreDiffusionModelV1.TryCreateCandu6(pack));
-            var overlay = Require(StaticAbsorptionOverlayV1.TryCreate("adjuster-fit-fixed-zones",
-                mapping.Nodes.Select(n => new StaticAbsorptionOverlayEntryV1(n.Node,
+            var pack = Require(FullCoreDiffusionDataPack.TryLoadJson(packJson.ToJsonString()));
+            var model = Require(FullCoreDiffusionModel.TryCreateCandu6(pack));
+            var overlay = Require(StaticAbsorptionOverlay.TryCreate("adjuster-fit-fixed-zones",
+                mapping.Nodes.Select(n => new StaticAbsorptionOverlayEntry(n.Node,
                     sourceZoneSlope1 * fill * zoneScale,
                     sourceZoneSlope2 * fill * zoneScale))));
             return Require(model.TrySolve(inventory.EnumerateBundles(), overlay, 2_064_000_000));
@@ -117,8 +117,8 @@ internal static class AdjusterCalibration
             group2ZoneSlope = sourceZoneSlope2 * zoneScale,
             peakChannelKw = tightHalf.NodePowerWatts.Chunk(12).Max(c => c.Sum()) / 1000,
             peakBundleKw = tightHalf.NodePowerWatts.Max() / 1000,
-            rods = PracticeAdjustersV1.Rods,
-            cells = PracticeAdjustersV1.Cells.Select(c => new
+            rods = PracticeAdjusters.Rods,
+            cells = PracticeAdjusters.Cells.Select(c => new
             {
                 c.RodId,
                 channel = c.Node.ChannelId.Value,

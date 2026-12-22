@@ -78,6 +78,16 @@ if (-not (Test-Path -LiteralPath $projectPath -PathType Leaf)) {
     throw "Browser bridge project was not found: $projectPath"
 }
 
+# Regenerate before compiling the embedded profile. Leave the last build intact if fitting fails.
+Push-Location -LiteralPath $repoRoot
+try {
+    dotnet run --project tools/BundleCycle --configuration Release
+    if ($LASTEXITCODE -ne 0) { throw "Time-average bundle calibration failed." }
+}
+finally {
+    Pop-Location
+}
+
 if (Test-Path -LiteralPath $stagingPath) {
     # This directory is disposable publish output owned by this script.
     Remove-Item -LiteralPath $stagingPath -Recurse -Force

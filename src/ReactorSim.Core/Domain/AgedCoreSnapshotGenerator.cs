@@ -7,13 +7,14 @@ namespace ReactorSim.Core
     /// Project-authored RFSP-inspired instantaneous eight-bundle-shift surrogate.
     /// Uses prescribed axial exposure, not a converged RFSP time-average history.
     /// </summary>
-    public static class AgedCoreSnapshotGeneratorV1
+    public static class AgedCoreSnapshotGenerator
     {
-        public const string ModelId = "patterned-channel-age-eight-shift-with-flow-cycle190-v3";
+        public const string ModelId = "patterned-channel-age-eight-shift-with-flow-cycle190-v4";
         // Calibrated to this game's surrogate pack, not a natural-U plant target.
         public const double ChannelRefuellingIntervalFullPowerDays = 190.0;
         public const double MeanBundleResidenceFullPowerDays = 1.5 * ChannelRefuellingIntervalFullPowerDays;
-        public const double TargetDischargeBurnupMwDayPerKg = 6.2621359223300965;
+        public const double TargetDischargeBurnupMwDayPerKg = 2_064.0 * ChannelRefuellingIntervalFullPowerDays /
+            (SyntheticGameCoreState.ChannelCount * 8 * SyntheticGameCoreState.DefaultHeavyMetalMassKg);
         private static readonly double[] Increments = CreateIncrements();
 
         public static double BundleBurnupMwDayPerKg(int positionFromInlet, double age,
@@ -31,14 +32,18 @@ namespace ReactorSim.Core
                 (targetDischargeBurnupMwDayPerKg / TargetDischargeBurnupMwDayPerKg);
         }
 
-        public static double[] CreateChannelAges(ulong seed)
+        public static double[] CreateChannelAges(ulong seed) => CreateChannelAges(seed, false);
+
+        internal static double[] CreateChannelAges(ulong seed, bool distributeAcrossFlows)
         {
-            var ages = new double[SyntheticGameCoreStateV1.ChannelCount];
-            var mapping = PracticeLiquidZoneRrsMappingV1.TryCreateCandu6();
+            var ages = new double[SyntheticGameCoreState.ChannelCount];
+            var mapping = PracticeLiquidZoneRrsMapping.TryCreateCandu6();
             if (!mapping.IsValid) throw new InvalidOperationException(mapping.FirstDiagnostic.ToString());
-            // Stratify within each transverse RRS region, then separate young/old
-            // ranks by checkerboard parity to suppress adjacent fresh clusters.
+            // Each region gets every age rank once. For a calibrated cycle, offset
+            // neighboring age bands along both axes. The odd period lets each
+            // flow direction sample the full cycle instead of one half only.
             ulong random = seed;
+            int phase = distributeAcrossFlows ? (int)(Next(ref random) % 11) : 0;
             for (uint region = 0; region < 7; region++)
             {
                 uint[] channels = mapping.Value.Nodes
@@ -46,10 +51,10 @@ namespace ReactorSim.Core
                     .Select(node => node.Node.ChannelId.Value).OrderBy(channel => channel).ToArray();
                 uint[][] groups = channels.GroupBy(channel =>
                 {
-                    var grid = Candu6CoreTopologyFactoryV1.GetPosition(channel);
-                    return (grid.Column + grid.CartesianY) & 1;
+                    var grid = Candu6CoreTopologyFactory.GetPosition(channel);
+                    return distributeAcrossFlows ? (grid.Column * 3 + grid.DisplayRow * 5 + phase) % 11 : (grid.Column + grid.CartesianY) & 1;
                 }).OrderBy(group => group.Key).Select(group => group.ToArray()).ToArray();
-                if ((Next(ref random) & 1) != 0) Array.Reverse(groups);
+                if (!distributeAcrossFlows && (Next(ref random) & 1) != 0) Array.Reverse(groups);
                 int rank = 0;
                 foreach (uint[] group in groups)
                 {

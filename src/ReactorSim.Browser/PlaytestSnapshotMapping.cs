@@ -36,7 +36,7 @@ namespace ReactorSim.Browser
 
             return new PlaytestSnapshotDto
             {
-                Protocol = PlaytestProtocolV2.ProtocolId,
+                Protocol = PlaytestProtocol.ProtocolId,
                 Source = "wasm",
                 Sequence = runtime.Sequence,
                 ScenarioId = game.ScenarioId,
@@ -334,8 +334,8 @@ namespace ReactorSim.Browser
                 StateDigestHex = game.Rrs.StateDigestHex,
                 SimulationTimeSeconds = game.Rrs.SimulationTimeSeconds,
                 NodeCount = game.Rrs.NodeCount,
-                AbsorptionReferenceFillFraction = PracticeLiquidZoneRrsIdentityV1.AbsorptionReferenceFillFraction,
-                CalibratedTotalZoneWorthMk = PracticeLiquidZoneRrsIdentityV1.CalibratedTotalZoneWorthMk,
+                AbsorptionReferenceFillFraction = PracticeLiquidZoneRrsIdentity.AbsorptionReferenceFillFraction,
+                CalibratedTotalZoneWorthMk = PracticeLiquidZoneRrsIdentity.CalibratedTotalZoneWorthMk,
                 AverageFillFraction = game.Rrs.AverageFillFraction,
                 MinimumFillFraction = game.Rrs.MinimumFillFraction,
                 MaximumFillFraction = game.Rrs.MaximumFillFraction,

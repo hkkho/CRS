@@ -36,11 +36,11 @@ public sealed partial class PlaytestBridgeTests
             .GetValue(runtime)!;
         var session = (GameSession)bridge.GetType().GetProperty("PlaySession")!.GetValue(bridge)!;
         double scale = 1.01 * 7_100_000 / (1.2 * session.CurrentEquilibriumProjection.ShapeChannelPowerWatts.Max());
-        var model = FullCoreDiffusionModelV1.TryCreateCandu6(
-            FullCoreDiffusionDataPackV1.TryLoadEmbeddedCandu6().Value).Value;
-        var solver = EquilibriumCoreSolverV1.TryCreate(model, session.CoreState.EnumerateBundles(),
+        var model = FullCoreDiffusionModel.TryCreateCandu6(
+            FullCoreDiffusionDataPack.TryLoadEmbeddedCandu6().Value).Value;
+        var solver = EquilibriumCoreSolver.TryCreate(model, session.CoreState.EnumerateBundles(),
             PracticeGameSessionFactory.PracticeReferencePowerWatts * scale).Value;
-        var overlay = PracticeLiquidZoneRrsMappingV1.TryCreateCandu6().Value
+        var overlay = PracticeLiquidZoneRrsMapping.TryCreateCandu6().Value
             .TryBuildOverlay(session.CurrentLiquidZoneRrs.ZoneFills).Value;
         var candidate = solver.TrySolveCandidate(session.CoreState.EnumerateBundles(), overlay);
         Assert.True(candidate.IsValid);

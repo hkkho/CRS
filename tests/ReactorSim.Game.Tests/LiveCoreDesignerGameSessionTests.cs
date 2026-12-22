@@ -34,9 +34,9 @@ public sealed class LiveCoreDesignerGameSessionTests
         Assert.NotEqual(beforeFlux, session.GetCellGroup1Flux(Channel, Position));
         Assert.NotEqual(beforeChannelPower, result.Snapshot.Core.GetChannel(Channel).PowerWatts);
 
-        Candu6GridPositionV1 selected = Candu6CoreTopologyFactoryV1.GetPosition(Channel);
+        Candu6GridPosition selected = Candu6CoreTopologyFactory.GetPosition(Channel);
         Assert.True(
-            Candu6CoreTopologyFactoryV1.TryGetChannelIndex(
+            Candu6CoreTopologyFactory.TryGetChannelIndex(
                 selected.Column + 1,
                 selected.DisplayRow,
                 out uint eastChannel));
@@ -88,7 +88,7 @@ public sealed class LiveCoreDesignerGameSessionTests
         Assert.True(configured.Accepted, configured.DiagnosticMessage);
 
         GameSessionSnapshot beforeRejectedRefuel = session.Snapshot;
-        EquilibriumCoreProjectionV1 beforeRejectedProjection =
+        EquilibriumCoreProjection beforeRejectedProjection =
             session.CurrentEquilibriumProjection;
         GameSessionCommandResult rejected = session.RefuelChannel(
             Channel,
@@ -135,12 +135,12 @@ public sealed class LiveCoreDesignerGameSessionTests
     {
         GameSession session = PracticeGameSessionFactory.CreateBoundedBrowserPlaytest();
         GameSessionSnapshot before = session.Snapshot;
-        EquilibriumCoreProjectionV1 beforeProjection = session.CurrentEquilibriumProjection;
+        EquilibriumCoreProjection beforeProjection = session.CurrentEquilibriumProjection;
         bool beforeFuel = session.IsFuelCell(Channel, Position);
         TopologyFace[] beforeFaces = session.GetReflectiveFaces(Channel, Position).ToArray();
 
         GameSessionCommandResult rejected = session.ConfigureCell(
-            Candu6CoreTopologyFactoryV1.ChannelCount,
+            Candu6CoreTopologyFactory.ChannelCount,
             Position,
             false,
             new[] { TopologyFace.East });

@@ -29,7 +29,7 @@ namespace ReactorSim.Browser
                 {
                     var root = document!.RootElement;
                     var payload = PlaytestInput.TryGetProperty(root, out var nested, "payload") ? nested : root;
-                    if (!PlaytestInput.TryGetProperty(root, out var protocol, "protocol") || protocol.ValueKind != JsonValueKind.String || protocol.GetString() != PlaytestProtocolV2.ProtocolId ||
+                    if (!PlaytestInput.TryGetProperty(root, out var protocol, "protocol") || protocol.ValueKind != JsonValueKind.String || protocol.GetString() != PlaytestProtocol.ProtocolId ||
                         !TryGetString(payload, out string type, "type") || type != "commit-day" ||
                         !TryGetUInt32(payload, out uint day, "expectedCompletedDays") ||
                         !PlaytestInput.TryGetProperty(payload, out var channels, "channelIndices") || channels.ValueKind != JsonValueKind.Array || channels.GetArrayLength() > 380)
@@ -45,7 +45,7 @@ namespace ReactorSim.Browser
                     }
                     _pendingDay = _runtime.PlaySession.BeginDay(day, indices);
                     _pendingDayCommand = commandJson;
-                    return PlaytestProtocolV2.Serialize(new DailyDispatchProgressDto
+                    return PlaytestProtocol.Serialize(new DailyDispatchProgressDto
                     {
                         RequestedSimulationSeconds = _pendingDay.RequestedSimulationSeconds
                     });
@@ -60,7 +60,7 @@ namespace ReactorSim.Browser
                 if (_pendingDay == null) throw new InvalidOperationException("No day is being calculated.");
                 _pendingDay.CalculateDay();
                 if (_pendingDay.Result == null)
-                    return PlaytestProtocolV2.Serialize(new DailyDispatchProgressDto
+                    return PlaytestProtocol.Serialize(new DailyDispatchProgressDto
                     {
                         SimulationSecondsAdvanced = _pendingDay.SimulationSecondsAdvanced,
                         RequestedSimulationSeconds = _pendingDay.RequestedSimulationSeconds
@@ -73,7 +73,7 @@ namespace ReactorSim.Browser
             }
         }
 
-        private static string CompletedDailyResponse(string response) => PlaytestProtocolV2.Serialize(
+        private static string CompletedDailyResponse(string response) => PlaytestProtocol.Serialize(
             new DailyDispatchProgressDto { Completed = true, ResponseJson = response });
     }
 }

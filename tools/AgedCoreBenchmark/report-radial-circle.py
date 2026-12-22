@@ -78,7 +78,7 @@ fig.savefig(root / "reference-comparison.png", dpi=170)
 plt.close(fig)
 
 fig, axes = plt.subplots(2, 2, figsize=(11, 7), layout="constrained")
-for campaign, label in [(before, "Baseline v8"), (after, "Circular v9")]:
+for campaign, label in [(before, "Axial Marshak boundary"), (after, "Circular radial boundary")]:
     observations = campaign["dailyObservations"]
     days = [o["simulationDays"] for o in observations]
     for ax, key, factor, ylabel in [

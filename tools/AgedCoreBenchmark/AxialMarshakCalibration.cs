@@ -10,19 +10,19 @@ internal static class AxialMarshakCalibration
         Directory.CreateDirectory(directory);
         var source = JsonNode.Parse(File.ReadAllText(sourcePath))!;
         if (source["data_pack_version"]!.GetValue<string>() != "candu6-two-group-diffusion-v1-lzc-tubes-v7")
-            throw new ArgumentException("Supply the archived v7 pack.", nameof(sourcePath));
+            throw new ArgumentException("Supply the archived liquid-zone tube pack.", nameof(sourcePath));
         var proposal = source.DeepClone();
         proposal["data_pack_version"] = "candu6-two-group-diffusion-v1-axial-marshak-v8";
         proposal["geometry"]!["axial_boundary"] = new JsonObject
         {
             ["condition_id"] = "zero-incoming-current-v1",
-            ["cell_length_m"] = PracticeAdjustersV1.BundleLengthM
+            ["cell_length_m"] = PracticeAdjusters.BundleLengthM
         };
-        var core = SyntheticGameCoreStateV1.CreateAgedPractice(1001);
+        var core = SyntheticGameCoreState.CreateAgedPractice(1001);
         double production = 1.04;
         double rod = source["adjusters"]!["inner_absorption_group2_per_m"]!.GetValue<double>() * .7;
-        double water = PracticeLiquidZoneRrsIdentityV1.Group2AbsorptionPerMPerFillFraction;
-        PracticeXenonStateV1? poison = null;
+        double water = PracticeLiquidZoneRrsIdentity.Group2AbsorptionPerMPerFillFraction;
+        PracticeXenonState? poison = null;
         var trials = new List<object>();
         JsonNode Candidate(bool tight, bool noRods = false)
         {
@@ -51,26 +51,26 @@ internal static class AxialMarshakCalibration
             }
             return candidate;
         }
-        FullCoreDiffusionModelV1 Model(bool tight, bool noRods = false) => Require(
-            FullCoreDiffusionModelV1.TryCreateCandu6(Require(FullCoreDiffusionDataPackV1.TryLoadJson(Candidate(tight, noRods).ToJsonString()))));
-        StaticAbsorptionOverlayV1 Overlay(SyntheticGameCoreStateV1 inventory, double fill)
+        FullCoreDiffusionModel Model(bool tight, bool noRods = false) => Require(
+            FullCoreDiffusionModel.TryCreateCandu6(Require(FullCoreDiffusionDataPack.TryLoadJson(Candidate(tight, noRods).ToJsonString()))));
+        StaticAbsorptionOverlay Overlay(SyntheticGameCoreState inventory, double fill)
         {
-            var mapping = Require(PracticeLiquidZoneRrsMappingV1.TryCreateCandu6(water * .1, water));
+            var mapping = Require(PracticeLiquidZoneRrsMapping.TryCreateCandu6(water * .1, water));
             var zones = Require(mapping.TryBuildOverlay(Enumerable.Repeat(fill, 14).ToArray()));
             var xe = poison?.BindBurnupReference(inventory).Overlay;
-            return Require(StaticAbsorptionOverlayV1.TryCreate("axial-marshak-fit-frozen-xe",
-                zones.Entries.Select(e => new StaticAbsorptionOverlayEntryV1(e.Node, e.DeltaAbsorptionGroup1PerM,
+            return Require(StaticAbsorptionOverlay.TryCreate("axial-marshak-fit-frozen-xe",
+                zones.Entries.Select(e => new StaticAbsorptionOverlayEntry(e.Node, e.DeltaAbsorptionGroup1PerM,
                     e.DeltaAbsorptionGroup2PerM + (xe?.GetDeltaAbsorptionGroup2PerM(e.Node) ?? 0)))));
         }
-        FullCoreDiffusionSolveResultV1 Solve(double fill, bool tight, bool noRods = false, SyntheticGameCoreStateV1? inventory = null) =>
+        FullCoreDiffusionSolveResult Solve(double fill, bool tight, bool noRods = false, SyntheticGameCoreState? inventory = null) =>
             Require(Model(tight, noRods).TrySolve((inventory ?? core).EnumerateBundles(), Overlay(inventory ?? core, fill), 2_064_000_000));
-        EquilibriumCoreProjectionV1 Projection(bool tight)
+        EquilibriumCoreProjection Projection(bool tight)
         {
-            var solver = Require(EquilibriumCoreSolverV1.TryCreate(Model(tight), core.EnumerateBundles(), 2_064_000_000));
+            var solver = Require(EquilibriumCoreSolver.TryCreate(Model(tight), core.EnumerateBundles(), 2_064_000_000));
             return Require(solver.TrySolveCandidate(core.EnumerateBundles(), Overlay(core, .5)));
         }
         static double Worth(double kin, double kout) => 1000 * (1 / kin - 1 / kout);
-        poison = PracticeXenonStateV1.CreateEquilibrium(core, Projection(false), 0);
+        poison = PracticeXenonState.CreateEquilibrium(core, Projection(false), 0);
         for (int pass = 0; pass < 20; pass++)
         {
             var half = Projection(false);
@@ -81,7 +81,7 @@ internal static class AxialMarshakCalibration
             double k = Solve(.5, false).EffectiveK;
             production /= k;
             half = Projection(false);
-            var next = PracticeXenonStateV1.CreateEquilibrium(core, half, 0);
+            var next = PracticeXenonState.CreateEquilibrium(core, half, 0);
             double error = next.Xenon.Select((x, n) => Math.Abs(x - poison.Xenon[n]) / Math.Max(1, x)).Max();
             poison = next;
             double critical = Solve(.5, false).EffectiveK;
@@ -95,7 +95,7 @@ internal static class AxialMarshakCalibration
         var tightHalf = Projection(true);
         for (int pass = 0; pass < 12; pass++)
         {
-            var next = PracticeXenonStateV1.CreateEquilibrium(core, tightHalf, 0);
+            var next = PracticeXenonState.CreateEquilibrium(core, tightHalf, 0);
             double error = next.Xenon.Select((x, n) => Math.Abs(x - poison.Xenon[n]) / Math.Max(1, x)).Max();
             poison = next; tightHalf = Projection(true);
             if (error < 1e-8) break;

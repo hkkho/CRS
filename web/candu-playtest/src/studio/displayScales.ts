@@ -1,4 +1,4 @@
-// Presentation ranges from the seed-1001 daily benchmarks; v9 circular radial boundary.
+// Presentation ranges from the seed-1001 daily benchmarks; circular radial boundary.
 // These affect visual contrast only; operating limits come from the snapshot.
 export const CHANNEL_COLOR_MIN_WATTS = 4_500_000;
 export const BUNDLE_COLOR_MIN_WATTS = 400_000;

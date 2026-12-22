@@ -12,4 +12,4 @@ After reviewing an intentional protocol change, regenerate from the repository r
 dotnet run --project tools/BrowserWireFixtures -- --fixtures tests/Fixtures/playtest-v2.json.gz
 ```
 
-Review the resulting changes and run the browser bridge checks in [release and reproduction](../../docs/maintenance/hosting.md). The fixture is an acceptance baseline, so do not regenerate it merely to hide unexpected drift. See the [protocol specification](../../docs/spec/browser-playtest-protocol-v2.md) for message and replay semantics.
+Review the resulting changes and run the browser bridge checks in [release and reproduction](../../docs/maintenance/hosting.md). The fixture is an acceptance baseline, so do not regenerate it merely to hide unexpected drift. See the [protocol specification](../../docs/spec/browser-playtest-protocol.md) for message and replay semantics.

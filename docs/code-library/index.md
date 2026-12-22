@@ -16,6 +16,6 @@ This library explains how to play CRS and how the shared simulation produces the
 
 The walkthrough embeds source excerpts from the checked-out revision. Each passage links to the corresponding source lines. On narrow screens its explanation appears below the code.
 
-See the [implementation guide](../IMPLEMENTATION_GUIDE.md) for architecture and the [browser protocol](../spec/browser-playtest-protocol-v2.md) for wire compatibility.
+See the [implementation guide](../IMPLEMENTATION_GUIDE.md) for architecture and the [browser protocol](../spec/browser-playtest-protocol.md) for wire compatibility.
 
 [Play CRS](https://hkkho.github.io/CRS/)

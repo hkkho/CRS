@@ -13,7 +13,7 @@ The game loads an embedded copy of the project-authored [two-group physics pack]
 | Radial boundary | The calibrated circle has a physical envelope radius of 3.35 m plus a 2.2 m effective reflector distance. Exposed radial face conductance uses the distance to this zero-flux boundary. See the [radial comparison](../../benchmarks/radial-circle-v9-2026-10-30/README.md). |
 | Axial boundary | The [geometry fit](../../data/calibration/diffusion-v10/README.md) uses zero-flux extrapolation 0.22 m beyond the axial faces and effective diffusion coefficients of 1.5 cm fast and 0.75 cm thermal. |
 
-The [literature register](../reference/candu-literature-digest-v1.md) and [source manifest](../../reference/manifests/candu-literature-sources-v1.json) identify underlying references. See [solver equations](active-two-group-solver.md), [regulation and poison](../code-library/theory/regulation.md), and [aged-core starts](aged-core-starts.md) for current runtime behavior.
+The [literature register](../reference/candu-literature-digest.md) and [source manifest](../../reference/manifests/candu-literature-sources-v1.json) identify underlying references. See [solver equations](active-two-group-solver.md), [regulation and poison](../code-library/theory/regulation.md), and [aged-core starts](aged-core-starts.md) for current runtime behavior.
 
 ## Reproduction records
 

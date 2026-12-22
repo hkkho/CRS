@@ -10,7 +10,7 @@ internal static class CoreFuelCalibration
     internal static void Run(string outputPath, string? sourcePackPath = null)
     {
         Directory.CreateDirectory(outputPath);
-        using var stream = typeof(FullCoreDiffusionDataPackV1).Assembly.GetManifestResourceStream(
+        using var stream = typeof(FullCoreDiffusionDataPack).Assembly.GetManifestResourceStream(
             "ReactorSim.Core.Data.candu6-two-group-diffusion-pack-v1.json")!;
         using var reader = new StreamReader(stream);
         sourcePackPath ??= Path.Combine(outputPath, "source-pack.json");
@@ -21,7 +21,7 @@ internal static class CoreFuelCalibration
         File.WriteAllText(Path.Combine(outputPath, "source-pack.json"), sourceText);
         const double channelCycleDays = 190;
         double exitBurnup = PracticeGameSessionFactory.PracticeReferenceThermalPowerWatts / 1e6 * channelCycleDays /
-            (380 * 8 * SyntheticGameCoreStateV1.DefaultHeavyMetalMassKg);
+            (380 * 8 * SyntheticGameCoreState.DefaultHeavyMetalMassKg);
         double coordinateScale = exitBurnup / 16.0; // Archived zones65 source discharge target.
         var trials = new List<object>();
         double contrast = 0.4;
@@ -63,9 +63,9 @@ internal static class CoreFuelCalibration
                 tail["nu_fission_group2_per_m"] = yield * f;
                 rows.Add(tail);
             }
-            var initial = SyntheticGameCoreStateV1.CreateAgedPractice(1001, exitBurnup);
+            var initial = SyntheticGameCoreState.CreateAgedPractice(1001, exitBurnup);
             var model = Model(json);
-            var solver = Require(EquilibriumCoreSolverV1.TryCreate(model, initial.EnumerateBundles(), ThermalPower));
+            var solver = Require(EquilibriumCoreSolver.TryCreate(model, initial.EnumerateBundles(), ThermalPower));
             double zoneScale = 1, productionScale = 1, worth = 0;
             for (int zonePass = 0; zonePass < 3; zonePass++)
             {
@@ -84,12 +84,12 @@ internal static class CoreFuelCalibration
                 }
             model = Model(json);
             var overlay = Overlay(0.5, zoneScale);
-            solver = Require(EquilibriumCoreSolverV1.TryCreate(model, initial.EnumerateBundles(), ThermalPower));
+            solver = Require(EquilibriumCoreSolver.TryCreate(model, initial.EnumerateBundles(), ThermalPower));
             var state = initial;
             var projection = Require(solver.TrySolveCandidate(state.EnumerateBundles(), overlay));
             Require(solver.TryCommitCandidate(projection));
             double initialRho = projection.RelativeReactivity;
-            SyntheticGameCoreStateV1? at14 = null;
+            SyntheticGameCoreState? at14 = null;
             for (int step = 1; step <= 48; step++)
             {
                 state = Require(state.TryAddFissionEnergy(projection.ShapeNodePowerWatts.Select(p => p * 1800).ToArray()));
@@ -98,14 +98,14 @@ internal static class CoreFuelCalibration
                 if (step == 28) at14 = state;
             }
             double dailyDecay = 1000 * (initialRho - projection.RelativeReactivity);
-            var fuelSolver = Require(EquilibriumCoreSolverV1.TryCreate(model, at14!.EnumerateBundles(), ThermalPower));
+            var fuelSolver = Require(EquilibriumCoreSolver.TryCreate(model, at14!.EnumerateBundles(), ThermalPower));
             double before = Require(fuelSolver.TrySolveCandidate(at14.EnumerateBundles(), overlay)).RelativeReactivity;
             var choices = Enumerable.Range(0, 380).Select(c => new
             {
                 channel = (uint)c,
                 average = at14.GetChannel((uint)c).Average(b => b.CurrentBurnupJPerKgHm),
                 direction = at14.GetChannel((uint)c).Skip(4).Average(b => b.CurrentBurnupJPerKgHm) >= at14.GetChannel((uint)c).Take(8).Average(b => b.CurrentBurnupJPerKgHm)
-                    ? GameRefuellingDirectionV1.TowardEndB : GameRefuellingDirectionV1.TowardEndA
+                    ? GameRefuellingDirection.TowardEndB : GameRefuellingDirection.TowardEndA
             }).GroupBy(c => c.direction).OrderBy(g => g.Key)
                 .Select(g => g.OrderByDescending(c => c.average).ThenBy(c => c.channel).First()).ToArray();
             var refuelled = at14;
@@ -146,8 +146,8 @@ internal static class CoreFuelCalibration
             targetExitBurnupMwDayPerKg = exitBurnup,
             thermalPowerWatts = ThermalPower,
             electricalPowerWatts = PracticeGameSessionFactory.PracticeReferenceElectricalPowerWatts,
-            fastAbsorptionPerMPerFill = PracticeLiquidZoneRrsIdentityV1.Group1AbsorptionPerMPerFillFraction * bestZoneScale,
-            thermalAbsorptionPerMPerFill = PracticeLiquidZoneRrsIdentityV1.Group2AbsorptionPerMPerFillFraction * bestZoneScale,
+            fastAbsorptionPerMPerFill = PracticeLiquidZoneRrsIdentity.Group1AbsorptionPerMPerFillFraction * bestZoneScale,
+            thermalAbsorptionPerMPerFill = PracticeLiquidZoneRrsIdentity.Group2AbsorptionPerMPerFillFraction * bestZoneScale,
             productionMultiplierRelativeToSource = bestProductionScale,
             trials,
             method = "Offline synthetic joint fit: 190-FPD channel cycle at 2064 MW thermal; energy-balanced discharge target; remapped burnup knots; reduced fission/production contrast preserving group yields before common criticality multiplier. Seed-1001 half-fill critical reference, 6.5 mk empty-to-full zones, 14h old-channel pair refuelling worth and frozen half-fill one-day decay both 0.4-0.7 mk. Does not modify runtime files."
@@ -156,22 +156,22 @@ internal static class CoreFuelCalibration
 
     private static double ThermalPower => PracticeGameSessionFactory.PracticeReferenceThermalPowerWatts;
 
-    private static StaticAbsorptionOverlayV1 Overlay(double fill, double scale)
+    private static StaticAbsorptionOverlay Overlay(double fill, double scale)
     {
-        var mapping = Require(PracticeLiquidZoneRrsMappingV1.TryCreateCandu6());
-        return Require(StaticAbsorptionOverlayV1.TryCreate("offline-joint-core-fit", mapping.Nodes.Select(n =>
-            new StaticAbsorptionOverlayEntryV1(n.Node, n.Group1AbsorptionPerMPerFillFraction * fill * scale,
+        var mapping = Require(PracticeLiquidZoneRrsMapping.TryCreateCandu6());
+        return Require(StaticAbsorptionOverlay.TryCreate("offline-joint-core-fit", mapping.Nodes.Select(n =>
+            new StaticAbsorptionOverlayEntry(n.Node, n.Group1AbsorptionPerMPerFillFraction * fill * scale,
                 n.Group2AbsorptionPerMPerFillFraction * fill * scale))));
     }
 
-    private static FullCoreDiffusionModelV1 Model(JsonNode input)
+    private static FullCoreDiffusionModel Model(JsonNode input)
     {
         var json = input.DeepClone(); var solver = json["solver"]!;
         solver["absolute_residual_tolerance"] = 1e-12; solver["relative_residual_tolerance"] = 1e-9;
         solver["maximum_inner_iterations"] = 256; solver["k_absolute_tolerance"] = 1e-8;
         solver["k_relative_tolerance"] = 1e-7; solver["residual_tolerance"] = 2e-6;
         solver["source_shape_tolerance"] = 1e-6; solver["maximum_iterations"] = 4000;
-        return Require(FullCoreDiffusionModelV1.TryCreateCandu6(Require(FullCoreDiffusionDataPackV1.TryLoadJson(json.ToJsonString()))));
+        return Require(FullCoreDiffusionModel.TryCreateCandu6(Require(FullCoreDiffusionDataPack.TryLoadJson(json.ToJsonString()))));
     }
 
     private static T Require<T>(ContractValidationResult<T> result)

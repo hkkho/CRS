@@ -31,3 +31,7 @@ Run `./tools/Test-DotNet.ps1 -Configuration Release` and `./tools/Test-Browser.p
 The [xenon calibration](docs/physics/xenon-calibration.md) and [geometry fit](data/calibration/diffusion-v10/README.md) record the active model. The physics are authored gameplay approximations. Shutdown, scram, accidents, operator training and full plant operations are outside the game’s scope.
 
 The neutron diffusion paper derives the discrete solver, explains its verification, and measures half-day command latency against the five-second playback interval. [Read on GitHub](docs/physics/neutron-diffusion-paper.md) · [LaTeX source](docs/physics/neutron-diffusion-paper.tex)
+
+The [offline lattice generator](docs/physics/lattice-generator.md) turns radial few-group material data into a two-group **Custom physics** profile. Its worked example uses synthetic game data.
+
+Load the [37-element DRAGON profile](data/profiles/bundle37.json) in **Custom physics** to play with transport-derived fuel coefficients. The [library guide](docs/physics/bundle-library.md) covers local feedback, branch selection, validation and limitations.

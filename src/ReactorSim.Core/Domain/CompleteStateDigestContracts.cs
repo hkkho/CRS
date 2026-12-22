@@ -11,7 +11,7 @@ namespace ReactorSim.Core
     /// fixed field-order digest input, not a JSON or Unity serialization
     /// format.
     /// </summary>
-    internal static class CompleteBundleStateCodecV1
+    internal static class CompleteBundleStateCodec
     {
         public static byte[] ToCanonicalBytes(BundleState bundle)
         {
@@ -20,48 +20,48 @@ namespace ReactorSim.Core
 
         public static byte[] ToCanonicalBytes(BundleState bundle, double currentTimeSeconds)
         {
-            return Phase5CanonicalBytesV1.Build(writer => Write(writer, bundle, currentTimeSeconds));
+            return CanonicalStateEncoding.Build(writer => Write(writer, bundle, currentTimeSeconds));
         }
 
         public static void Write(BinaryWriter writer, BundleState bundle, double currentTimeSeconds)
         {
-            Phase5CanonicalBytesV1.WriteAscii(writer, "CANDU-BUNDLE-STATE-V1");
+            CanonicalStateEncoding.WriteAscii(writer, "CANDU-BUNDLE-STATE-V1");
             writer.Write((byte)0);
-            Phase5CanonicalBytesV1.WriteUInt32(writer, 1);
-            Phase5CanonicalBytesV1.WriteStableId(writer, bundle.BundleId);
-            Phase5CanonicalBytesV1.WriteUInt32(writer, bundle.ChannelId.Value);
-            Phase5CanonicalBytesV1.WriteUInt32(writer, bundle.Position.Value);
-            Phase5CanonicalBytesV1.WriteString(writer, bundle.MaterialVariantId.Value);
-            Phase5CanonicalBytesV1.WriteDouble(writer, bundle.InitialBurnupJPerKgHm);
-            Phase5CanonicalBytesV1.WriteDouble(writer, bundle.CumulativeFissionEnergyJ);
-            Phase5CanonicalBytesV1.WriteDouble(writer, bundle.CurrentBurnupJPerKgHm);
-            Phase5CanonicalBytesV1.WriteDouble(writer, bundle.HeavyMetalMassKg);
-            Phase5CanonicalBytesV1.WriteDouble(writer, bundle.InsertedAtSeconds);
-            Phase5CanonicalBytesV1.WriteDouble(writer, currentTimeSeconds - bundle.InsertedAtSeconds);
-            Phase5CanonicalBytesV1.WriteUInt64(writer, bundle.StateVersion);
+            CanonicalStateEncoding.WriteUInt32(writer, 1);
+            CanonicalStateEncoding.WriteStableId(writer, bundle.BundleId);
+            CanonicalStateEncoding.WriteUInt32(writer, bundle.ChannelId.Value);
+            CanonicalStateEncoding.WriteUInt32(writer, bundle.Position.Value);
+            CanonicalStateEncoding.WriteString(writer, bundle.MaterialVariantId.Value);
+            CanonicalStateEncoding.WriteDouble(writer, bundle.InitialBurnupJPerKgHm);
+            CanonicalStateEncoding.WriteDouble(writer, bundle.CumulativeFissionEnergyJ);
+            CanonicalStateEncoding.WriteDouble(writer, bundle.CurrentBurnupJPerKgHm);
+            CanonicalStateEncoding.WriteDouble(writer, bundle.HeavyMetalMassKg);
+            CanonicalStateEncoding.WriteDouble(writer, bundle.InsertedAtSeconds);
+            CanonicalStateEncoding.WriteDouble(writer, currentTimeSeconds - bundle.InsertedAtSeconds);
+            CanonicalStateEncoding.WriteUInt64(writer, bundle.StateVersion);
             WritePowerState(writer, bundle);
-            Phase5CanonicalBytesV1.WriteUInt32(writer, checked((uint)bundle.PowerHistory.Count));
-            foreach (PowerHistoryRecordV1 record in bundle.PowerHistory)
+            CanonicalStateEncoding.WriteUInt32(writer, checked((uint)bundle.PowerHistory.Count));
+            foreach (PowerHistoryRecord record in bundle.PowerHistory)
             {
-                Phase5CanonicalBytesV1.WriteBytes(writer, record.ToCanonicalBytes());
+                CanonicalStateEncoding.WriteBytes(writer, record.ToCanonicalBytes());
             }
 
             WriteOptionalCoefficient(writer, bundle.CoefficientBinding);
             writer.Write(bundle.NuclideState == null ? (byte)0 : (byte)1);
             if (bundle.NuclideState != null)
             {
-                Phase5CanonicalBytesV1.WriteBytes(writer, bundle.NuclideState.ToCanonicalBytes());
+                CanonicalStateEncoding.WriteBytes(writer, bundle.NuclideState.ToCanonicalBytes());
             }
         }
 
         public static void WritePowerState(BinaryWriter writer, BundleState bundle)
         {
-            OptionalPowerWattsV1 power = bundle.PowerWatts ?? OptionalPowerWattsV1.NotApplicable;
+            OptionalPowerWatts power = bundle.PowerWatts ?? OptionalPowerWatts.NotApplicable;
             OptionalStableId snapshotId = bundle.PowerSnapshotId ?? OptionalStableId.NotApplicable;
             writer.Write(power.IsApplicable ? (byte)1 : (byte)0);
             if (power.IsApplicable)
             {
-                Phase5CanonicalBytesV1.WriteDouble(writer, power.Value);
+                CanonicalStateEncoding.WriteDouble(writer, power.Value);
             }
 
             WriteOptionalStableId(writer, snapshotId);
@@ -69,12 +69,12 @@ namespace ReactorSim.Core
 
         public static void WriteOptionalCoefficient(
             BinaryWriter writer,
-            BundleCoefficientBindingV1? coefficientBinding)
+            BundleCoefficientBinding? coefficientBinding)
         {
             writer.Write(coefficientBinding == null ? (byte)0 : (byte)1);
             if (coefficientBinding != null)
             {
-                Phase5CanonicalBytesV1.WriteBytes(writer, coefficientBinding.ToCanonicalBytes());
+                CanonicalStateEncoding.WriteBytes(writer, coefficientBinding.ToCanonicalBytes());
             }
         }
 
@@ -83,7 +83,7 @@ namespace ReactorSim.Core
             writer.Write(value.IsApplicable ? (byte)1 : (byte)0);
             if (value.IsApplicable)
             {
-                Phase5CanonicalBytesV1.WriteStableId(writer, value.Value);
+                CanonicalStateEncoding.WriteStableId(writer, value.Value);
             }
         }
 
@@ -92,16 +92,16 @@ namespace ReactorSim.Core
             writer.Write(value.IsApplicable ? (byte)1 : (byte)0);
             if (value.IsApplicable)
             {
-                Phase5CanonicalBytesV1.WriteDigest(writer, value.Value!);
+                CanonicalStateEncoding.WriteDigest(writer, value.Value!);
             }
         }
 
-        public static void WriteOptionalText(BinaryWriter writer, OptionalTextV1 value)
+        public static void WriteOptionalText(BinaryWriter writer, OptionalText value)
         {
             writer.Write(value.IsApplicable ? (byte)1 : (byte)0);
             if (value.IsApplicable)
             {
-                Phase5CanonicalBytesV1.WriteString(writer, value.Value!);
+                CanonicalStateEncoding.WriteString(writer, value.Value!);
             }
         }
     }
@@ -111,7 +111,7 @@ namespace ReactorSim.Core
     /// complete refuelling transaction. The lifecycle's explicit counters and
     /// bindings are included alongside the ordered complete inventory.
     /// </summary>
-    public static class CompleteStateDigestV1
+    public static class CompleteStateDigest
     {
         public static Digest32 ComputeInventory(BundleInventory inventory)
         {
@@ -138,7 +138,7 @@ namespace ReactorSim.Core
             ulong coreStateVersion,
             ulong spatialStateVersion,
             ulong powerSnapshotVersion,
-            IEnumerable<CompletePowerSnapshotBundleV1> snapshotBundles)
+            IEnumerable<CompletePowerSnapshotBundle> snapshotBundles)
         {
             if (inventory == null || snapshotBundles == null || powerSnapshotId.IsEmpty)
             {
@@ -148,7 +148,7 @@ namespace ReactorSim.Core
                     "An accepted inventory digest requires the source inventory, snapshot identity, and entries.");
             }
 
-            CompletePowerSnapshotBundleV1[] entries = snapshotBundles.ToArray();
+            CompletePowerSnapshotBundle[] entries = snapshotBundles.ToArray();
             if (entries.Any(entry => entry == null))
             {
                 return ContractValidationResult<Digest32>.Invalid(
@@ -157,8 +157,8 @@ namespace ReactorSim.Core
                     "Accepted inventory digest entries may not be null.");
             }
 
-            var entriesById = new Dictionary<StableId, CompletePowerSnapshotBundleV1>();
-            foreach (CompletePowerSnapshotBundleV1 entry in entries)
+            var entriesById = new Dictionary<StableId, CompletePowerSnapshotBundle>();
+            foreach (CompletePowerSnapshotBundle entry in entries)
             {
                 if (!entriesById.TryAdd(entry.BundleId, entry))
                 {
@@ -175,7 +175,7 @@ namespace ReactorSim.Core
                          .ThenBy(candidate => candidate.Position.Value)
                          .ThenBy(candidate => candidate.BundleId))
             {
-                CompletePowerSnapshotBundleV1 entry;
+                CompletePowerSnapshotBundle entry;
                 if (bundle.NuclideState == null ||
                     !entriesById.TryGetValue(bundle.BundleId, out entry) ||
                     entry.ChannelId != bundle.ChannelId ||
@@ -188,7 +188,7 @@ namespace ReactorSim.Core
                         "Accepted inventory digest entries must bind every complete bundle identity, location, and nuclide version.");
                 }
 
-                ContractValidationResult<PowerHistoryRecordV1> history = PowerHistoryRecordV1.TryCreate(
+                ContractValidationResult<PowerHistoryRecord> history = PowerHistoryRecord.TryCreate(
                     snapshotTimeSeconds,
                     entry.PowerWatts,
                     coreStateVersion,
@@ -252,22 +252,22 @@ namespace ReactorSim.Core
                 throw new ArgumentNullException(nameof(inventory));
             }
 
-            return new Digest32(Phase5CanonicalBytesV1.HashBody(
+            return new Digest32(CanonicalStateEncoding.HashBody(
                 "CANDU-BURNUP-ENERGY-V1",
                 writer =>
                 {
-                    Phase5CanonicalBytesV1.WriteUInt32(writer, checked((uint)inventory.OccupiedCount));
+                    CanonicalStateEncoding.WriteUInt32(writer, checked((uint)inventory.OccupiedCount));
                     foreach (BundleState bundle in inventory.EnumerateOccupied()
                                  .OrderBy(candidate => candidate.BundleId))
                     {
-                        Phase5CanonicalBytesV1.WriteStableId(writer, bundle.BundleId);
-                        Phase5CanonicalBytesV1.WriteUInt32(writer, bundle.ChannelId.Value);
-                        Phase5CanonicalBytesV1.WriteUInt32(writer, bundle.Position.Value);
-                        Phase5CanonicalBytesV1.WriteString(writer, bundle.MaterialVariantId.Value);
-                        Phase5CanonicalBytesV1.WriteDouble(writer, bundle.InitialBurnupJPerKgHm);
-                        Phase5CanonicalBytesV1.WriteDouble(writer, bundle.CumulativeFissionEnergyJ);
-                        Phase5CanonicalBytesV1.WriteDouble(writer, bundle.CurrentBurnupJPerKgHm);
-                        Phase5CanonicalBytesV1.WriteDouble(writer, bundle.HeavyMetalMassKg);
+                        CanonicalStateEncoding.WriteStableId(writer, bundle.BundleId);
+                        CanonicalStateEncoding.WriteUInt32(writer, bundle.ChannelId.Value);
+                        CanonicalStateEncoding.WriteUInt32(writer, bundle.Position.Value);
+                        CanonicalStateEncoding.WriteString(writer, bundle.MaterialVariantId.Value);
+                        CanonicalStateEncoding.WriteDouble(writer, bundle.InitialBurnupJPerKgHm);
+                        CanonicalStateEncoding.WriteDouble(writer, bundle.CumulativeFissionEnergyJ);
+                        CanonicalStateEncoding.WriteDouble(writer, bundle.CurrentBurnupJPerKgHm);
+                        CanonicalStateEncoding.WriteDouble(writer, bundle.HeavyMetalMassKg);
                     }
                 }));
         }
@@ -276,17 +276,17 @@ namespace ReactorSim.Core
             string magic,
             BundleInventory inventory)
         {
-            return new Digest32(Phase5CanonicalBytesV1.HashBody(
+            return new Digest32(CanonicalStateEncoding.HashBody(
                 magic,
                 writer =>
                 {
-                    Phase5CanonicalBytesV1.WriteUInt32(writer, checked((uint)inventory.OccupiedCount));
+                    CanonicalStateEncoding.WriteUInt32(writer, checked((uint)inventory.OccupiedCount));
                     foreach (BundleState bundle in inventory.EnumerateOccupied()
                                  .OrderBy(candidate => candidate.BundleId))
                     {
-                        Phase5CanonicalBytesV1.WriteBytes(
+                        CanonicalStateEncoding.WriteBytes(
                             writer,
-                            CompleteBundleStateCodecV1.ToCanonicalBytes(bundle));
+                            CompleteBundleStateCodec.ToCanonicalBytes(bundle));
                     }
                 }));
         }
@@ -294,49 +294,49 @@ namespace ReactorSim.Core
         public static Digest32 Compute(
             string magic,
             BundleInventory inventory,
-            VersionLifecycleV1 lifecycle)
+            VersionLifecycle lifecycle)
         {
-            return new Digest32(Phase5CanonicalBytesV1.HashBody(
+            return new Digest32(CanonicalStateEncoding.HashBody(
                 magic,
                 writer =>
                 {
-                    Phase5CanonicalBytesV1.WriteUInt32(writer, VersionLifecycleV1.CurrentSchemaVersion);
-                    Phase5CanonicalBytesV1.WriteDouble(writer, lifecycle.CurrentSimulationTimeSeconds);
-                    Phase5CanonicalBytesV1.WriteUInt64(writer, lifecycle.InitialCoreStateVersion);
-                    Phase5CanonicalBytesV1.WriteUInt64(writer, lifecycle.CoreStateVersion);
-                    Phase5CanonicalBytesV1.WriteUInt64(writer, lifecycle.InitialSpatialStateVersion);
-                    Phase5CanonicalBytesV1.WriteUInt64(writer, lifecycle.SpatialStateVersion);
-                    Phase5CanonicalBytesV1.WriteUInt64(writer, lifecycle.InitialPowerSnapshotVersion);
-                    Phase5CanonicalBytesV1.WriteUInt64(writer, lifecycle.PowerSnapshotVersion);
-                    Phase5CanonicalBytesV1.WriteString(writer, lifecycle.TopologyVersion);
-                    Phase5CanonicalBytesV1.WriteString(writer, lifecycle.DataPackVersion);
+                    CanonicalStateEncoding.WriteUInt32(writer, VersionLifecycle.CurrentSchemaVersion);
+                    CanonicalStateEncoding.WriteDouble(writer, lifecycle.CurrentSimulationTimeSeconds);
+                    CanonicalStateEncoding.WriteUInt64(writer, lifecycle.InitialCoreStateVersion);
+                    CanonicalStateEncoding.WriteUInt64(writer, lifecycle.CoreStateVersion);
+                    CanonicalStateEncoding.WriteUInt64(writer, lifecycle.InitialSpatialStateVersion);
+                    CanonicalStateEncoding.WriteUInt64(writer, lifecycle.SpatialStateVersion);
+                    CanonicalStateEncoding.WriteUInt64(writer, lifecycle.InitialPowerSnapshotVersion);
+                    CanonicalStateEncoding.WriteUInt64(writer, lifecycle.PowerSnapshotVersion);
+                    CanonicalStateEncoding.WriteString(writer, lifecycle.TopologyVersion);
+                    CanonicalStateEncoding.WriteString(writer, lifecycle.DataPackVersion);
                     writer.Write((byte)lifecycle.SpatialBindingStatus);
                     writer.Write((byte)lifecycle.PowerBindingStatus);
-                    CompleteBundleStateCodecV1.WriteOptionalStableId(writer, lifecycle.SpatialSolveId);
-                    CompleteBundleStateCodecV1.WriteOptionalStableId(writer, lifecycle.PowerSnapshotId);
-                    CompleteBundleStateCodecV1.WriteOptionalDigest(writer, lifecycle.StateDigest);
-                    CompleteBundleStateCodecV1.WriteOptionalDigest(writer, lifecycle.CoefficientDigest);
-                    CompleteBundleStateCodecV1.WriteOptionalDigest(writer, lifecycle.TopologyDigest);
-                    CompleteBundleStateCodecV1.WriteOptionalDigest(writer, lifecycle.DataPackDigest);
-                    CompleteBundleStateCodecV1.WriteOptionalDigest(writer, lifecycle.SnapshotDigest);
-                    CompleteBundleStateCodecV1.WriteOptionalDigest(writer, lifecycle.PowerSnapshotInventoryDigest);
-                    CompleteBundleStateCodecV1.WriteOptionalDigest(writer, lifecycle.PowerSnapshotAcceptedInventoryDigest);
-                    CompleteBundleStateCodecV1.WriteOptionalDigest(writer, lifecycle.PowerSnapshotBurnupEnergyDigest);
-                    Phase5CanonicalBytesV1.WriteUInt32(writer, checked((uint)lifecycle.BundleNuclideVersions.Count));
-                    foreach (BundleNuclideVersionV1 version in lifecycle.BundleNuclideVersions.OrderBy(record => record.BundleId))
+                    CompleteBundleStateCodec.WriteOptionalStableId(writer, lifecycle.SpatialSolveId);
+                    CompleteBundleStateCodec.WriteOptionalStableId(writer, lifecycle.PowerSnapshotId);
+                    CompleteBundleStateCodec.WriteOptionalDigest(writer, lifecycle.StateDigest);
+                    CompleteBundleStateCodec.WriteOptionalDigest(writer, lifecycle.CoefficientDigest);
+                    CompleteBundleStateCodec.WriteOptionalDigest(writer, lifecycle.TopologyDigest);
+                    CompleteBundleStateCodec.WriteOptionalDigest(writer, lifecycle.DataPackDigest);
+                    CompleteBundleStateCodec.WriteOptionalDigest(writer, lifecycle.SnapshotDigest);
+                    CompleteBundleStateCodec.WriteOptionalDigest(writer, lifecycle.PowerSnapshotInventoryDigest);
+                    CompleteBundleStateCodec.WriteOptionalDigest(writer, lifecycle.PowerSnapshotAcceptedInventoryDigest);
+                    CompleteBundleStateCodec.WriteOptionalDigest(writer, lifecycle.PowerSnapshotBurnupEnergyDigest);
+                    CanonicalStateEncoding.WriteUInt32(writer, checked((uint)lifecycle.BundleNuclideVersions.Count));
+                    foreach (BundleNuclideVersion version in lifecycle.BundleNuclideVersions.OrderBy(record => record.BundleId))
                     {
-                        Phase5CanonicalBytesV1.WriteStableId(writer, version.BundleId);
-                        Phase5CanonicalBytesV1.WriteUInt64(writer, version.InitialNuclideStateVersion);
-                        Phase5CanonicalBytesV1.WriteUInt64(writer, version.NuclideStateVersion);
+                        CanonicalStateEncoding.WriteStableId(writer, version.BundleId);
+                        CanonicalStateEncoding.WriteUInt64(writer, version.InitialNuclideStateVersion);
+                        CanonicalStateEncoding.WriteUInt64(writer, version.NuclideStateVersion);
                     }
 
-                    Phase5CanonicalBytesV1.WriteUInt32(writer, checked((uint)inventory.OccupiedCount));
+                    CanonicalStateEncoding.WriteUInt32(writer, checked((uint)inventory.OccupiedCount));
                     foreach (BundleState bundle in inventory.EnumerateOccupied()
                                  .OrderBy(candidate => candidate.BundleId))
                     {
-                        Phase5CanonicalBytesV1.WriteBytes(
+                        CanonicalStateEncoding.WriteBytes(
                             writer,
-                            CompleteBundleStateCodecV1.ToCanonicalBytes(
+                            CompleteBundleStateCodec.ToCanonicalBytes(
                                 bundle,
                                 lifecycle.CurrentSimulationTimeSeconds));
                     }

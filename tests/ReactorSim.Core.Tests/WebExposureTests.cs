@@ -8,7 +8,7 @@ public sealed class WebExposureTests
     [Fact]
     public void ExposureUsesSiEnergyAndPreservesCanonicalBundleIdentity()
     {
-        var source = SyntheticGameCoreStateV1.CreateAgedPractice(1001);
+        var source = SyntheticGameCoreState.CreateAgedPractice(1001);
         var before = source.EnumerateBundles().ToArray();
         var energy = before.Select((_, index) => (index + 1) * 1e9).ToArray();
         var result = source.TryAddFissionEnergy(energy);
@@ -34,7 +34,7 @@ public sealed class WebExposureTests
     [InlineData(-1.0)]
     public void InvalidLateExposurePreservesTheWholeInventory(double invalidEnergy)
     {
-        var source = SyntheticGameCoreStateV1.CreateAgedPractice(1001);
+        var source = SyntheticGameCoreState.CreateAgedPractice(1001);
         var before = source.EnumerateBundles().ToArray();
         var energy = Enumerable.Repeat(1e9, before.Length).ToArray();
         energy[^1] = invalidEnergy;

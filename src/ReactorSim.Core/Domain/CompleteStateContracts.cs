@@ -14,11 +14,11 @@ namespace ReactorSim.Core
     /// Material/table-keyed I-135/Xe-135 data. The values are supplied by a
     /// validated data pack; this type does not select nuclear constants.
     /// </summary>
-    public sealed class NuclideDataV1
+    public sealed class NuclideData
     {
         public const uint CurrentSchemaVersion = 1;
 
-        private NuclideDataV1(
+        private NuclideData(
             MaterialVariantId materialVariantId,
             string dataId,
             Digest32 dataDigest,
@@ -58,7 +58,7 @@ namespace ReactorSim.Core
 
         public double SigmaXeGroup2M2 { get; }
 
-        public static ContractValidationResult<NuclideDataV1> TryCreate(
+        public static ContractValidationResult<NuclideData> TryCreate(
             MaterialVariantId materialVariantId,
             string dataId,
             Digest32 dataDigest,
@@ -102,7 +102,7 @@ namespace ReactorSim.Core
                 sigmaXeGroup1M2,
                 sigmaXeGroup2M2
             };
-            if (values.Any(value => !PowerHistoryRecordV1.IsCanonicalFinite(value)))
+            if (values.Any(value => !PowerHistoryRecord.IsCanonicalFinite(value)))
             {
                 return Invalid(
                     "NuclideData.NonFinite",
@@ -110,10 +110,10 @@ namespace ReactorSim.Core
                     "Every nuclide-data value must be finite and canonical.");
             }
 
-            if (!PowerHistoryRecordV1.IsCanonicalNonnegative(gammaI) ||
-                !PowerHistoryRecordV1.IsCanonicalNonnegative(gammaXe) ||
-                !PowerHistoryRecordV1.IsCanonicalNonnegative(sigmaXeGroup1M2) ||
-                !PowerHistoryRecordV1.IsCanonicalNonnegative(sigmaXeGroup2M2))
+            if (!PowerHistoryRecord.IsCanonicalNonnegative(gammaI) ||
+                !PowerHistoryRecord.IsCanonicalNonnegative(gammaXe) ||
+                !PowerHistoryRecord.IsCanonicalNonnegative(sigmaXeGroup1M2) ||
+                !PowerHistoryRecord.IsCanonicalNonnegative(sigmaXeGroup2M2))
             {
                 return Invalid(
                     "NuclideData.Negative",
@@ -121,8 +121,8 @@ namespace ReactorSim.Core
                     "Yields and microscopic absorption cross sections must be finite, canonical, and nonnegative.");
             }
 
-            if (!PowerHistoryRecordV1.IsCanonicalPositiveFinite(lambdaI) ||
-                !PowerHistoryRecordV1.IsCanonicalPositiveFinite(lambdaXe))
+            if (!PowerHistoryRecord.IsCanonicalPositiveFinite(lambdaI) ||
+                !PowerHistoryRecord.IsCanonicalPositiveFinite(lambdaXe))
             {
                 return Invalid(
                     "NuclideData.Decay.Invalid",
@@ -130,8 +130,8 @@ namespace ReactorSim.Core
                     "I-135 and Xe-135 decay constants must be strictly positive SI s^-1 values.");
             }
 
-            return ContractValidationResult<NuclideDataV1>.Valid(
-                new NuclideDataV1(
+            return ContractValidationResult<NuclideData>.Valid(
+                new NuclideData(
                     materialVariantId,
                     dataId,
                     dataDigest,
@@ -143,12 +143,12 @@ namespace ReactorSim.Core
                     sigmaXeGroup2M2));
         }
 
-        private static ContractValidationResult<NuclideDataV1> Invalid(
+        private static ContractValidationResult<NuclideData> Invalid(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<NuclideDataV1>.Invalid(code, path, message);
+            return ContractValidationResult<NuclideData>.Invalid(code, path, message);
         }
     }
 
@@ -156,9 +156,9 @@ namespace ReactorSim.Core
     /// One accepted bundle-power history value. It is append-only and carries
     /// the exact lifecycle versions that accepted the spatial snapshot.
     /// </summary>
-    public sealed class PowerHistoryRecordV1
+    public sealed class PowerHistoryRecord
     {
-        private PowerHistoryRecordV1(
+        private PowerHistoryRecord(
             double snapshotTimeSeconds,
             double powerWatts,
             ulong coreStateVersion,
@@ -182,7 +182,7 @@ namespace ReactorSim.Core
 
         public ulong PowerSnapshotVersion { get; }
 
-        public static ContractValidationResult<PowerHistoryRecordV1> TryCreate(
+        public static ContractValidationResult<PowerHistoryRecord> TryCreate(
             double snapshotTimeSeconds,
             double powerWatts,
             ulong coreStateVersion,
@@ -205,8 +205,8 @@ namespace ReactorSim.Core
                     "Power history must contain finite nonnegative SI watts.");
             }
 
-            return ContractValidationResult<PowerHistoryRecordV1>.Valid(
-                new PowerHistoryRecordV1(
+            return ContractValidationResult<PowerHistoryRecord>.Valid(
+                new PowerHistoryRecord(
                     snapshotTimeSeconds,
                     powerWatts,
                     coreStateVersion,
@@ -216,16 +216,16 @@ namespace ReactorSim.Core
 
         public byte[] ToCanonicalBytes()
         {
-            return Phase5CanonicalBytesV1.Build(writer =>
+            return CanonicalStateEncoding.Build(writer =>
             {
-                Phase5CanonicalBytesV1.WriteAscii(writer, "CANDU-POWER-HISTORY-RECORD-V1");
+                CanonicalStateEncoding.WriteAscii(writer, "CANDU-POWER-HISTORY-RECORD-V1");
                 writer.Write((byte)0);
-                Phase5CanonicalBytesV1.WriteUInt32(writer, 1);
-                Phase5CanonicalBytesV1.WriteDouble(writer, SnapshotTimeSeconds);
-                Phase5CanonicalBytesV1.WriteDouble(writer, PowerWatts);
-                Phase5CanonicalBytesV1.WriteUInt64(writer, CoreStateVersion);
-                Phase5CanonicalBytesV1.WriteUInt64(writer, SpatialStateVersion);
-                Phase5CanonicalBytesV1.WriteUInt64(writer, PowerSnapshotVersion);
+                CanonicalStateEncoding.WriteUInt32(writer, 1);
+                CanonicalStateEncoding.WriteDouble(writer, SnapshotTimeSeconds);
+                CanonicalStateEncoding.WriteDouble(writer, PowerWatts);
+                CanonicalStateEncoding.WriteUInt64(writer, CoreStateVersion);
+                CanonicalStateEncoding.WriteUInt64(writer, SpatialStateVersion);
+                CanonicalStateEncoding.WriteUInt64(writer, PowerSnapshotVersion);
             });
         }
 
@@ -250,12 +250,12 @@ namespace ReactorSim.Core
             return IsCanonicalFinite(value) && value > 0;
         }
 
-        private static ContractValidationResult<PowerHistoryRecordV1> Invalid(
+        private static ContractValidationResult<PowerHistoryRecord> Invalid(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<PowerHistoryRecordV1>.Invalid(code, path, message);
+            return ContractValidationResult<PowerHistoryRecord>.Invalid(code, path, message);
         }
     }
 
@@ -263,38 +263,38 @@ namespace ReactorSim.Core
     /// Explicit applicability for the current accepted bundle power. A
     /// missing power is not represented by a numeric zero.
     /// </summary>
-    public sealed class OptionalPowerWattsV1 : IEquatable<OptionalPowerWattsV1>
+    public sealed class OptionalPowerWatts : IEquatable<OptionalPowerWatts>
     {
-        private OptionalPowerWattsV1(bool isApplicable, double value)
+        private OptionalPowerWatts(bool isApplicable, double value)
         {
             IsApplicable = isApplicable;
             Value = value;
         }
 
-        public static OptionalPowerWattsV1 NotApplicable
+        public static OptionalPowerWatts NotApplicable
         {
-            get { return new OptionalPowerWattsV1(false, 0.0); }
+            get { return new OptionalPowerWatts(false, 0.0); }
         }
 
         public bool IsApplicable { get; }
 
         public double Value { get; }
 
-        public static ContractValidationResult<OptionalPowerWattsV1> TryApplicable(double value)
+        public static ContractValidationResult<OptionalPowerWatts> TryApplicable(double value)
         {
-            if (!PowerHistoryRecordV1.IsCanonicalNonnegative(value))
+            if (!PowerHistoryRecord.IsCanonicalNonnegative(value))
             {
-                return ContractValidationResult<OptionalPowerWattsV1>.Invalid(
+                return ContractValidationResult<OptionalPowerWatts>.Invalid(
                     "OptionalPowerWatts.Power.Invalid",
                     "power_w",
                     "An applicable current power must be finite and nonnegative SI watts.");
             }
 
-            return ContractValidationResult<OptionalPowerWattsV1>.Valid(
-                new OptionalPowerWattsV1(true, value));
+            return ContractValidationResult<OptionalPowerWatts>.Valid(
+                new OptionalPowerWatts(true, value));
         }
 
-        public bool Equals(OptionalPowerWattsV1? other)
+        public bool Equals(OptionalPowerWatts? other)
         {
             return other != null && IsApplicable == other.IsApplicable &&
                    (!IsApplicable || Value == other.Value);
@@ -302,7 +302,7 @@ namespace ReactorSim.Core
 
         public override bool Equals(object obj)
         {
-            return Equals(obj as OptionalPowerWattsV1);
+            return Equals(obj as OptionalPowerWatts);
         }
 
         public override int GetHashCode()
@@ -315,9 +315,9 @@ namespace ReactorSim.Core
     /// The complete coefficient identity/bracket retained on a bundle state.
     /// Coefficient values themselves remain owned by the validated table.
     /// </summary>
-    public sealed class BundleCoefficientBindingV1
+    public sealed class BundleCoefficientBinding
     {
-        private BundleCoefficientBindingV1(
+        private BundleCoefficientBinding(
             StableId tableId,
             int lowerIndex,
             int upperIndex,
@@ -341,7 +341,7 @@ namespace ReactorSim.Core
 
         public Digest32 TableDigest { get; }
 
-        public static ContractValidationResult<BundleCoefficientBindingV1> TryCreate(
+        public static ContractValidationResult<BundleCoefficientBinding> TryCreate(
             StableId tableId,
             int lowerIndex,
             int upperIndex,
@@ -366,8 +366,8 @@ namespace ReactorSim.Core
                     "A coefficient bracket must be ordered and have a fraction in [0,1].");
             }
 
-            return ContractValidationResult<BundleCoefficientBindingV1>.Valid(
-                new BundleCoefficientBindingV1(
+            return ContractValidationResult<BundleCoefficientBinding>.Valid(
+                new BundleCoefficientBinding(
                     tableId,
                     lowerIndex,
                     upperIndex,
@@ -377,37 +377,37 @@ namespace ReactorSim.Core
 
         public byte[] ToCanonicalBytes()
         {
-            return Phase5CanonicalBytesV1.Build(writer =>
+            return CanonicalStateEncoding.Build(writer =>
             {
-                Phase5CanonicalBytesV1.WriteStableId(writer, TableId);
-                Phase5CanonicalBytesV1.WriteUInt32(writer, checked((uint)LowerIndex));
-                Phase5CanonicalBytesV1.WriteUInt32(writer, checked((uint)UpperIndex));
-                Phase5CanonicalBytesV1.WriteDouble(writer, InterpolationFraction);
-                Phase5CanonicalBytesV1.WriteDigest(writer, TableDigest);
+                CanonicalStateEncoding.WriteStableId(writer, TableId);
+                CanonicalStateEncoding.WriteUInt32(writer, checked((uint)LowerIndex));
+                CanonicalStateEncoding.WriteUInt32(writer, checked((uint)UpperIndex));
+                CanonicalStateEncoding.WriteDouble(writer, InterpolationFraction);
+                CanonicalStateEncoding.WriteDigest(writer, TableDigest);
             });
         }
 
-        private static ContractValidationResult<BundleCoefficientBindingV1> Invalid(
+        private static ContractValidationResult<BundleCoefficientBinding> Invalid(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<BundleCoefficientBindingV1>.Invalid(code, path, message);
+            return ContractValidationResult<BundleCoefficientBinding>.Invalid(code, path, message);
         }
     }
 
     /// <summary>
     /// One canonical accepted I-135/Xe-135 transition record.
     /// </summary>
-    public sealed class NuclideTransitionRecordV1
+    public sealed class NuclideTransitionRecord
     {
         public const uint CurrentSchemaVersion = 1;
 
-        private NuclideTransitionRecordV1(
+        private NuclideTransitionRecord(
             StableId ownerEventId,
             StableId recordId,
             ulong recordSequence,
-            EventRankV1 eventRank,
+            EventRank eventRank,
             double eventTimeSeconds,
             double deltaTimeSeconds,
             StableId bundleId,
@@ -473,7 +473,7 @@ namespace ReactorSim.Core
 
         public ulong RecordSequence { get; }
 
-        public EventRankV1 EventRank { get; }
+        public EventRank EventRank { get; }
 
         public double EventTimeSeconds { get; }
 
@@ -527,10 +527,10 @@ namespace ReactorSim.Core
 
         public Digest32 RecordDigest { get; }
 
-        public static ContractValidationResult<NuclideTransitionRecordV1> TryCreate(
+        public static ContractValidationResult<NuclideTransitionRecord> TryCreate(
             StableId ownerEventId,
             ulong recordSequence,
-            EventRankV1 eventRank,
+            EventRank eventRank,
             double eventTimeSeconds,
             double deltaTimeSeconds,
             StableId bundleId,
@@ -565,16 +565,16 @@ namespace ReactorSim.Core
                     "An accepted nuclide transition requires owner and bundle identities.");
             }
 
-            if (!Enum.IsDefined(typeof(EventRankV1), eventRank))
+            if (!Enum.IsDefined(typeof(EventRank), eventRank))
             {
                 return Invalid(
                     "NuclideTransition.EventRank.Invalid",
                     "event_rank",
-                    "The transition event rank must be a defined P2-T05 rank.");
+                    "The transition event rank must be a defined rank.");
             }
 
-            if (!PowerHistoryRecordV1.IsCanonicalTime(eventTimeSeconds) ||
-                !PowerHistoryRecordV1.IsCanonicalPositiveFinite(deltaTimeSeconds))
+            if (!PowerHistoryRecord.IsCanonicalTime(eventTimeSeconds) ||
+                !PowerHistoryRecord.IsCanonicalPositiveFinite(deltaTimeSeconds))
             {
                 return Invalid(
                     "NuclideTransition.Time.Invalid",
@@ -634,7 +634,7 @@ namespace ReactorSim.Core
                 xeDecayLossAtomsPerSecond,
                 xeAbsorptionLossAtomsPerSecond
             };
-            if (values.Any(value => !PowerHistoryRecordV1.IsCanonicalFinite(value)))
+            if (values.Any(value => !PowerHistoryRecord.IsCanonicalFinite(value)))
             {
                 return Invalid(
                     "NuclideTransition.NonFinite",
@@ -642,15 +642,15 @@ namespace ReactorSim.Core
                     "Every nuclide transition value must be finite and canonical.");
             }
 
-            if (!PowerHistoryRecordV1.IsCanonicalPositiveFinite(nodeVolumeM3) ||
-                !PowerHistoryRecordV1.IsCanonicalNonnegative(iBefore) ||
-                !PowerHistoryRecordV1.IsCanonicalNonnegative(iAfter) ||
-                !PowerHistoryRecordV1.IsCanonicalNonnegative(xeBefore) ||
-                !PowerHistoryRecordV1.IsCanonicalNonnegative(xeAfter) ||
-                !PowerHistoryRecordV1.IsCanonicalNonnegative(iDensityBefore) ||
-                !PowerHistoryRecordV1.IsCanonicalNonnegative(iDensityAfter) ||
-                !PowerHistoryRecordV1.IsCanonicalNonnegative(xeDensityBefore) ||
-                !PowerHistoryRecordV1.IsCanonicalNonnegative(xeDensityAfter))
+            if (!PowerHistoryRecord.IsCanonicalPositiveFinite(nodeVolumeM3) ||
+                !PowerHistoryRecord.IsCanonicalNonnegative(iBefore) ||
+                !PowerHistoryRecord.IsCanonicalNonnegative(iAfter) ||
+                !PowerHistoryRecord.IsCanonicalNonnegative(xeBefore) ||
+                !PowerHistoryRecord.IsCanonicalNonnegative(xeAfter) ||
+                !PowerHistoryRecord.IsCanonicalNonnegative(iDensityBefore) ||
+                !PowerHistoryRecord.IsCanonicalNonnegative(iDensityAfter) ||
+                !PowerHistoryRecord.IsCanonicalNonnegative(xeDensityBefore) ||
+                !PowerHistoryRecord.IsCanonicalNonnegative(xeDensityAfter))
             {
                 return Invalid(
                     "NuclideTransition.Inventory.Invalid",
@@ -694,13 +694,13 @@ namespace ReactorSim.Core
                     "Transition inventories and source terms must satisfy the approved explicit left-endpoint Euler equations exactly.");
             }
 
-            StableId recordId = Phase5CanonicalBytesV1.DeriveUuidV8(
+            StableId recordId = CanonicalStateEncoding.DeriveUuidV8(
                 "CANDU-NUCLIDE-TRANSITION-ID-V1",
                 writer =>
                 {
-                    Phase5CanonicalBytesV1.WriteStableId(writer, ownerEventId);
-                    Phase5CanonicalBytesV1.WriteStableId(writer, bundleId);
-                    Phase5CanonicalBytesV1.WriteUInt64(writer, recordSequence);
+                    CanonicalStateEncoding.WriteStableId(writer, ownerEventId);
+                    CanonicalStateEncoding.WriteStableId(writer, bundleId);
+                    CanonicalStateEncoding.WriteUInt64(writer, recordSequence);
                 });
 
             byte[] recordBody = BuildBody(
@@ -735,10 +735,10 @@ namespace ReactorSim.Core
                 stateBindingDigest,
                 false);
             Digest32 recordDigest = new Digest32(
-                Phase5CanonicalBytesV1.HashBodyBytes("CANDU-NUCLIDE-TRANSITION-V1", recordBody));
+                CanonicalStateEncoding.HashBodyBytes("CANDU-NUCLIDE-TRANSITION-V1", recordBody));
 
-            return ContractValidationResult<NuclideTransitionRecordV1>.Valid(
-                new NuclideTransitionRecordV1(
+            return ContractValidationResult<NuclideTransitionRecord>.Valid(
+                new NuclideTransitionRecord(
                     ownerEventId,
                     recordId,
                     recordSequence,
@@ -810,7 +810,7 @@ namespace ReactorSim.Core
             StableId ownerEventId,
             StableId recordId,
             ulong recordSequence,
-            EventRankV1 eventRank,
+            EventRank eventRank,
             double eventTimeSeconds,
             double deltaTimeSeconds,
             StableId bundleId,
@@ -838,42 +838,42 @@ namespace ReactorSim.Core
             Digest32 stateBindingDigest,
             bool includeRecordDigest)
         {
-            return Phase5CanonicalBytesV1.Build(writer =>
+            return CanonicalStateEncoding.Build(writer =>
             {
-                Phase5CanonicalBytesV1.WriteUInt32(writer, CurrentSchemaVersion);
-                Phase5CanonicalBytesV1.WriteStableId(writer, ownerEventId);
-                Phase5CanonicalBytesV1.WriteStableId(writer, recordId);
-                Phase5CanonicalBytesV1.WriteUInt64(writer, recordSequence);
-                Phase5CanonicalBytesV1.WriteUInt16(writer, (ushort)eventRank);
-                Phase5CanonicalBytesV1.WriteDouble(writer, eventTimeSeconds);
-                Phase5CanonicalBytesV1.WriteDouble(writer, deltaTimeSeconds);
-                Phase5CanonicalBytesV1.WriteStableId(writer, bundleId);
-                Phase5CanonicalBytesV1.WriteUInt64(writer, coreStateVersionBefore);
-                Phase5CanonicalBytesV1.WriteOptionalUInt64(writer, coreStateVersionAfterOrNA);
-                Phase5CanonicalBytesV1.WriteUInt64(writer, nuclideStateVersionBefore);
-                Phase5CanonicalBytesV1.WriteUInt64(writer, nuclideStateVersionAfter);
-                Phase5CanonicalBytesV1.WriteDouble(writer, nodeVolumeM3);
-                Phase5CanonicalBytesV1.WriteDouble(writer, iBefore);
-                Phase5CanonicalBytesV1.WriteDouble(writer, iAfter);
-                Phase5CanonicalBytesV1.WriteDouble(writer, xeBefore);
-                Phase5CanonicalBytesV1.WriteDouble(writer, xeAfter);
-                Phase5CanonicalBytesV1.WriteDouble(writer, iDensityBefore);
-                Phase5CanonicalBytesV1.WriteDouble(writer, iDensityAfter);
-                Phase5CanonicalBytesV1.WriteDouble(writer, xeDensityBefore);
-                Phase5CanonicalBytesV1.WriteDouble(writer, xeDensityAfter);
-                Phase5CanonicalBytesV1.WriteDouble(writer, iDirectProductionAtomsPerSecond);
-                Phase5CanonicalBytesV1.WriteDouble(writer, iDecayLossAtomsPerSecond);
-                Phase5CanonicalBytesV1.WriteDouble(writer, xeDirectProductionAtomsPerSecond);
-                Phase5CanonicalBytesV1.WriteDouble(writer, xeFromI135DecayAtomsPerSecond);
-                Phase5CanonicalBytesV1.WriteDouble(writer, xeDecayLossAtomsPerSecond);
-                Phase5CanonicalBytesV1.WriteDouble(writer, xeAbsorptionLossAtomsPerSecond);
-                Phase5CanonicalBytesV1.WriteString(writer, nuclideDataId);
-                Phase5CanonicalBytesV1.WriteDigest(writer, nuclideDataDigest);
-                Phase5CanonicalBytesV1.WriteDigest(writer, stateBindingDigest);
+                CanonicalStateEncoding.WriteUInt32(writer, CurrentSchemaVersion);
+                CanonicalStateEncoding.WriteStableId(writer, ownerEventId);
+                CanonicalStateEncoding.WriteStableId(writer, recordId);
+                CanonicalStateEncoding.WriteUInt64(writer, recordSequence);
+                CanonicalStateEncoding.WriteUInt16(writer, (ushort)eventRank);
+                CanonicalStateEncoding.WriteDouble(writer, eventTimeSeconds);
+                CanonicalStateEncoding.WriteDouble(writer, deltaTimeSeconds);
+                CanonicalStateEncoding.WriteStableId(writer, bundleId);
+                CanonicalStateEncoding.WriteUInt64(writer, coreStateVersionBefore);
+                CanonicalStateEncoding.WriteOptionalUInt64(writer, coreStateVersionAfterOrNA);
+                CanonicalStateEncoding.WriteUInt64(writer, nuclideStateVersionBefore);
+                CanonicalStateEncoding.WriteUInt64(writer, nuclideStateVersionAfter);
+                CanonicalStateEncoding.WriteDouble(writer, nodeVolumeM3);
+                CanonicalStateEncoding.WriteDouble(writer, iBefore);
+                CanonicalStateEncoding.WriteDouble(writer, iAfter);
+                CanonicalStateEncoding.WriteDouble(writer, xeBefore);
+                CanonicalStateEncoding.WriteDouble(writer, xeAfter);
+                CanonicalStateEncoding.WriteDouble(writer, iDensityBefore);
+                CanonicalStateEncoding.WriteDouble(writer, iDensityAfter);
+                CanonicalStateEncoding.WriteDouble(writer, xeDensityBefore);
+                CanonicalStateEncoding.WriteDouble(writer, xeDensityAfter);
+                CanonicalStateEncoding.WriteDouble(writer, iDirectProductionAtomsPerSecond);
+                CanonicalStateEncoding.WriteDouble(writer, iDecayLossAtomsPerSecond);
+                CanonicalStateEncoding.WriteDouble(writer, xeDirectProductionAtomsPerSecond);
+                CanonicalStateEncoding.WriteDouble(writer, xeFromI135DecayAtomsPerSecond);
+                CanonicalStateEncoding.WriteDouble(writer, xeDecayLossAtomsPerSecond);
+                CanonicalStateEncoding.WriteDouble(writer, xeAbsorptionLossAtomsPerSecond);
+                CanonicalStateEncoding.WriteString(writer, nuclideDataId);
+                CanonicalStateEncoding.WriteDigest(writer, nuclideDataDigest);
+                CanonicalStateEncoding.WriteDigest(writer, stateBindingDigest);
                 if (includeRecordDigest)
                 {
-                    Phase5CanonicalBytesV1.WriteDigest(writer, new Digest32(
-                        Phase5CanonicalBytesV1.HashBodyBytes(
+                    CanonicalStateEncoding.WriteDigest(writer, new Digest32(
+                        CanonicalStateEncoding.HashBodyBytes(
                             "CANDU-NUCLIDE-TRANSITION-V1",
                             BuildBody(
                                 ownerEventId,
@@ -910,12 +910,12 @@ namespace ReactorSim.Core
             });
         }
 
-        private static ContractValidationResult<NuclideTransitionRecordV1> Invalid(
+        private static ContractValidationResult<NuclideTransitionRecord> Invalid(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<NuclideTransitionRecordV1>.Invalid(code, path, message);
+            return ContractValidationResult<NuclideTransitionRecord>.Invalid(code, path, message);
         }
     }
 
@@ -923,11 +923,11 @@ namespace ReactorSim.Core
     /// Complete authoritative I/Xe envelope owned by one persistent bundle.
     /// Number densities and both digests are derived/validated values.
     /// </summary>
-    public sealed class NuclideStateEnvelopeV1
+    public sealed class NuclideStateEnvelope
     {
         public const uint CurrentSchemaVersion = 1;
 
-        private NuclideStateEnvelopeV1(
+        private NuclideStateEnvelope(
             StableId bundleId,
             double iInventory,
             double xeInventory,
@@ -937,8 +937,8 @@ namespace ReactorSim.Core
             double iDensity,
             double xeDensity,
             ulong nuclideStateVersion,
-            NuclideDataV1 data,
-            IEnumerable<NuclideTransitionRecordV1> history,
+            NuclideData data,
+            IEnumerable<NuclideTransitionRecord> history,
             Digest32 historyDigest,
             Digest32 stateDigest)
         {
@@ -954,12 +954,12 @@ namespace ReactorSim.Core
             NuclideDataId = data.DataId;
             NuclideDataDigest = data.DataDigest;
             Data = data;
-            _history = new ReadOnlyCollection<NuclideTransitionRecordV1>(history.ToArray());
+            _history = new ReadOnlyCollection<NuclideTransitionRecord>(history.ToArray());
             NuclideHistoryDigest = historyDigest;
             NuclideStateDigest = stateDigest;
         }
 
-        private readonly ReadOnlyCollection<NuclideTransitionRecordV1> _history;
+        private readonly ReadOnlyCollection<NuclideTransitionRecord> _history;
 
         public StableId BundleId { get; }
 
@@ -983,9 +983,9 @@ namespace ReactorSim.Core
 
         public Digest32 NuclideDataDigest { get; }
 
-        public NuclideDataV1 Data { get; }
+        public NuclideData Data { get; }
 
-        public IReadOnlyList<NuclideTransitionRecordV1> I135XeHistory
+        public IReadOnlyList<NuclideTransitionRecord> I135XeHistory
         {
             get { return _history; }
         }
@@ -994,7 +994,7 @@ namespace ReactorSim.Core
 
         public Digest32 NuclideStateDigest { get; }
 
-        public static ContractValidationResult<NuclideStateEnvelopeV1> TryCreate(
+        public static ContractValidationResult<NuclideStateEnvelope> TryCreate(
             StableId bundleId,
             double iInventory,
             double xeInventory,
@@ -1002,8 +1002,8 @@ namespace ReactorSim.Core
             double initialXe,
             double nodeVolumeM3,
             ulong nuclideStateVersion,
-            NuclideDataV1 data,
-            IEnumerable<NuclideTransitionRecordV1> history,
+            NuclideData data,
+            IEnumerable<NuclideTransitionRecord> history,
             Digest32? expectedHistoryDigest = null,
             Digest32? expectedStateDigest = null)
         {
@@ -1032,7 +1032,7 @@ namespace ReactorSim.Core
             }
 
             double[] values = { iInventory, xeInventory, initialI, initialXe, nodeVolumeM3 };
-            if (values.Any(value => !PowerHistoryRecordV1.IsCanonicalFinite(value)))
+            if (values.Any(value => !PowerHistoryRecord.IsCanonicalFinite(value)))
             {
                 return Invalid(
                     "NuclideState.NonFinite",
@@ -1040,11 +1040,11 @@ namespace ReactorSim.Core
                     "Nuclide inventories, initial values, and volume must be finite and canonical.");
             }
 
-            if (!PowerHistoryRecordV1.IsCanonicalNonnegative(iInventory) ||
-                !PowerHistoryRecordV1.IsCanonicalNonnegative(xeInventory) ||
-                !PowerHistoryRecordV1.IsCanonicalNonnegative(initialI) ||
-                !PowerHistoryRecordV1.IsCanonicalNonnegative(initialXe) ||
-                !PowerHistoryRecordV1.IsCanonicalPositiveFinite(nodeVolumeM3))
+            if (!PowerHistoryRecord.IsCanonicalNonnegative(iInventory) ||
+                !PowerHistoryRecord.IsCanonicalNonnegative(xeInventory) ||
+                !PowerHistoryRecord.IsCanonicalNonnegative(initialI) ||
+                !PowerHistoryRecord.IsCanonicalNonnegative(initialXe) ||
+                !PowerHistoryRecord.IsCanonicalPositiveFinite(nodeVolumeM3))
             {
                 return Invalid(
                     "NuclideState.Range.Invalid",
@@ -1062,8 +1062,8 @@ namespace ReactorSim.Core
 
             double iDensity = iInventory / nodeVolumeM3;
             double xeDensity = xeInventory / nodeVolumeM3;
-            if (!PowerHistoryRecordV1.IsCanonicalNonnegative(iDensity) ||
-                !PowerHistoryRecordV1.IsCanonicalNonnegative(xeDensity))
+            if (!PowerHistoryRecord.IsCanonicalNonnegative(iDensity) ||
+                !PowerHistoryRecord.IsCanonicalNonnegative(xeDensity))
             {
                 return Invalid(
                     "NuclideState.Density.NonFinite",
@@ -1071,7 +1071,7 @@ namespace ReactorSim.Core
                     "Derived number densities must remain finite, canonical, and nonnegative.");
             }
 
-            NuclideTransitionRecordV1[] records = history.ToArray();
+            NuclideTransitionRecord[] records = history.ToArray();
             for (int index = 0; index < records.Length; index++)
             {
                 if (records[index] == null)
@@ -1091,7 +1091,7 @@ namespace ReactorSim.Core
                 .ToArray();
             for (int index = 0; index < ordered.Length; index++)
             {
-                NuclideTransitionRecordV1 record = ordered[index];
+                NuclideTransitionRecord record = ordered[index];
                 if (records[index] != record)
                 {
                     return Invalid(
@@ -1148,8 +1148,8 @@ namespace ReactorSim.Core
 
                 for (int index = 1; index < ordered.Length; index++)
                 {
-                    NuclideTransitionRecordV1 previous = ordered[index - 1];
-                    NuclideTransitionRecordV1 current = ordered[index];
+                    NuclideTransitionRecord previous = ordered[index - 1];
+                    NuclideTransitionRecord current = ordered[index];
                     if (previous.I135AtomInventoryAfter != current.I135AtomInventoryBefore ||
                         previous.Xe135AtomInventoryAfter != current.Xe135AtomInventoryBefore)
                     {
@@ -1160,7 +1160,7 @@ namespace ReactorSim.Core
                     }
                 }
 
-                NuclideTransitionRecordV1 finalRecord = ordered[ordered.Length - 1];
+                NuclideTransitionRecord finalRecord = ordered[ordered.Length - 1];
                 if (finalRecord.I135AtomInventoryAfter != iInventory ||
                     finalRecord.Xe135AtomInventoryAfter != xeInventory)
                 {
@@ -1208,8 +1208,8 @@ namespace ReactorSim.Core
                     "The supplied nuclide state digest does not equal the canonical envelope.");
             }
 
-            return ContractValidationResult<NuclideStateEnvelopeV1>.Valid(
-                new NuclideStateEnvelopeV1(
+            return ContractValidationResult<NuclideStateEnvelope>.Valid(
+                new NuclideStateEnvelope(
                     bundleId,
                     iInventory,
                     xeInventory,
@@ -1225,13 +1225,13 @@ namespace ReactorSim.Core
                     stateDigest));
         }
 
-        public static ContractValidationResult<NuclideStateEnvelopeV1> TryCreateFresh(
+        public static ContractValidationResult<NuclideStateEnvelope> TryCreateFresh(
             StableId bundleId,
             double initialI,
             double initialXe,
             double nodeVolumeM3,
             ulong nuclideStateVersion,
-            NuclideDataV1 data)
+            NuclideData data)
         {
             return TryCreate(
                 bundleId,
@@ -1242,10 +1242,10 @@ namespace ReactorSim.Core
                 nodeVolumeM3,
                 nuclideStateVersion,
                 data,
-                Array.Empty<NuclideTransitionRecordV1>());
+                Array.Empty<NuclideTransitionRecord>());
         }
 
-        public ContractValidationResult<NuclideStateEnvelopeV1> TryMoveToVolume(double nodeVolumeM3)
+        public ContractValidationResult<NuclideStateEnvelope> TryMoveToVolume(double nodeVolumeM3)
         {
             return TryCreate(
                 BundleId,
@@ -1279,18 +1279,18 @@ namespace ReactorSim.Core
 
         internal static Digest32 ComputeHistoryDigest(
             StableId bundleId,
-            IReadOnlyList<NuclideTransitionRecordV1> history)
+            IReadOnlyList<NuclideTransitionRecord> history)
         {
-            byte[] bytes = Phase5CanonicalBytesV1.HashBody(
+            byte[] bytes = CanonicalStateEncoding.HashBody(
                 "CANDU-NUCLIDE-HISTORY-V1",
                 writer =>
                 {
-                    Phase5CanonicalBytesV1.WriteUInt32(writer, CurrentSchemaVersion);
-                    Phase5CanonicalBytesV1.WriteStableId(writer, bundleId);
-                    Phase5CanonicalBytesV1.WriteUInt32(writer, checked((uint)history.Count));
-                    foreach (NuclideTransitionRecordV1 record in history)
+                    CanonicalStateEncoding.WriteUInt32(writer, CurrentSchemaVersion);
+                    CanonicalStateEncoding.WriteStableId(writer, bundleId);
+                    CanonicalStateEncoding.WriteUInt32(writer, checked((uint)history.Count));
+                    foreach (NuclideTransitionRecord record in history)
                     {
-                        Phase5CanonicalBytesV1.WriteBytes(writer, record.ToCanonicalBytes());
+                        CanonicalStateEncoding.WriteBytes(writer, record.ToCanonicalBytes());
                     }
                 });
             return new Digest32(bytes);
@@ -1306,39 +1306,39 @@ namespace ReactorSim.Core
             double iDensity,
             double xeDensity,
             ulong nuclideStateVersion,
-            NuclideDataV1 data,
-            IReadOnlyList<NuclideTransitionRecordV1> history,
+            NuclideData data,
+            IReadOnlyList<NuclideTransitionRecord> history,
             Digest32 historyDigest)
         {
-            return new Digest32(Phase5CanonicalBytesV1.HashBody(
+            return new Digest32(CanonicalStateEncoding.HashBody(
                 "CANDU-NUCLIDE-STATE-V1",
                 writer =>
                 {
-                    Phase5CanonicalBytesV1.WriteUInt32(writer, CurrentSchemaVersion);
-                    Phase5CanonicalBytesV1.WriteStableId(writer, bundleId);
-                    Phase5CanonicalBytesV1.WriteDouble(writer, iInventory);
-                    Phase5CanonicalBytesV1.WriteDouble(writer, xeInventory);
-                    Phase5CanonicalBytesV1.WriteDouble(writer, initialI);
-                    Phase5CanonicalBytesV1.WriteDouble(writer, initialXe);
-                    Phase5CanonicalBytesV1.WriteDouble(writer, nodeVolumeM3);
-                    Phase5CanonicalBytesV1.WriteDouble(writer, iDensity);
-                    Phase5CanonicalBytesV1.WriteDouble(writer, xeDensity);
-                    Phase5CanonicalBytesV1.WriteUInt64(writer, nuclideStateVersion);
-                    Phase5CanonicalBytesV1.WriteString(writer, data.DataId);
-                    Phase5CanonicalBytesV1.WriteDigest(writer, data.DataDigest);
-                    Phase5CanonicalBytesV1.WriteUInt32(writer, checked((uint)history.Count));
-                    foreach (NuclideTransitionRecordV1 record in history)
+                    CanonicalStateEncoding.WriteUInt32(writer, CurrentSchemaVersion);
+                    CanonicalStateEncoding.WriteStableId(writer, bundleId);
+                    CanonicalStateEncoding.WriteDouble(writer, iInventory);
+                    CanonicalStateEncoding.WriteDouble(writer, xeInventory);
+                    CanonicalStateEncoding.WriteDouble(writer, initialI);
+                    CanonicalStateEncoding.WriteDouble(writer, initialXe);
+                    CanonicalStateEncoding.WriteDouble(writer, nodeVolumeM3);
+                    CanonicalStateEncoding.WriteDouble(writer, iDensity);
+                    CanonicalStateEncoding.WriteDouble(writer, xeDensity);
+                    CanonicalStateEncoding.WriteUInt64(writer, nuclideStateVersion);
+                    CanonicalStateEncoding.WriteString(writer, data.DataId);
+                    CanonicalStateEncoding.WriteDigest(writer, data.DataDigest);
+                    CanonicalStateEncoding.WriteUInt32(writer, checked((uint)history.Count));
+                    foreach (NuclideTransitionRecord record in history)
                     {
-                        Phase5CanonicalBytesV1.WriteBytes(writer, record.ToCanonicalBytes());
+                        CanonicalStateEncoding.WriteBytes(writer, record.ToCanonicalBytes());
                     }
 
-                    Phase5CanonicalBytesV1.WriteDigest(writer, historyDigest);
+                    CanonicalStateEncoding.WriteDigest(writer, historyDigest);
                 }));
         }
 
         private static int CompareHistory(
-            NuclideTransitionRecordV1 left,
-            NuclideTransitionRecordV1 right)
+            NuclideTransitionRecord left,
+            NuclideTransitionRecord right)
         {
             int result = left.EventTimeSeconds.CompareTo(right.EventTimeSeconds);
             if (result != 0) return result;
@@ -1358,42 +1358,42 @@ namespace ReactorSim.Core
             double iDensity,
             double xeDensity,
             ulong nuclideStateVersion,
-            NuclideDataV1 data,
-            IReadOnlyList<NuclideTransitionRecordV1> history,
+            NuclideData data,
+            IReadOnlyList<NuclideTransitionRecord> history,
             Digest32 historyDigest)
         {
-            return Phase5CanonicalBytesV1.Build(writer =>
+            return CanonicalStateEncoding.Build(writer =>
             {
-                Phase5CanonicalBytesV1.WriteAscii(writer, "CANDU-NUCLIDE-STATE-V1");
+                CanonicalStateEncoding.WriteAscii(writer, "CANDU-NUCLIDE-STATE-V1");
                 writer.Write((byte)0);
-                Phase5CanonicalBytesV1.WriteUInt32(writer, CurrentSchemaVersion);
-                Phase5CanonicalBytesV1.WriteStableId(writer, bundleId);
-                Phase5CanonicalBytesV1.WriteDouble(writer, iInventory);
-                Phase5CanonicalBytesV1.WriteDouble(writer, xeInventory);
-                Phase5CanonicalBytesV1.WriteDouble(writer, initialI);
-                Phase5CanonicalBytesV1.WriteDouble(writer, initialXe);
-                Phase5CanonicalBytesV1.WriteDouble(writer, nodeVolumeM3);
-                Phase5CanonicalBytesV1.WriteDouble(writer, iDensity);
-                Phase5CanonicalBytesV1.WriteDouble(writer, xeDensity);
-                Phase5CanonicalBytesV1.WriteUInt64(writer, nuclideStateVersion);
-                Phase5CanonicalBytesV1.WriteString(writer, data.DataId);
-                Phase5CanonicalBytesV1.WriteDigest(writer, data.DataDigest);
-                Phase5CanonicalBytesV1.WriteUInt32(writer, checked((uint)history.Count));
-                foreach (NuclideTransitionRecordV1 record in history)
+                CanonicalStateEncoding.WriteUInt32(writer, CurrentSchemaVersion);
+                CanonicalStateEncoding.WriteStableId(writer, bundleId);
+                CanonicalStateEncoding.WriteDouble(writer, iInventory);
+                CanonicalStateEncoding.WriteDouble(writer, xeInventory);
+                CanonicalStateEncoding.WriteDouble(writer, initialI);
+                CanonicalStateEncoding.WriteDouble(writer, initialXe);
+                CanonicalStateEncoding.WriteDouble(writer, nodeVolumeM3);
+                CanonicalStateEncoding.WriteDouble(writer, iDensity);
+                CanonicalStateEncoding.WriteDouble(writer, xeDensity);
+                CanonicalStateEncoding.WriteUInt64(writer, nuclideStateVersion);
+                CanonicalStateEncoding.WriteString(writer, data.DataId);
+                CanonicalStateEncoding.WriteDigest(writer, data.DataDigest);
+                CanonicalStateEncoding.WriteUInt32(writer, checked((uint)history.Count));
+                foreach (NuclideTransitionRecord record in history)
                 {
-                    Phase5CanonicalBytesV1.WriteBytes(writer, record.ToCanonicalBytes());
+                    CanonicalStateEncoding.WriteBytes(writer, record.ToCanonicalBytes());
                 }
 
-                Phase5CanonicalBytesV1.WriteDigest(writer, historyDigest);
+                CanonicalStateEncoding.WriteDigest(writer, historyDigest);
             });
         }
 
-        private static ContractValidationResult<NuclideStateEnvelopeV1> Invalid(
+        private static ContractValidationResult<NuclideStateEnvelope> Invalid(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<NuclideStateEnvelopeV1>.Invalid(code, path, message);
+            return ContractValidationResult<NuclideStateEnvelope>.Invalid(code, path, message);
         }
     }
 
@@ -1401,19 +1401,19 @@ namespace ReactorSim.Core
     /// Frozen left-endpoint I/Xe integration inputs. Fluxes are actual-group
     /// fluxes in m^-2 s^-1 and fission rate density is m^-3 s^-1.
     /// </summary>
-    public sealed class NuclideIntegrationInputV1
+    public sealed class NuclideIntegrationInput
     {
-        private NuclideIntegrationInputV1(
+        private NuclideIntegrationInput(
             StableId ownerEventId,
             ulong recordSequence,
-            EventRankV1 eventRank,
+            EventRank eventRank,
             double eventTimeSeconds,
             double deltaTimeSeconds,
             ulong coreStateVersion,
             double fissionRateDensity,
             double fluxGroup1,
             double fluxGroup2,
-            NuclideDataV1 data,
+            NuclideData data,
             Digest32 stateBindingDigest)
         {
             OwnerEventId = ownerEventId;
@@ -1433,7 +1433,7 @@ namespace ReactorSim.Core
 
         public ulong RecordSequence { get; }
 
-        public EventRankV1 EventRank { get; }
+        public EventRank EventRank { get; }
 
         public double EventTimeSeconds { get; }
 
@@ -1447,21 +1447,21 @@ namespace ReactorSim.Core
 
         public double FluxGroup2 { get; }
 
-        public NuclideDataV1 Data { get; }
+        public NuclideData Data { get; }
 
         public Digest32 StateBindingDigest { get; }
 
-        public static ContractValidationResult<NuclideIntegrationInputV1> TryCreate(
+        public static ContractValidationResult<NuclideIntegrationInput> TryCreate(
             StableId ownerEventId,
             ulong recordSequence,
-            EventRankV1 eventRank,
+            EventRank eventRank,
             double eventTimeSeconds,
             double deltaTimeSeconds,
             ulong coreStateVersion,
             double fissionRateDensity,
             double fluxGroup1,
             double fluxGroup2,
-            NuclideDataV1 data,
+            NuclideData data,
             Digest32 stateBindingDigest)
         {
             if (ownerEventId.IsEmpty || data == null || stateBindingDigest == null)
@@ -1472,9 +1472,9 @@ namespace ReactorSim.Core
                     "Integration requires an owner event, validated data, and a binding digest.");
             }
 
-            if (!Enum.IsDefined(typeof(EventRankV1), eventRank) ||
-                !PowerHistoryRecordV1.IsCanonicalTime(eventTimeSeconds) ||
-                !PowerHistoryRecordV1.IsCanonicalPositiveFinite(deltaTimeSeconds))
+            if (!Enum.IsDefined(typeof(EventRank), eventRank) ||
+                !PowerHistoryRecord.IsCanonicalTime(eventTimeSeconds) ||
+                !PowerHistoryRecord.IsCanonicalPositiveFinite(deltaTimeSeconds))
             {
                 return Invalid(
                     "NuclideIntegrationInput.Time.Invalid",
@@ -1483,7 +1483,7 @@ namespace ReactorSim.Core
             }
 
             double[] values = { fissionRateDensity, fluxGroup1, fluxGroup2 };
-            if (values.Any(value => !PowerHistoryRecordV1.IsCanonicalNonnegative(value)))
+            if (values.Any(value => !PowerHistoryRecord.IsCanonicalNonnegative(value)))
             {
                 return Invalid(
                     "NuclideIntegrationInput.FluxOrRate.Invalid",
@@ -1491,8 +1491,8 @@ namespace ReactorSim.Core
                     "Fission rate density and actual group fluxes must be finite, canonical, and nonnegative.");
             }
 
-            return ContractValidationResult<NuclideIntegrationInputV1>.Valid(
-                new NuclideIntegrationInputV1(
+            return ContractValidationResult<NuclideIntegrationInput>.Valid(
+                new NuclideIntegrationInput(
                     ownerEventId,
                     recordSequence,
                     eventRank,
@@ -1506,39 +1506,39 @@ namespace ReactorSim.Core
                     stateBindingDigest));
         }
 
-        private static ContractValidationResult<NuclideIntegrationInputV1> Invalid(
+        private static ContractValidationResult<NuclideIntegrationInput> Invalid(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<NuclideIntegrationInputV1>.Invalid(code, path, message);
+            return ContractValidationResult<NuclideIntegrationInput>.Invalid(code, path, message);
         }
     }
 
-    public sealed class NuclideIntegrationResultV1
+    public sealed class NuclideIntegrationResult
     {
-        internal NuclideIntegrationResultV1(
-            NuclideStateEnvelopeV1 resultingState,
-            NuclideTransitionRecordV1 transition)
+        internal NuclideIntegrationResult(
+            NuclideStateEnvelope resultingState,
+            NuclideTransitionRecord transition)
         {
             ResultingState = resultingState;
             Transition = transition;
         }
 
-        public NuclideStateEnvelopeV1 ResultingState { get; }
+        public NuclideStateEnvelope ResultingState { get; }
 
-        public NuclideTransitionRecordV1 Transition { get; }
+        public NuclideTransitionRecord Transition { get; }
     }
 
     /// <summary>
     /// Applies the approved explicit Euler I/Xe equations without clamping or
     /// hidden equilibrium/reset behavior.
     /// </summary>
-    public static class NuclideIntegrationTransitionV1
+    public static class NuclideIntegrationTransition
     {
-        public static ContractValidationResult<NuclideIntegrationResultV1> TryApply(
-            NuclideStateEnvelopeV1 current,
-            NuclideIntegrationInputV1 input)
+        public static ContractValidationResult<NuclideIntegrationResult> TryApply(
+            NuclideStateEnvelope current,
+            NuclideIntegrationInput input)
         {
             if (current == null || input == null)
             {
@@ -1566,7 +1566,7 @@ namespace ReactorSim.Core
                     "The per-bundle nuclide version cannot increment beyond UInt64.MaxValue.");
             }
 
-            NuclideDataV1 data = input.Data;
+            NuclideData data = input.Data;
             double iDirect = current.NodeVolumeM3 * data.GammaI * input.FissionRateDensity;
             double iDecay = CanonicalNegativeLoss(data.LambdaI * current.I135AtomInventory);
             double xeDirect = current.NodeVolumeM3 * data.GammaXe * input.FissionRateDensity;
@@ -1591,9 +1591,9 @@ namespace ReactorSim.Core
                 xeDecay,
                 xeAbsorption
             };
-            if (!PowerHistoryRecordV1.IsCanonicalNonnegative(nextI) ||
-                !PowerHistoryRecordV1.IsCanonicalNonnegative(nextXe) ||
-                computedTerms.Any(value => !PowerHistoryRecordV1.IsCanonicalFinite(value)))
+            if (!PowerHistoryRecord.IsCanonicalNonnegative(nextI) ||
+                !PowerHistoryRecord.IsCanonicalNonnegative(nextXe) ||
+                computedTerms.Any(value => !PowerHistoryRecord.IsCanonicalFinite(value)))
             {
                 return Invalid(
                     "NuclideIntegration.Result.Invalid",
@@ -1601,8 +1601,8 @@ namespace ReactorSim.Core
                     "The explicit Euler result must remain finite and nonnegative without clamping.");
             }
 
-            ContractValidationResult<NuclideTransitionRecordV1> record =
-                NuclideTransitionRecordV1.TryCreate(
+            ContractValidationResult<NuclideTransitionRecord> record =
+                NuclideTransitionRecord.TryCreate(
                     input.OwnerEventId,
                     input.RecordSequence,
                     input.EventRank,
@@ -1633,7 +1633,7 @@ namespace ReactorSim.Core
                     input.StateBindingDigest);
             if (!record.IsValid)
             {
-                return ContractValidationResult<NuclideIntegrationResultV1>.Invalid(
+                return ContractValidationResult<NuclideIntegrationResult>.Invalid(
                     record.FirstDiagnostic.Code,
                     record.FirstDiagnostic.Path,
                     record.FirstDiagnostic.Message);
@@ -1641,7 +1641,7 @@ namespace ReactorSim.Core
 
             var history = current.I135XeHistory.ToList();
             history.Add(record.Value);
-            ContractValidationResult<NuclideStateEnvelopeV1> next = NuclideStateEnvelopeV1.TryCreate(
+            ContractValidationResult<NuclideStateEnvelope> next = NuclideStateEnvelope.TryCreate(
                 current.BundleId,
                 nextI,
                 nextXe,
@@ -1653,14 +1653,14 @@ namespace ReactorSim.Core
                 history);
             if (!next.IsValid)
             {
-                return ContractValidationResult<NuclideIntegrationResultV1>.Invalid(
+                return ContractValidationResult<NuclideIntegrationResult>.Invalid(
                     next.FirstDiagnostic.Code,
                     next.FirstDiagnostic.Path,
                     next.FirstDiagnostic.Message);
             }
 
-            return ContractValidationResult<NuclideIntegrationResultV1>.Valid(
-                new NuclideIntegrationResultV1(next.Value, record.Value));
+            return ContractValidationResult<NuclideIntegrationResult>.Valid(
+                new NuclideIntegrationResult(next.Value, record.Value));
         }
 
         private static double CanonicalNegativeLoss(double nonnegativeMagnitude)
@@ -1668,27 +1668,27 @@ namespace ReactorSim.Core
             return nonnegativeMagnitude == 0.0 ? 0.0 : -nonnegativeMagnitude;
         }
 
-        private static ContractValidationResult<NuclideIntegrationResultV1> Invalid(
+        private static ContractValidationResult<NuclideIntegrationResult> Invalid(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<NuclideIntegrationResultV1>.Invalid(code, path, message);
+            return ContractValidationResult<NuclideIntegrationResult>.Invalid(code, path, message);
         }
     }
 
     /// <summary>
-    /// One complete bundle entry in an accepted P2-T02 power snapshot.
+    /// One complete bundle entry in an accepted power snapshot.
     /// </summary>
-    public sealed class CompletePowerSnapshotBundleV1
+    public sealed class CompletePowerSnapshotBundle
     {
-        private CompletePowerSnapshotBundleV1(
+        private CompletePowerSnapshotBundle(
             StableId bundleId,
             ChannelId channelId,
             BundlePosition position,
             double powerWatts,
             ulong nuclideStateVersion,
-            BundleCoefficientBindingV1 coefficientBinding)
+            BundleCoefficientBinding coefficientBinding)
         {
             BundleId = bundleId;
             ChannelId = channelId;
@@ -1713,15 +1713,15 @@ namespace ReactorSim.Core
 
         public ulong NuclideStateVersion { get; }
 
-        public BundleCoefficientBindingV1 CoefficientBinding { get; }
+        public BundleCoefficientBinding CoefficientBinding { get; }
 
-        public static ContractValidationResult<CompletePowerSnapshotBundleV1> TryCreate(
+        public static ContractValidationResult<CompletePowerSnapshotBundle> TryCreate(
             StableId bundleId,
             ChannelId channelId,
             BundlePosition position,
             double powerWatts,
             ulong nuclideStateVersion,
-            BundleCoefficientBindingV1 coefficientBinding)
+            BundleCoefficientBinding coefficientBinding)
         {
             if (bundleId.IsEmpty || coefficientBinding == null)
             {
@@ -1731,7 +1731,7 @@ namespace ReactorSim.Core
                     "A complete snapshot entry requires a bundle identity and coefficient binding.");
             }
 
-            if (!PowerHistoryRecordV1.IsCanonicalNonnegative(powerWatts))
+            if (!PowerHistoryRecord.IsCanonicalNonnegative(powerWatts))
             {
                 return Invalid(
                     "PowerSnapshot.Bundle.Power.Invalid",
@@ -1739,8 +1739,8 @@ namespace ReactorSim.Core
                     "Snapshot bundle power must be finite and nonnegative SI watts.");
             }
 
-            return ContractValidationResult<CompletePowerSnapshotBundleV1>.Valid(
-                new CompletePowerSnapshotBundleV1(
+            return ContractValidationResult<CompletePowerSnapshotBundle>.Valid(
+                new CompletePowerSnapshotBundle(
                     bundleId,
                     channelId,
                     position,
@@ -1749,12 +1749,12 @@ namespace ReactorSim.Core
                     coefficientBinding));
         }
 
-        private static ContractValidationResult<CompletePowerSnapshotBundleV1> Invalid(
+        private static ContractValidationResult<CompletePowerSnapshotBundle> Invalid(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<CompletePowerSnapshotBundleV1>.Invalid(code, path, message);
+            return ContractValidationResult<CompletePowerSnapshotBundle>.Invalid(code, path, message);
         }
     }
 
@@ -1762,11 +1762,11 @@ namespace ReactorSim.Core
     /// Full accepted-power identity required before a positive-duration
     /// interval may begin.
     /// </summary>
-    public sealed class CompletePowerSnapshotV1
+    public sealed class CompletePowerSnapshot
     {
         public const uint CurrentSchemaVersion = 1;
 
-        private CompletePowerSnapshotV1(
+        private CompletePowerSnapshot(
             StableId spatialSolveId,
             StableId powerSnapshotId,
             double snapshotTimeSeconds,
@@ -1781,8 +1781,8 @@ namespace ReactorSim.Core
             Digest32 topologyDigest,
             Digest32 dataPackDigest,
             Digest32 snapshotDigest,
-            IEnumerable<CompletePowerSnapshotBundleV1> bundles,
-            IEnumerable<BundleNuclideVersionV1> bundleNuclideVersions)
+            IEnumerable<CompletePowerSnapshotBundle> bundles,
+            IEnumerable<BundleNuclideVersion> bundleNuclideVersions)
         {
             SpatialSolveId = spatialSolveId;
             PowerSnapshotId = powerSnapshotId;
@@ -1798,12 +1798,12 @@ namespace ReactorSim.Core
             TopologyDigest = topologyDigest;
             DataPackDigest = dataPackDigest;
             SnapshotDigest = snapshotDigest;
-            Bundles = new ReadOnlyCollection<CompletePowerSnapshotBundleV1>(
+            Bundles = new ReadOnlyCollection<CompletePowerSnapshotBundle>(
                 bundles.OrderBy(bundle => bundle.ChannelId.Value)
                     .ThenBy(bundle => bundle.Position.Value)
                     .ThenBy(bundle => bundle.BundleId)
                     .ToArray());
-            BundleNuclideVersions = new ReadOnlyCollection<BundleNuclideVersionV1>(
+            BundleNuclideVersions = new ReadOnlyCollection<BundleNuclideVersion>(
                 bundleNuclideVersions.OrderBy(record => record.BundleId).ToArray());
         }
 
@@ -1850,9 +1850,9 @@ namespace ReactorSim.Core
 
         public Digest32 SnapshotDigest { get; }
 
-        public IReadOnlyList<CompletePowerSnapshotBundleV1> Bundles { get; }
+        public IReadOnlyList<CompletePowerSnapshotBundle> Bundles { get; }
 
-        public IReadOnlyList<BundleNuclideVersionV1> BundleNuclideVersions { get; }
+        public IReadOnlyList<BundleNuclideVersion> BundleNuclideVersions { get; }
 
         /// <summary>
         /// Reconstructs the accepted complete snapshot from a restored
@@ -1860,9 +1860,9 @@ namespace ReactorSim.Core
         /// restart path for callers that persist the state archive rather than
         /// retaining the pre-save solver result in memory.
         /// </summary>
-        public static ContractValidationResult<CompletePowerSnapshotV1> TryReconstructFromAcceptedState(
+        public static ContractValidationResult<CompletePowerSnapshot> TryReconstructFromAcceptedState(
             BundleInventory inventory,
-            VersionLifecycleV1 lifecycle)
+            VersionLifecycle lifecycle)
         {
             if (inventory == null || lifecycle == null)
             {
@@ -1873,8 +1873,8 @@ namespace ReactorSim.Core
             }
 
             if (!lifecycle.HasSameBundleIdentitySet(inventory) ||
-                lifecycle.SpatialBindingStatus != BindingStatusV1.Valid ||
-                lifecycle.PowerBindingStatus != BindingStatusV1.Valid ||
+                lifecycle.SpatialBindingStatus != BindingStatus.Valid ||
+                lifecycle.PowerBindingStatus != BindingStatus.Valid ||
                 !lifecycle.SpatialSolveId.IsApplicable ||
                 !lifecycle.PowerSnapshotId.IsApplicable ||
                 !lifecycle.StateDigest.IsApplicable ||
@@ -1900,9 +1900,9 @@ namespace ReactorSim.Core
                     "Accepted snapshot reconstruction requires one complete lifecycle binding and all authenticated digests.");
             }
 
-            if (!CompleteStateDigestV1.ComputeInventory(inventory)
+            if (!CompleteStateDigest.ComputeInventory(inventory)
                     .Equals(lifecycle.PowerSnapshotAcceptedInventoryDigest.Value) ||
-                !CompleteStateDigestV1.ComputeBurnupEnergy(inventory)
+                !CompleteStateDigest.ComputeBurnupEnergy(inventory)
                     .Equals(lifecycle.PowerSnapshotBurnupEnergyDigest.Value))
             {
                 return Invalid(
@@ -1911,7 +1911,7 @@ namespace ReactorSim.Core
                     "The restored complete inventory must equal the lifecycle-authenticated accepted inventory and burnup/energy digests.");
             }
 
-            var entries = new List<CompletePowerSnapshotBundleV1>(inventory.OccupiedCount);
+            var entries = new List<CompletePowerSnapshotBundle>(inventory.OccupiedCount);
             foreach (BundleState bundle in inventory.EnumerateOccupied()
                          .OrderBy(candidate => candidate.ChannelId.Value)
                          .ThenBy(candidate => candidate.Position.Value)
@@ -1930,7 +1930,7 @@ namespace ReactorSim.Core
                         "Every restored complete bundle must retain the accepted power, latest history record, coefficient binding, and nuclide state.");
                 }
 
-                PowerHistoryRecordV1 latest = bundle.PowerHistory[bundle.PowerHistory.Count - 1];
+                PowerHistoryRecord latest = bundle.PowerHistory[bundle.PowerHistory.Count - 1];
                 if (latest.SnapshotTimeSeconds != lifecycle.CurrentSimulationTimeSeconds ||
                     latest.PowerWatts != bundle.PowerWatts.Value ||
                     latest.CoreStateVersion != lifecycle.CoreStateVersion ||
@@ -1943,8 +1943,8 @@ namespace ReactorSim.Core
                         "Every restored complete bundle must retain a latest history record bound to the lifecycle snapshot.");
                 }
 
-                ContractValidationResult<CompletePowerSnapshotBundleV1> entry =
-                    CompletePowerSnapshotBundleV1.TryCreate(
+                ContractValidationResult<CompletePowerSnapshotBundle> entry =
+                    CompletePowerSnapshotBundle.TryCreate(
                         bundle.BundleId,
                         bundle.ChannelId,
                         bundle.Position,
@@ -1978,7 +1978,7 @@ namespace ReactorSim.Core
                 lifecycle.BundleNuclideVersions);
         }
 
-        public static ContractValidationResult<CompletePowerSnapshotV1> TryCreate(
+        public static ContractValidationResult<CompletePowerSnapshot> TryCreate(
             StableId spatialSolveId,
             StableId powerSnapshotId,
             double snapshotTimeSeconds,
@@ -1993,8 +1993,8 @@ namespace ReactorSim.Core
             Digest32 topologyDigest,
             Digest32 dataPackDigest,
             Digest32 snapshotDigest,
-            IEnumerable<CompletePowerSnapshotBundleV1> bundles,
-            IEnumerable<BundleNuclideVersionV1> bundleNuclideVersions)
+            IEnumerable<CompletePowerSnapshotBundle> bundles,
+            IEnumerable<BundleNuclideVersion> bundleNuclideVersions)
         {
             if (spatialSolveId.IsEmpty || powerSnapshotId.IsEmpty ||
                 stateDigest == null || inventoryDigest == null || acceptedInventoryDigest == null ||
@@ -2008,7 +2008,7 @@ namespace ReactorSim.Core
                     "A complete accepted snapshot requires all solver, state, coefficient, topology, data-pack, and snapshot identities.");
             }
 
-            if (!PowerHistoryRecordV1.IsCanonicalTime(snapshotTimeSeconds))
+            if (!PowerHistoryRecord.IsCanonicalTime(snapshotTimeSeconds))
             {
                 return Invalid(
                     "PowerSnapshot.Time.Invalid",
@@ -2024,8 +2024,8 @@ namespace ReactorSim.Core
                     "A complete accepted snapshot requires explicit bundle entries and version bindings.");
             }
 
-            CompletePowerSnapshotBundleV1[] entries = bundles.ToArray();
-            BundleNuclideVersionV1[] versions = bundleNuclideVersions.ToArray();
+            CompletePowerSnapshotBundle[] entries = bundles.ToArray();
+            BundleNuclideVersion[] versions = bundleNuclideVersions.ToArray();
             if (entries.Any(entry => entry == null) || versions.Any(version => version == null))
             {
                 return Invalid(
@@ -2034,12 +2034,12 @@ namespace ReactorSim.Core
                     "Snapshot entries and version records may not be null.");
             }
 
-            CompletePowerSnapshotBundleV1[] orderedEntries = entries
+            CompletePowerSnapshotBundle[] orderedEntries = entries
                 .OrderBy(entry => entry.ChannelId.Value)
                 .ThenBy(entry => entry.Position.Value)
                 .ThenBy(entry => entry.BundleId)
                 .ToArray();
-            BundleNuclideVersionV1[] orderedVersions = versions
+            BundleNuclideVersion[] orderedVersions = versions
                 .OrderBy(version => version.BundleId)
                 .ToArray();
             if (entries.Where((entry, index) => entry != orderedEntries[index]).Any() ||
@@ -2053,7 +2053,7 @@ namespace ReactorSim.Core
 
             var ids = new HashSet<StableId>();
             var nodes = new HashSet<NodeKey>();
-            foreach (CompletePowerSnapshotBundleV1 entry in entries)
+            foreach (CompletePowerSnapshotBundle entry in entries)
             {
                 if (!ids.Add(entry.BundleId) || !nodes.Add(entry.Node))
                 {
@@ -2065,7 +2065,7 @@ namespace ReactorSim.Core
             }
 
             var versionIds = new HashSet<StableId>();
-            foreach (BundleNuclideVersionV1 version in versions)
+            foreach (BundleNuclideVersion version in versions)
             {
                 if (!versionIds.Add(version.BundleId) || version.BundleId.IsEmpty)
                 {
@@ -2087,7 +2087,7 @@ namespace ReactorSim.Core
             Dictionary<StableId, ulong> entryVersions = entries.ToDictionary(
                 entry => entry.BundleId,
                 entry => entry.NuclideStateVersion);
-            foreach (BundleNuclideVersionV1 version in versions)
+            foreach (BundleNuclideVersion version in versions)
             {
                 if (entryVersions[version.BundleId] != version.NuclideStateVersion)
                 {
@@ -2098,8 +2098,8 @@ namespace ReactorSim.Core
                 }
             }
 
-            return ContractValidationResult<CompletePowerSnapshotV1>.Valid(
-                new CompletePowerSnapshotV1(
+            return ContractValidationResult<CompletePowerSnapshot>.Valid(
+                new CompletePowerSnapshot(
                     spatialSolveId,
                     powerSnapshotId,
                     snapshotTimeSeconds,
@@ -2120,60 +2120,60 @@ namespace ReactorSim.Core
 
         public byte[] ToCanonicalBytes()
         {
-            return Phase5CanonicalBytesV1.Build(writer =>
+            return CanonicalStateEncoding.Build(writer =>
             {
-                Phase5CanonicalBytesV1.WriteAscii(writer, "CANDU-POWER-SNAPSHOT-V1");
+                CanonicalStateEncoding.WriteAscii(writer, "CANDU-POWER-SNAPSHOT-V1");
                 writer.Write((byte)0);
-                Phase5CanonicalBytesV1.WriteUInt32(writer, CurrentSchemaVersion);
-                Phase5CanonicalBytesV1.WriteStableId(writer, SpatialSolveId);
-                Phase5CanonicalBytesV1.WriteStableId(writer, PowerSnapshotId);
-                Phase5CanonicalBytesV1.WriteDouble(writer, SnapshotTimeSeconds);
-                Phase5CanonicalBytesV1.WriteUInt64(writer, CoreStateVersion);
-                Phase5CanonicalBytesV1.WriteUInt64(writer, SpatialStateVersion);
-                Phase5CanonicalBytesV1.WriteUInt64(writer, PowerSnapshotVersion);
-                Phase5CanonicalBytesV1.WriteDigest(writer, StateDigest);
-                Phase5CanonicalBytesV1.WriteDigest(writer, InventoryDigest);
-                Phase5CanonicalBytesV1.WriteDigest(writer, AcceptedInventoryDigest);
-                Phase5CanonicalBytesV1.WriteDigest(writer, BurnupEnergyDigest);
-                Phase5CanonicalBytesV1.WriteDigest(writer, CoefficientDigest);
-                Phase5CanonicalBytesV1.WriteDigest(writer, TopologyDigest);
-                Phase5CanonicalBytesV1.WriteDigest(writer, DataPackDigest);
-                Phase5CanonicalBytesV1.WriteDigest(writer, SnapshotDigest);
-                Phase5CanonicalBytesV1.WriteUInt32(writer, checked((uint)Bundles.Count));
-                foreach (CompletePowerSnapshotBundleV1 bundle in Bundles)
+                CanonicalStateEncoding.WriteUInt32(writer, CurrentSchemaVersion);
+                CanonicalStateEncoding.WriteStableId(writer, SpatialSolveId);
+                CanonicalStateEncoding.WriteStableId(writer, PowerSnapshotId);
+                CanonicalStateEncoding.WriteDouble(writer, SnapshotTimeSeconds);
+                CanonicalStateEncoding.WriteUInt64(writer, CoreStateVersion);
+                CanonicalStateEncoding.WriteUInt64(writer, SpatialStateVersion);
+                CanonicalStateEncoding.WriteUInt64(writer, PowerSnapshotVersion);
+                CanonicalStateEncoding.WriteDigest(writer, StateDigest);
+                CanonicalStateEncoding.WriteDigest(writer, InventoryDigest);
+                CanonicalStateEncoding.WriteDigest(writer, AcceptedInventoryDigest);
+                CanonicalStateEncoding.WriteDigest(writer, BurnupEnergyDigest);
+                CanonicalStateEncoding.WriteDigest(writer, CoefficientDigest);
+                CanonicalStateEncoding.WriteDigest(writer, TopologyDigest);
+                CanonicalStateEncoding.WriteDigest(writer, DataPackDigest);
+                CanonicalStateEncoding.WriteDigest(writer, SnapshotDigest);
+                CanonicalStateEncoding.WriteUInt32(writer, checked((uint)Bundles.Count));
+                foreach (CompletePowerSnapshotBundle bundle in Bundles)
                 {
-                    Phase5CanonicalBytesV1.WriteStableId(writer, bundle.BundleId);
-                    Phase5CanonicalBytesV1.WriteUInt32(writer, bundle.ChannelId.Value);
-                    Phase5CanonicalBytesV1.WriteUInt32(writer, bundle.Position.Value);
-                    Phase5CanonicalBytesV1.WriteDouble(writer, bundle.PowerWatts);
-                    Phase5CanonicalBytesV1.WriteUInt64(writer, bundle.NuclideStateVersion);
-                    Phase5CanonicalBytesV1.WriteBytes(writer, bundle.CoefficientBinding.ToCanonicalBytes());
+                    CanonicalStateEncoding.WriteStableId(writer, bundle.BundleId);
+                    CanonicalStateEncoding.WriteUInt32(writer, bundle.ChannelId.Value);
+                    CanonicalStateEncoding.WriteUInt32(writer, bundle.Position.Value);
+                    CanonicalStateEncoding.WriteDouble(writer, bundle.PowerWatts);
+                    CanonicalStateEncoding.WriteUInt64(writer, bundle.NuclideStateVersion);
+                    CanonicalStateEncoding.WriteBytes(writer, bundle.CoefficientBinding.ToCanonicalBytes());
                 }
 
-                Phase5CanonicalBytesV1.WriteUInt32(writer, checked((uint)BundleNuclideVersions.Count));
-                foreach (BundleNuclideVersionV1 version in BundleNuclideVersions)
+                CanonicalStateEncoding.WriteUInt32(writer, checked((uint)BundleNuclideVersions.Count));
+                foreach (BundleNuclideVersion version in BundleNuclideVersions)
                 {
-                    Phase5CanonicalBytesV1.WriteStableId(writer, version.BundleId);
-                    Phase5CanonicalBytesV1.WriteUInt64(writer, version.InitialNuclideStateVersion);
-                    Phase5CanonicalBytesV1.WriteUInt64(writer, version.NuclideStateVersion);
+                    CanonicalStateEncoding.WriteStableId(writer, version.BundleId);
+                    CanonicalStateEncoding.WriteUInt64(writer, version.InitialNuclideStateVersion);
+                    CanonicalStateEncoding.WriteUInt64(writer, version.NuclideStateVersion);
                 }
             });
         }
 
-        private static ContractValidationResult<CompletePowerSnapshotV1> Invalid(
+        private static ContractValidationResult<CompletePowerSnapshot> Invalid(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<CompletePowerSnapshotV1>.Invalid(code, path, message);
+            return ContractValidationResult<CompletePowerSnapshot>.Invalid(code, path, message);
         }
     }
 
-    public sealed class CompletePowerSnapshotResultV1
+    public sealed class CompletePowerSnapshotResult
     {
-        internal CompletePowerSnapshotResultV1(
+        internal CompletePowerSnapshotResult(
             BundleInventory resultingInventory,
-            VersionLifecycleV1 resultingLifecycle)
+            VersionLifecycle resultingLifecycle)
         {
             ResultingInventory = resultingInventory;
             ResultingLifecycle = resultingLifecycle;
@@ -2181,19 +2181,19 @@ namespace ReactorSim.Core
 
         public BundleInventory ResultingInventory { get; }
 
-        public VersionLifecycleV1 ResultingLifecycle { get; }
+        public VersionLifecycle ResultingLifecycle { get; }
     }
 
     /// <summary>
-    /// Atomically accepts a full P2-T02 snapshot and appends one power-history
+    /// Atomically accepts a full snapshot and appends one power-history
     /// record to every live complete bundle.
     /// </summary>
-    public static class CompletePowerSnapshotTransitionV1
+    public static class CompletePowerSnapshotTransition
     {
-        public static ContractValidationResult<CompletePowerSnapshotResultV1> TryApply(
+        public static ContractValidationResult<CompletePowerSnapshotResult> TryApply(
             BundleInventory inventory,
-            VersionLifecycleV1 lifecycle,
-            CompletePowerSnapshotV1 snapshot)
+            VersionLifecycle lifecycle,
+            CompletePowerSnapshot snapshot)
         {
             if (inventory == null || lifecycle == null || snapshot == null)
             {
@@ -2220,7 +2220,7 @@ namespace ReactorSim.Core
                     "The accepted snapshot must bind the exact lifecycle topology, locations, and bundle identity set.");
             }
 
-            if (!CompleteStateDigestV1.ComputeInventory(inventory).Equals(snapshot.InventoryDigest))
+            if (!CompleteStateDigest.ComputeInventory(inventory).Equals(snapshot.InventoryDigest))
             {
                 return Invalid(
                     "PowerSnapshotTransition.InventoryDigest.Stale",
@@ -2228,7 +2228,7 @@ namespace ReactorSim.Core
                     "The accepted snapshot must bind the canonical complete inventory digest.");
             }
 
-            if (!CompleteStateDigestV1.ComputeBurnupEnergy(inventory).Equals(snapshot.BurnupEnergyDigest))
+            if (!CompleteStateDigest.ComputeBurnupEnergy(inventory).Equals(snapshot.BurnupEnergyDigest))
             {
                 return Invalid(
                     "PowerSnapshotTransition.BurnupEnergyDigest.Stale",
@@ -2236,7 +2236,7 @@ namespace ReactorSim.Core
                     "The accepted snapshot must bind the canonical burnup and energy digest.");
             }
 
-            ContractValidationResult<VersionLifecycleV1> accepted = lifecycle.TryAcceptSpatialSolve(
+            ContractValidationResult<VersionLifecycle> accepted = lifecycle.TryAcceptSpatialSolve(
                 snapshot.CoreStateVersion,
                 snapshot.BundleNuclideVersions,
                 lifecycle.TopologyVersion,
@@ -2284,7 +2284,7 @@ namespace ReactorSim.Core
                         "An accepted full snapshot requires a complete I/Xe envelope on every live bundle.");
                 }
 
-                CompletePowerSnapshotBundleV1 entry;
+                CompletePowerSnapshotBundle entry;
                 if (!entries.TryGetValue(bundle.BundleId, out entry) ||
                     entry.ChannelId != bundle.ChannelId || entry.Position != bundle.Position ||
                     entry.NuclideStateVersion != bundle.NuclideState.NuclideStateVersion)
@@ -2295,7 +2295,7 @@ namespace ReactorSim.Core
                         "Every snapshot entry must bind the current bundle location and nuclide version.");
                 }
 
-                ContractValidationResult<PowerHistoryRecordV1> history = PowerHistoryRecordV1.TryCreate(
+                ContractValidationResult<PowerHistoryRecord> history = PowerHistoryRecord.TryCreate(
                     snapshot.SnapshotTimeSeconds,
                     entry.PowerWatts,
                     snapshot.CoreStateVersion,
@@ -2337,7 +2337,7 @@ namespace ReactorSim.Core
                     resulting.FirstDiagnostic.Message);
             }
 
-            if (!CompleteStateDigestV1.ComputeInventory(resulting.Value)
+            if (!CompleteStateDigest.ComputeInventory(resulting.Value)
                 .Equals(snapshot.AcceptedInventoryDigest))
             {
                 return Invalid(
@@ -2346,25 +2346,25 @@ namespace ReactorSim.Core
                     "The accepted snapshot must bind the full post-accept inventory, including every power-history record and current power/coefficient binding.");
             }
 
-            return ContractValidationResult<CompletePowerSnapshotResultV1>.Valid(
-                new CompletePowerSnapshotResultV1(resulting.Value, accepted.Value));
+            return ContractValidationResult<CompletePowerSnapshotResult>.Valid(
+                new CompletePowerSnapshotResult(resulting.Value, accepted.Value));
         }
 
-        private static ContractValidationResult<CompletePowerSnapshotResultV1> Invalid(
+        private static ContractValidationResult<CompletePowerSnapshotResult> Invalid(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<CompletePowerSnapshotResultV1>.Invalid(code, path, message);
+            return ContractValidationResult<CompletePowerSnapshotResult>.Invalid(code, path, message);
         }
     }
 
     /// <summary>
-    /// Shared fixed-width canonical bytes used by the Phase 5 state/digest
+    /// Shared fixed-width canonical bytes used by the bundle state and digest
     /// projections. Host paths, wall time, and unordered collection order are
     /// intentionally absent.
     /// </summary>
-    internal static class Phase5CanonicalBytesV1
+    internal static class CanonicalStateEncoding
     {
         private static readonly Encoding Ascii = Encoding.ASCII;
         private static readonly Encoding Utf8 = new UTF8Encoding(false, true);

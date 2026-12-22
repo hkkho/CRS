@@ -9,17 +9,17 @@ internal static class BundlePowerAdjusterAudit
 
     public static void Run(string outputPath, ulong seed, uint channel)
     {
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(channel, Candu6CoreTopologyFactoryV1.ChannelCount);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(channel, Candu6CoreTopologyFactory.ChannelCount);
         var session = PracticeGameSessionFactory.CreateBrowserPlaytest(seed);
         var original = session.CurrentSpatialCandidate.SpatialSolve;
         var inventory = session.CoreState.EnumerateBundles().ToArray();
         var zones = Require(session.CurrentLiquidZoneRrs.TryBuildOverlay());
         var xenon = session.CurrentXenonState.Overlay;
-        var background = Require(StaticAbsorptionOverlayV1.TryCreate("fixed-xenon-lzc-adjuster-power-audit",
-            zones.Entries.Select(e => new StaticAbsorptionOverlayEntryV1(e.Node,
+        var background = Require(StaticAbsorptionOverlay.TryCreate("fixed-xenon-lzc-adjuster-power-audit",
+            zones.Entries.Select(e => new StaticAbsorptionOverlayEntry(e.Node,
                 e.DeltaAbsorptionGroup1PerM + xenon.GetDeltaAbsorptionGroup1PerM(e.Node),
                 e.DeltaAbsorptionGroup2PerM + xenon.GetDeltaAbsorptionGroup2PerM(e.Node)))));
-        using var stream = typeof(FullCoreDiffusionDataPackV1).Assembly.GetManifestResourceStream(FullCoreDiffusionDataPackV1.EmbeddedResourceName)!;
+        using var stream = typeof(FullCoreDiffusionDataPack).Assembly.GetManifestResourceStream(FullCoreDiffusionDataPack.EmbeddedResourceName)!;
         using var reader = new StreamReader(stream);
         var source = JsonNode.Parse(reader.ReadToEnd())!.AsObject();
         var settings = source["solver"]!;
@@ -31,14 +31,14 @@ internal static class BundlePowerAdjusterAudit
         settings["residual_tolerance"] = 2e-7;
         settings["source_shape_tolerance"] = 1e-7;
         settings["maximum_iterations"] = 5000;
-        var inPack = Require(FullCoreDiffusionDataPackV1.TryLoadJson(source.ToJsonString()));
+        var inPack = Require(FullCoreDiffusionDataPack.TryLoadJson(source.ToJsonString()));
         var outSource = source.DeepClone().AsObject();
         if (!outSource.Remove("adjusters")) throw new InvalidOperationException("The pack has no adjuster block to remove.");
-        var outPack = Require(FullCoreDiffusionDataPackV1.TryLoadJson(outSource.ToJsonString()));
+        var outPack = Require(FullCoreDiffusionDataPack.TryLoadJson(outSource.ToJsonString()));
         if (inPack.Adjusters == null || outPack.Adjusters != null) throw new InvalidOperationException("The comparison did not switch adjusters correctly.");
         double power = PracticeGameSessionFactory.PracticeReferenceThermalPowerWatts;
-        FullCoreDiffusionSolveResultV1 Solve(FullCoreDiffusionDataPackV1 pack) =>
-            Require(Require(FullCoreDiffusionModelV1.TryCreateCandu6(pack)).TrySolve(inventory, background, power,
+        FullCoreDiffusionSolveResult Solve(FullCoreDiffusionDataPack pack) =>
+            Require(Require(FullCoreDiffusionModel.TryCreateCandu6(pack)).TrySolve(inventory, background, power,
                 original.EffectiveK, original.Group1Flux, original.Group2Flux));
         Console.WriteLine("Solving fixed-inventory, fixed-Xe, fixed-LZC comparison with all 21 adjusters in...");
         var inserted = Solve(inPack);
@@ -76,18 +76,18 @@ internal static class BundlePowerAdjusterAudit
                 directlyOverlapsLzcWater = zones.GetDeltaAbsorptionGroup2PerM(node) > 0
             };
         }).ToArray();
-        var rodIds = PracticeAdjustersV1.Cells.Where(c => c.Node.ChannelId.Value == channel).Select(c => c.RodId).Distinct().ToHashSet();
-        var rods = PracticeAdjustersV1.Rods.Where(r => rodIds.Contains(r.Id)).Select(r => new
+        var rodIds = PracticeAdjusters.Cells.Where(c => c.Node.ChannelId.Value == channel).Select(c => c.RodId).Distinct().ToHashSet();
+        var rods = PracticeAdjusters.Rods.Where(r => rodIds.Contains(r.Id)).Select(r => new
         {
             id = r.Id,
-            axialBundleCoordinate = r.AxialCentreM / PracticeAdjustersV1.BundleLengthM + .5
+            axialBundleCoordinate = r.AxialCentreM / PracticeAdjusters.BundleLengthM + .5
         }).ToArray();
         var mappedZones = session.CurrentLiquidZoneRrs.Mapping.Nodes.Where(b => b.Node.ChannelId.Value == channel && b.WaterColumn != null).Select(b => b.AbsorberZoneId).ToHashSet();
-        var tubes = PracticeLiquidZoneTubesV1.Compartments.Where(t => mappedZones.Contains(t.ZoneId)).Select(t => new
+        var tubes = PracticeLiquidZoneTubes.Compartments.Where(t => mappedZones.Contains(t.ZoneId)).Select(t => new
         {
             zone = t.ZoneId + 1,
             fill = session.CurrentLiquidZoneRrs.ZoneFills[(int)t.ZoneId],
-            axialBundleCoordinate = t.AxialCentreM / PracticeAdjustersV1.BundleLengthM + .5
+            axialBundleCoordinate = t.AxialCentreM / PracticeAdjusters.BundleLengthM + .5
         }).ToArray();
         var report = new
         {

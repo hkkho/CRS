@@ -14,9 +14,9 @@ namespace ReactorSim.Browser
 {
     internal sealed class PlaytestResponseDto
     {
-        public string Protocol { get; set; } = PlaytestProtocolV2.ProtocolId;
+        public string Protocol { get; set; } = PlaytestProtocol.ProtocolId;
 
-        public uint SchemaVersion { get; set; } = PlaytestProtocolV2.SchemaVersion;
+        public uint SchemaVersion { get; set; } = PlaytestProtocol.SchemaVersion;
 
         public string Operation { get; set; } = string.Empty;
 
@@ -50,7 +50,7 @@ namespace ReactorSim.Browser
 
         public string ReplayDigest { get; set; } = string.Empty;
 
-        public string ReplayDigestAlgorithm { get; set; } = PlaytestProtocolV2.ReplayDigestAlgorithm;
+        public string ReplayDigestAlgorithm { get; set; } = PlaytestProtocol.ReplayDigestAlgorithm;
 
         public List<PlaytestDiagnosticDto> Diagnostics { get; set; } =
             new List<PlaytestDiagnosticDto>();
@@ -101,7 +101,7 @@ namespace ReactorSim.Browser
         [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
         public RefuellingScoreBreakdown? LastRefuellingScore { get; set; }
         public RefuellingMovement? LastFuelMovement { get; set; }
-        public IReadOnlyList<GameRefuellingPlanV1> RefuellingPlans { get; set; } = Array.Empty<GameRefuellingPlanV1>();
+        public IReadOnlyList<GameRefuellingPlan> RefuellingPlans { get; set; } = Array.Empty<GameRefuellingPlan>();
 
         public double ScoreTotal { get; set; }
 
@@ -159,7 +159,7 @@ namespace ReactorSim.Browser
 
     internal sealed class PlaytestSnapshotDto
     {
-        public string Protocol { get; set; } = PlaytestProtocolV2.ProtocolId;
+        public string Protocol { get; set; } = PlaytestProtocol.ProtocolId;
 
         public string Source { get; set; } = "wasm";
 
@@ -195,7 +195,7 @@ namespace ReactorSim.Browser
         [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
         public RefuellingScoreBreakdown? LastRefuellingScore { get; set; }
         public RefuellingMovement? LastFuelMovement { get; set; }
-        public IReadOnlyList<GameRefuellingPlanV1> RefuellingPlans { get; set; } = Array.Empty<GameRefuellingPlanV1>();
+        public IReadOnlyList<GameRefuellingPlan> RefuellingPlans { get; set; } = Array.Empty<GameRefuellingPlan>();
 
         public double ScoreTotal { get; set; }
 

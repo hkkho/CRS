@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { build } from "esbuild";
 
@@ -12,7 +13,19 @@ if (!Number.isInteger(blocks) || blocks < 1 || blocks > 3) {
 const batches = [[], [], [210], [45, 324], [], [105], [75, 270], [], [180], [25, 352]]
   .slice(0, 1 + 3 * blocks);
 const seeds = [1001, 1002, 1003];
+const reportTerminal = process.argv.includes("--report-terminal");
 const verifyLegacy = process.argv.includes("--verify-legacy");
+const profileName = process.argv.includes("--lattice-grid") ? "lattice-grid"
+  : process.argv.includes("--local-response") ? "local-response" : undefined;
+const profile = profileName
+  ? JSON.parse(readFileSync(new URL(`../../../data/profiles/${profileName}.json`, import.meta.url), "utf8"))
+  : undefined;
+const profilePath = process.argv.find(arg => arg.startsWith("--profile="))?.slice("--profile=".length);
+if (profilePath !== undefined && (!profilePath || profile)) {
+  throw new Error("Supply one profile file or a named profile.");
+}
+const customPhysics = profilePath ? JSON.parse(readFileSync(profilePath, "utf8")) : profile && Object.fromEntries(
+  Object.entries(profile.parameters.practice).map(([key, value]) => [`practice.${key}`, value]));
 const browser = await chromium.launch({ headless: true });
 try {
   const page = await browser.newPage();
@@ -31,7 +44,7 @@ try {
     });
     await page.addScriptTag({ content: parser.outputFiles[0].text });
   }
-  const runs = await page.evaluate(async ({ seeds, batches, verifyLegacy }) => {
+  const runs = await page.evaluate(async ({ seeds, batches, verifyLegacy, customPhysics, reportTerminal }) => {
     const entry = document.querySelector('script[type="module"][src]').src;
     const source = await (await fetch(entry)).text();
     const workerAsset = source.match(/wasmWorker-[A-Za-z0-9_-]+\.js/)?.[0];
@@ -43,6 +56,9 @@ try {
       const compact = await run(seed, true, checkThisSeed);
       if (checkThisSeed) {
         const legacy = await run(seed, false, true);
+        if (compact.samples.length !== legacy.samples.length ||
+            JSON.stringify(compact.terminal) !== JSON.stringify(legacy.terminal))
+          throw new Error(`Terminal wire parity failed for seed ${seed}.`);
         for (const [index, sample] of compact.samples.entries()) {
           const original = legacy.samples[index];
           if (sample.snapshotHash !== original.snapshotHash || sample.stateDigest !== original.stateDigest ||
@@ -80,13 +96,24 @@ try {
       }
       try {
         await exchange();
-        const initial = await exchange({ type: "initialize", mode: "play", seed, pacingMode: "demo" });
+        const initializationStart = performance.now();
+        const initial = await exchange({ type: "initialize", mode: "play", seed, pacingMode: "demo", customPhysics });
         const initialResult = JSON.parse(initial.resultJson);
         if (!initialResult.accepted || initialResult.snapshot.pacingMode !== "demo" ||
             initialResult.snapshot.core.channelCount !== 380 ||
             initialResult.snapshot.core.bundlePositionCount !== 12) {
-          throw new Error(`Seed ${seed} did not initialize the expected core.`);
+          throw new Error(`Seed ${seed} did not initialize the expected core. ${initialResult.message ?? ""}`);
         }
+        const { physics, rrs } = initialResult.snapshot;
+        const startup = {
+          elapsedMs: performance.now() - initializationStart,
+          maximumRipple: initialResult.snapshot.ripple.maximumRipple,
+          effectiveK: physics.effectiveK,
+          thermalPowerWatts: physics.totalPowerWatts,
+          minimumFill: rrs.minimumFillFraction,
+          maximumFill: rrs.maximumFillFraction,
+          controllerReactivity: rrs.compensatedNetReactivity,
+        };
         let materialized = materialize ? demoWireProtocol.parseProtocolResponse(initial.resultJson).snapshot : undefined;
         let { sequence } = initialResult;
         let { completedDays, simulationTimeSeconds } = initialResult.snapshot;
@@ -116,6 +143,14 @@ try {
             snapshotHash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), byte => byte.toString(16).padStart(2, "0")).join("");
           }
           const endpoint = result.snapshotPatch;
+          // A fuel move can end a full-power run before the half-day solve.
+          // Report that separately so it never counts as a completed timing sample.
+          if (reportTerminal && result.accepted && endpoint?.runStatus === "ended" &&
+              result.sequence === sequence + 1 && endpoint.runEndReason) {
+            return { seed, dataPackId: initialResult.snapshot.dataPackId, startup, samples,
+              terminal: { channels, reason: endpoint.runEndReason, simulationTimeSeconds: endpoint.simulationTimeSeconds,
+                stateDigest: result.stateDigest, replayDigest: result.replayDigest, snapshotHash } };
+          }
           if (!result.accepted || !["paused", "running"].includes(endpoint?.runStatus) ||
               result.sequence !== sequence + 1 ||
               endpoint.simulationTimeSeconds !== simulationTimeSeconds + 43_200 ||
@@ -131,19 +166,28 @@ try {
             channels, warmup: index === 0, elapsedMs, workerMs: response.wasmCallDurationMs,
             bytes: response.returnedUtf8PayloadBytes, simulationTimeSeconds, stateDigest: result.stateDigest,
             replayDigest: result.replayDigest, snapshotHash,
+            endpointK: endpoint.physics.effectiveK,
             endpointOuterIterations: endpoint.physics.solverIterationCount,
             endpointResidual: endpoint.physics.solverResidualRelativeInfinity,
             endpointCandidateSolves: endpoint.rrs.candidateSolveCount,
           });
         }
-        return { seed, dataPackId: initialResult.snapshot.dataPackId, samples };
+        return { seed, dataPackId: initialResult.snapshot.dataPackId, startup, samples };
       } finally {
         worker.terminate();
       }
     }
-  }, { seeds, batches, verifyLegacy });
+  }, { seeds, batches, verifyLegacy, customPhysics, reportTerminal });
   if (errors.length) throw new Error(errors.join(" | "));
-  console.log(JSON.stringify({ url, chromium: browser.version(), buildInfo, verifiedLegacyParity: verifyLegacy, runs }, null, 2));
+  const measured = runs.flatMap(run => run.samples.filter(sample => !sample.warmup));
+  const expected = seeds.length * (batches.length - 1);
+  const targets = {
+    completed: measured.length,
+    expected,
+    allCommandsUnderFiveSeconds: measured.length === expected && measured.every(sample => sample.elapsedMs < 5000),
+    startupRippleBelowGoal: runs.every(run => run.startup.maximumRipple < 1.08),
+  };
+  console.log(JSON.stringify({ url, chromium: browser.version(), buildInfo, customPhysics, verifiedLegacyParity: verifyLegacy, targets, runs }, null, 2));
 } finally {
   await browser.close();
 }

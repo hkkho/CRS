@@ -7,13 +7,13 @@ namespace ReactorSim.Core
 {
     /// <summary>
     /// The material-dependent scalar coefficients required by the approved
-    /// P2-T02 two-group model. Geometry volume is intentionally not included:
+    /// two-group model. Geometry volume is intentionally not included:
     /// it belongs to the validated spatial node, not the burnup table row.
     /// All cross sections are SI m^-1 and energy per fission is SI joules.
     /// </summary>
-    public sealed class BurnupCoefficientValuesV1
+    public sealed class BurnupCoefficientValues
     {
-        private BurnupCoefficientValuesV1(
+        private BurnupCoefficientValues(
             double absorptionGroup1PerM,
             double absorptionGroup2PerM,
             double fissionGroup1PerM,
@@ -62,7 +62,7 @@ namespace ReactorSim.Core
 
         public double EnergyPerFissionJ { get; }
 
-        public static ContractValidationResult<BurnupCoefficientValuesV1> TryCreate(
+        public static ContractValidationResult<BurnupCoefficientValues> TryCreate(
             double absorptionGroup1PerM,
             double absorptionGroup2PerM,
             double fissionGroup1PerM,
@@ -171,8 +171,8 @@ namespace ReactorSim.Core
                     "A nonzero fission field must imply a finite, strictly positive neutron yield.");
             }
 
-            return ContractValidationResult<BurnupCoefficientValuesV1>.Valid(
-                new BurnupCoefficientValuesV1(
+            return ContractValidationResult<BurnupCoefficientValues>.Valid(
+                new BurnupCoefficientValues(
                     absorptionGroup1PerM,
                     absorptionGroup2PerM,
                     fissionGroup1PerM,
@@ -190,12 +190,12 @@ namespace ReactorSim.Core
             return ContractValidation.IsFinite(yield) && yield > 0;
         }
 
-        private static ContractValidationResult<BurnupCoefficientValuesV1> Invalid(
+        private static ContractValidationResult<BurnupCoefficientValues> Invalid(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<BurnupCoefficientValuesV1>.Invalid(code, path, message);
+            return ContractValidationResult<BurnupCoefficientValues>.Invalid(code, path, message);
         }
     }
 
@@ -203,11 +203,11 @@ namespace ReactorSim.Core
     /// One strictly ordered burnup knot and its validated material
     /// coefficients. Burnup is authoritative SI J/kg_HM.
     /// </summary>
-    public sealed class BurnupCoefficientRowV1
+    public sealed class BurnupCoefficientRow
     {
-        private BurnupCoefficientRowV1(
+        private BurnupCoefficientRow(
             double burnupJPerKgHm,
-            BurnupCoefficientValuesV1 coefficients)
+            BurnupCoefficientValues coefficients)
         {
             BurnupJPerKgHm = burnupJPerKgHm;
             Coefficients = coefficients;
@@ -215,15 +215,15 @@ namespace ReactorSim.Core
 
         public double BurnupJPerKgHm { get; }
 
-        public BurnupCoefficientValuesV1 Coefficients { get; }
+        public BurnupCoefficientValues Coefficients { get; }
 
-        public static ContractValidationResult<BurnupCoefficientRowV1> TryCreate(
+        public static ContractValidationResult<BurnupCoefficientRow> TryCreate(
             double burnupJPerKgHm,
-            BurnupCoefficientValuesV1 coefficients)
+            BurnupCoefficientValues coefficients)
         {
             if (!ContractValidation.IsFinite(burnupJPerKgHm) || burnupJPerKgHm < 0)
             {
-                return ContractValidationResult<BurnupCoefficientRowV1>.Invalid(
+                return ContractValidationResult<BurnupCoefficientRow>.Invalid(
                     "BurnupCoefficientRow.Burnup.Invalid",
                     "burnup_j_per_kg_hm",
                     "A table knot must be finite and nonnegative SI J/kg_HM.");
@@ -231,14 +231,14 @@ namespace ReactorSim.Core
 
             if (coefficients == null)
             {
-                return ContractValidationResult<BurnupCoefficientRowV1>.Invalid(
+                return ContractValidationResult<BurnupCoefficientRow>.Invalid(
                     "BurnupCoefficientRow.Coefficients.Missing",
                     "coefficients",
                     "Every burnup knot requires a validated coefficient set.");
             }
 
-            return ContractValidationResult<BurnupCoefficientRowV1>.Valid(
-                new BurnupCoefficientRowV1(burnupJPerKgHm, coefficients));
+            return ContractValidationResult<BurnupCoefficientRow>.Valid(
+                new BurnupCoefficientRow(burnupJPerKgHm, coefficients));
         }
     }
 
@@ -247,13 +247,13 @@ namespace ReactorSim.Core
     /// checksum is an opaque data-pack identity supplied by the loader; this
     /// bounded contract does not invent a canonical table-byte serializer.
     /// </summary>
-    public sealed class BurnupCoefficientTableV1
+    public sealed class BurnupCoefficientTable
     {
         public const uint CurrentSchemaVersion = 1;
 
-        private readonly ReadOnlyCollection<BurnupCoefficientRowV1> _rows;
+        private readonly ReadOnlyCollection<BurnupCoefficientRow> _rows;
 
-        private BurnupCoefficientTableV1(
+        private BurnupCoefficientTable(
             StableId tableId,
             uint schemaVersion,
             string dataVersion,
@@ -261,7 +261,7 @@ namespace ReactorSim.Core
             string unitsProfileId,
             string sourceProvenance,
             Digest32 checksum,
-            IEnumerable<BurnupCoefficientRowV1> rows)
+            IEnumerable<BurnupCoefficientRow> rows)
         {
             TableId = tableId;
             SchemaVersion = schemaVersion;
@@ -270,7 +270,7 @@ namespace ReactorSim.Core
             UnitsProfileId = unitsProfileId;
             SourceProvenance = sourceProvenance;
             Checksum = checksum;
-            _rows = new ReadOnlyCollection<BurnupCoefficientRowV1>(rows.ToArray());
+            _rows = new ReadOnlyCollection<BurnupCoefficientRow>(rows.ToArray());
         }
 
         public StableId TableId { get; }
@@ -287,12 +287,12 @@ namespace ReactorSim.Core
 
         public Digest32 Checksum { get; }
 
-        public IReadOnlyList<BurnupCoefficientRowV1> Rows
+        public IReadOnlyList<BurnupCoefficientRow> Rows
         {
             get { return _rows; }
         }
 
-        public static ContractValidationResult<BurnupCoefficientTableV1> TryCreate(
+        public static ContractValidationResult<BurnupCoefficientTable> TryCreate(
             StableId tableId,
             uint schemaVersion,
             string dataVersion,
@@ -300,7 +300,7 @@ namespace ReactorSim.Core
             string unitsProfileId,
             string sourceProvenance,
             Digest32 checksum,
-            IEnumerable<BurnupCoefficientRowV1> rows)
+            IEnumerable<BurnupCoefficientRow> rows)
         {
             if (tableId.IsEmpty)
             {
@@ -374,7 +374,7 @@ namespace ReactorSim.Core
                     "A coefficient table requires its ordered burnup rows.");
             }
 
-            BurnupCoefficientRowV1[] records = rows.ToArray();
+            BurnupCoefficientRow[] records = rows.ToArray();
             if (records.Length == 0)
             {
                 return Invalid(
@@ -386,7 +386,7 @@ namespace ReactorSim.Core
             double previousBurnup = 0;
             for (int index = 0; index < records.Length; index++)
             {
-                BurnupCoefficientRowV1 row = records[index];
+                BurnupCoefficientRow row = records[index];
                 string path = "rows[" + index.ToString(System.Globalization.CultureInfo.InvariantCulture) + "]";
                 if (row == null)
                 {
@@ -415,8 +415,8 @@ namespace ReactorSim.Core
                 previousBurnup = row.BurnupJPerKgHm;
             }
 
-            return ContractValidationResult<BurnupCoefficientTableV1>.Valid(
-                new BurnupCoefficientTableV1(
+            return ContractValidationResult<BurnupCoefficientTable>.Valid(
+                new BurnupCoefficientTable(
                     tableId,
                     schemaVersion,
                     dataVersion,
@@ -427,7 +427,7 @@ namespace ReactorSim.Core
                     records));
         }
 
-        public ContractValidationResult<BurnupCoefficientLookupResultV1> TryLookup(
+        public ContractValidationResult<BurnupCoefficientLookupResult> TryLookup(
             double burnupJPerKgHm)
         {
             if (!ContractValidation.IsFinite(burnupJPerKgHm) || burnupJPerKgHm < 0)
@@ -474,10 +474,10 @@ namespace ReactorSim.Core
                     "The selected burnup bracket must produce a finite fraction strictly between zero and one.");
             }
 
-            BurnupCoefficientValuesV1 lower = _rows[lowerIndex].Coefficients;
-            BurnupCoefficientValuesV1 upper = _rows[upperIndex].Coefficients;
-            ContractValidationResult<BurnupCoefficientValuesV1> interpolated =
-                BurnupCoefficientValuesV1.TryCreate(
+            BurnupCoefficientValues lower = _rows[lowerIndex].Coefficients;
+            BurnupCoefficientValues upper = _rows[upperIndex].Coefficients;
+            ContractValidationResult<BurnupCoefficientValues> interpolated =
+                BurnupCoefficientValues.TryCreate(
                     Interpolate(lower.AbsorptionGroup1PerM, upper.AbsorptionGroup1PerM, alpha),
                     Interpolate(lower.AbsorptionGroup2PerM, upper.AbsorptionGroup2PerM, alpha),
                     Interpolate(lower.FissionGroup1PerM, upper.FissionGroup1PerM, alpha),
@@ -503,15 +503,15 @@ namespace ReactorSim.Core
                 interpolated.Value);
         }
 
-        private ContractValidationResult<BurnupCoefficientLookupResultV1> LookupResult(
+        private ContractValidationResult<BurnupCoefficientLookupResult> LookupResult(
             int lowerIndex,
             int upperIndex,
             double interpolationFraction,
             double burnupJPerKgHm,
-            BurnupCoefficientValuesV1 coefficients)
+            BurnupCoefficientValues coefficients)
         {
-            return ContractValidationResult<BurnupCoefficientLookupResultV1>.Valid(
-                new BurnupCoefficientLookupResultV1(
+            return ContractValidationResult<BurnupCoefficientLookupResult>.Valid(
+                new BurnupCoefficientLookupResult(
                     TableId,
                     MaterialVariantId,
                     UnitsProfileId,
@@ -589,20 +589,20 @@ namespace ReactorSim.Core
             return !hasUriScheme && (value.Contains('\\') || value.Contains('/'));
         }
 
-        private static ContractValidationResult<BurnupCoefficientTableV1> Invalid(
+        private static ContractValidationResult<BurnupCoefficientTable> Invalid(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<BurnupCoefficientTableV1>.Invalid(code, path, message);
+            return ContractValidationResult<BurnupCoefficientTable>.Invalid(code, path, message);
         }
 
-        private static ContractValidationResult<BurnupCoefficientLookupResultV1> LookupInvalid(
+        private static ContractValidationResult<BurnupCoefficientLookupResult> LookupInvalid(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<BurnupCoefficientLookupResultV1>.Invalid(code, path, message);
+            return ContractValidationResult<BurnupCoefficientLookupResult>.Invalid(code, path, message);
         }
     }
 
@@ -610,9 +610,9 @@ namespace ReactorSim.Core
     /// Immutable lookup result with the exact input burnup, canonical bracket,
     /// interpolation fraction, units, table identity, and checksum identity.
     /// </summary>
-    public sealed class BurnupCoefficientLookupResultV1
+    public sealed class BurnupCoefficientLookupResult
     {
-        internal BurnupCoefficientLookupResultV1(
+        internal BurnupCoefficientLookupResult(
             StableId tableId,
             MaterialVariantId materialVariantId,
             string unitsProfileId,
@@ -621,7 +621,7 @@ namespace ReactorSim.Core
             int bracketUpperIndex,
             double interpolationFraction,
             double inputBurnupJPerKgHm,
-            BurnupCoefficientValuesV1 coefficients)
+            BurnupCoefficientValues coefficients)
         {
             TableId = tableId;
             MaterialVariantId = materialVariantId;
@@ -650,6 +650,6 @@ namespace ReactorSim.Core
 
         public double InputBurnupJPerKgHm { get; }
 
-        public BurnupCoefficientValuesV1 Coefficients { get; }
+        public BurnupCoefficientValues Coefficients { get; }
     }
 }

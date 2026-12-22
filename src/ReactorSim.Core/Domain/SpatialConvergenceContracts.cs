@@ -147,8 +147,10 @@ namespace ReactorSim.Core
             int failedInnerSolveCount,
             int rejectedUpscatterCount,
             int clampCount,
-            int forbiddenClampCount)
+            int forbiddenClampCount,
+            double? neutronBalanceRelative = null)
         {
+            NeutronBalanceRelative = neutronBalanceRelative;
             IterationCount = iterationCount;
             EigenvalueChangeAbsolute = eigenvalueChangeAbsolute;
             EigenvalueChangeRelative = eigenvalueChangeRelative;
@@ -180,6 +182,13 @@ namespace ReactorSim.Core
         public double? ResidualRelativeInfinity { get; }
 
         public double? SourceShapeChangeInfinity { get; }
+
+        /// <summary>
+        /// Absolute mismatch between fission production divided by k and total
+        /// absorption plus leakage, relative to production divided by k.
+        /// Null for failed solves or an unrepresentable global balance.
+        /// </summary>
+        public double? NeutronBalanceRelative { get; }
 
         public double? PowerBalanceRelative { get; }
 
@@ -241,7 +250,7 @@ namespace ReactorSim.Core
     }
 
     /// <summary>
-    /// Deterministic outer source/eigen convergence wrapper for P4-T03.
+    /// Checks convergence of source shape, eigenvalue, residual and power.
     /// </summary>
     public sealed class SpatialEigenSolve
     {
@@ -256,6 +265,7 @@ namespace ReactorSim.Core
         private readonly SpatialOperator _operator;
         private readonly SpatialStencil _stencil;
         private readonly SpatialCoefficientSet _coefficients;
+        private readonly double[]? _returnScratch;
         private readonly double[] _group1Left;
         private readonly double[] _group2Left;
         private readonly double[] _group1Flux;
@@ -275,6 +285,7 @@ namespace ReactorSim.Core
             _coefficients = iteration.Coefficients;
 
             int nodeCount = _stencil.NodeCount;
+            _returnScratch = _coefficients.Circular?.Scratch();
             _group1Left = new double[nodeCount];
             _group2Left = new double[nodeCount];
             _group1Flux = new double[nodeCount];
@@ -533,6 +544,9 @@ namespace ReactorSim.Core
 
                 if (converged)
                 {
+                    double source = next.FissionProductionRate / next.Eigenvalue;
+                    double loss = _operator.ComputeNeutronLossRate(_group1Flux, _group2Flux);
+                    double imbalance = Math.Abs(source - loss) / source;
                     SpatialSolveDiagnostics diagnostics = CreateDiagnostics(
                         outerIteration + 1,
                         deltaKAbsolute,
@@ -544,7 +558,8 @@ namespace ReactorSim.Core
                         SpatialInnerSolveStatus.Succeeded,
                         ConvergedReason,
                         null,
-                        failedInnerSolveCount: 0);
+                        failedInnerSolveCount: 0,
+                        neutronBalanceRelative: ContractValidation.IsFinite(imbalance) ? imbalance : (double?)null);
                     return ContractValidationResult<SpatialSolveResult>.Valid(
                         new SpatialSolveResult(
                             SpatialSolveStatus.Converged,
@@ -630,7 +645,8 @@ namespace ReactorSim.Core
             int failedInnerSolveCount,
             int invalidCoefficientCount = 0,
             int negativeFluxCount = 0,
-            int nonFiniteValueCount = 0)
+            int nonFiniteValueCount = 0,
+            double? neutronBalanceRelative = null)
         {
             return new SpatialSolveDiagnostics(
                 iterationCount,
@@ -650,7 +666,8 @@ namespace ReactorSim.Core
                 failedInnerSolveCount,
                 rejectedUpscatterCount: 0,
                 clampCount: 0,
-                forbiddenClampCount: 0);
+                forbiddenClampCount: 0,
+                neutronBalanceRelative: neutronBalanceRelative);
         }
 
         internal bool TryEvaluateState(
@@ -802,7 +819,7 @@ namespace ReactorSim.Core
                 sourceShape[nodeIndex] = sourceShapeValue;
             }
 
-            if (!_operator.TryApply(
+            if (!_operator.TryApplyValidated(
                     SpatialEnergyGroup.Group1,
                     _group1Flux,
                     _group1Left,
@@ -811,7 +828,7 @@ namespace ReactorSim.Core
                 return false;
             }
 
-            if (!_operator.TryApply(
+            if (!_operator.TryApplyValidated(
                     SpatialEnergyGroup.Group2,
                     _group2Flux,
                     _group2Left,
@@ -820,6 +837,8 @@ namespace ReactorSim.Core
                 return false;
             }
 
+            _coefficients.Circular?.AddReturns(false, _group1Flux, _group2Flux, _group1Left, _returnScratch!, -1);
+            _coefficients.Circular?.AddReturns(true, _group1Flux, _group2Flux, _group2Left, _returnScratch!, -1);
             double residualAbsolute = 0.0;
             double residualScale = 0.0;
             double inverseEigenvalue = 1.0 / state.Eigenvalue;
@@ -836,7 +855,8 @@ namespace ReactorSim.Core
             {
                 SpatialNodeCoefficients coefficients = _coefficients.Nodes[nodeIndex];
                 double fissionOverK = _fissionSource[nodeIndex] * inverseEigenvalue;
-                double group1Right = coefficients.ChiGroup1 * fissionOverK;
+                double group1Right = coefficients.ChiGroup1 * fissionOverK +
+                    coefficients.UpscatterGroup2To1PerM * state.Group2Flux[nodeIndex];
                 double group2Right =
                     coefficients.DownscatterGroup1To2PerM * state.Group1Flux[nodeIndex] +
                     coefficients.ChiGroup2 * fissionOverK;

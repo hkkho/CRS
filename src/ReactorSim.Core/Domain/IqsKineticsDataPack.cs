@@ -16,7 +16,7 @@ namespace ReactorSim.Core
     /// but the active formulation is a static k-eigenmode shape solve with a
     /// scalar point-kinetics amplitude; it is not a fixed-source IQS solve.
     /// </summary>
-    public static class AdiabaticKineticsIdentityV1
+    public static class AdiabaticKineticsIdentity
     {
         public const string FormulationId =
             "adiabatic-static-k-eigenmode-plus-point-kinetics-v1";
@@ -25,7 +25,7 @@ namespace ReactorSim.Core
         public const string AmplitudeMethodId =
             "semi-implicit-point-kinetics-v1";
         public const string ReactivityMethodId =
-            AdjointWeightedReactivityIdentityV1.MethodId;
+            AdjointWeightedReactivityIdentity.MethodId;
         public const string StaticReactivityMethodId =
             "static-effective-k-rho-v1";
         public const string LegacyReactivityMethodId =
@@ -35,7 +35,7 @@ namespace ReactorSim.Core
         public const string SolverId =
             "static-k-eigenmode-point-kinetics-v1";
 
-        // These IDs were published by the v1 compatibility surface. They
+        // These IDs were published by the compatibility API. They
         // remain accepted on input so old packs continue to load, but they
         // are not the identity of the active formulation.
         public const string LegacyModelId = "candu6-two-group-iqs-full-core-v1";
@@ -46,17 +46,17 @@ namespace ReactorSim.Core
     /// Validated synthetic kinetics metadata for the full-core adiabatic
     /// static-eigenmode/point-kinetics adapter. The spatial coefficients
     /// remain in the separately versioned diffusion pack. The class name is a
-    /// legacy public API name retained for v1 compatibility.
+    /// legacy public API name retained for caller compatibility.
     /// </summary>
-    public sealed class IqsKineticsDataPackV1
+    public sealed class IqsKineticsDataPack
     {
         public const uint CurrentSchemaVersion = 1;
         public const string SupportedTopologySchemaId = "candu6-380x12-grid-v1";
         public const string SupportedUnitsProfileId = "SI-v1";
-        public const string SupportedModelId = AdiabaticKineticsIdentityV1.ModelId;
-        public const string SupportedSolverId = AdiabaticKineticsIdentityV1.SolverId;
-        public const string LegacyModelId = AdiabaticKineticsIdentityV1.LegacyModelId;
-        public const string LegacySolverId = AdiabaticKineticsIdentityV1.LegacySolverId;
+        public const string SupportedModelId = AdiabaticKineticsIdentity.ModelId;
+        public const string SupportedSolverId = AdiabaticKineticsIdentity.SolverId;
+        public const string LegacyModelId = AdiabaticKineticsIdentity.LegacyModelId;
+        public const string LegacySolverId = AdiabaticKineticsIdentity.LegacySolverId;
         public const string FissionGroupFamily = "fission";
         public const string PhotoneutronGroupFamily = "photoneutron";
         public const string EmbeddedResourceName =
@@ -69,7 +69,7 @@ namespace ReactorSim.Core
         private readonly ReadOnlyCollection<double> _decayConstants;
         private readonly ReadOnlyCollection<double> _groupVelocities;
 
-        private IqsKineticsDataPackV1(
+        private IqsKineticsDataPack(
             string dataPackVersion,
             string sourceIdentity,
             string evidenceClass,
@@ -156,9 +156,9 @@ namespace ReactorSim.Core
         public double MaximumMicroStepSeconds { get; }
         public double ShapeRecomputeIntervalSeconds { get; }
 
-        public static ContractValidationResult<IqsKineticsDataPackV1> TryLoadEmbeddedCandu6()
+        public static ContractValidationResult<IqsKineticsDataPack> TryLoadEmbeddedCandu6()
         {
-            Assembly assembly = typeof(IqsKineticsDataPackV1).Assembly;
+            Assembly assembly = typeof(IqsKineticsDataPack).Assembly;
             using (Stream? stream = assembly.GetManifestResourceStream(EmbeddedResourceName))
             {
                 if (stream == null)
@@ -176,7 +176,7 @@ namespace ReactorSim.Core
             }
         }
 
-        public static ContractValidationResult<IqsKineticsDataPackV1> TryLoadJson(string json)
+        public static ContractValidationResult<IqsKineticsDataPack> TryLoadJson(string json)
         {
             if (string.IsNullOrWhiteSpace(json))
             {
@@ -339,23 +339,23 @@ namespace ReactorSim.Core
             }
 
             Digest32 contentDigest = new Digest32(
-                Phase5CanonicalBytesV1.Sha256(Encoding.UTF8.GetBytes(json)));
+                CanonicalStateEncoding.Sha256(Encoding.UTF8.GetBytes(json)));
             Digest32 topologyDigest = new Digest32(
-                Phase5CanonicalBytesV1.Sha256(
-                    Encoding.UTF8.GetBytes(Candu6CoreTopologyFactoryV1.GetTopologyIdentity())));
+                CanonicalStateEncoding.Sha256(
+                    Encoding.UTF8.GetBytes(Candu6CoreTopologyFactory.GetTopologyIdentity())));
 
-            return ContractValidationResult<IqsKineticsDataPackV1>.Valid(
-                new IqsKineticsDataPackV1(
+            return ContractValidationResult<IqsKineticsDataPack>.Valid(
+                new IqsKineticsDataPack(
                     dto.DataPackVersion!,
                     dto.SourceIdentity ?? dto.DataPackVersion!,
                     dto.EvidenceClass!,
                     dto.SourceProvenance!,
                     dto.ModelId!,
                     dto.SolverId!,
-                    dto.FormulationId ?? AdiabaticKineticsIdentityV1.FormulationId,
-                    dto.ShapeMethodId ?? AdiabaticKineticsIdentityV1.ShapeMethodId,
-                    dto.AmplitudeMethodId ?? AdiabaticKineticsIdentityV1.AmplitudeMethodId,
-                    AdiabaticKineticsIdentityV1.ReactivityMethodId,
+                    dto.FormulationId ?? AdiabaticKineticsIdentity.FormulationId,
+                    dto.ShapeMethodId ?? AdiabaticKineticsIdentity.ShapeMethodId,
+                    dto.AmplitudeMethodId ?? AdiabaticKineticsIdentity.AmplitudeMethodId,
+                    AdiabaticKineticsIdentity.ReactivityMethodId,
                     dto.EnergyGroupOrder!,
                     groupFamilies,
                     delayedGroupOrder,
@@ -549,14 +549,14 @@ namespace ReactorSim.Core
             }
 
             if ((dto.FormulationIdSpecified &&
-                 !string.Equals(dto.FormulationId, AdiabaticKineticsIdentityV1.FormulationId, StringComparison.Ordinal)) ||
+                 !string.Equals(dto.FormulationId, AdiabaticKineticsIdentity.FormulationId, StringComparison.Ordinal)) ||
                 (dto.ShapeMethodIdSpecified &&
-                 !string.Equals(dto.ShapeMethodId, AdiabaticKineticsIdentityV1.ShapeMethodId, StringComparison.Ordinal)) ||
+                 !string.Equals(dto.ShapeMethodId, AdiabaticKineticsIdentity.ShapeMethodId, StringComparison.Ordinal)) ||
                 (dto.AmplitudeMethodIdSpecified &&
-                 !string.Equals(dto.AmplitudeMethodId, AdiabaticKineticsIdentityV1.AmplitudeMethodId, StringComparison.Ordinal)) ||
+                 !string.Equals(dto.AmplitudeMethodId, AdiabaticKineticsIdentity.AmplitudeMethodId, StringComparison.Ordinal)) ||
                 (dto.ReactivityMethodIdSpecified &&
-                 !string.Equals(dto.ReactivityMethodId, AdiabaticKineticsIdentityV1.ReactivityMethodId, StringComparison.Ordinal) &&
-                 !string.Equals(dto.ReactivityMethodId, AdiabaticKineticsIdentityV1.LegacyReactivityMethodId, StringComparison.Ordinal)))
+                 !string.Equals(dto.ReactivityMethodId, AdiabaticKineticsIdentity.ReactivityMethodId, StringComparison.Ordinal) &&
+                 !string.Equals(dto.ReactivityMethodId, AdiabaticKineticsIdentity.LegacyReactivityMethodId, StringComparison.Ordinal)))
             {
                 return ContractValidationResult<bool>.Invalid(
                     "IqsDataPack.Formulation.Unsupported",
@@ -590,9 +590,9 @@ namespace ReactorSim.Core
             return values.All(IsFinitePositive);
         }
 
-        private static ContractValidationResult<IqsKineticsDataPackV1> Invalid(string code, string path, string message)
+        private static ContractValidationResult<IqsKineticsDataPack> Invalid(string code, string path, string message)
         {
-            return ContractValidationResult<IqsKineticsDataPackV1>.Invalid(code, path, message);
+            return ContractValidationResult<IqsKineticsDataPack>.Invalid(code, path, message);
         }
 
         private sealed class IqsPackDto

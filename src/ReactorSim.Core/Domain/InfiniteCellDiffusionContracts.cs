@@ -8,7 +8,7 @@ namespace ReactorSim.Core
     /// a replacement for the finite-core transport or depletion calculation.
     /// Group 1 is fast and group 2 is thermal, matching the full-core pack.
     /// </summary>
-    public sealed class InfiniteCellDiffusionModelV1
+    public sealed class InfiniteCellDiffusionModel
     {
         public const string ModelId = "infinite-cell-two-group-diffusion-v1";
         public const string BoundaryConditionId = "infinite-no-leakage-v1";
@@ -16,13 +16,13 @@ namespace ReactorSim.Core
         public const double SecondsPerDay = 86400.0;
         public const double GramsPerKilogram = 1000.0;
 
-        private readonly BurnupCoefficientValuesV1 _coefficients;
+        private readonly BurnupCoefficientValues _coefficients;
         private readonly double _specificPowerWattsPerGramHm;
         private readonly double _heavyMetalMassKg;
         private readonly double _dischargeBurnupMwDayPerT;
 
-        private InfiniteCellDiffusionModelV1(
-            BurnupCoefficientValuesV1 coefficients,
+        private InfiniteCellDiffusionModel(
+            BurnupCoefficientValues coefficients,
             double specificPowerWattsPerGramHm,
             double heavyMetalMassKg,
             double dischargeBurnupMwDayPerT)
@@ -33,7 +33,7 @@ namespace ReactorSim.Core
             _dischargeBurnupMwDayPerT = dischargeBurnupMwDayPerT;
         }
 
-        public BurnupCoefficientValuesV1 Coefficients
+        public BurnupCoefficientValues Coefficients
         {
             get { return _coefficients; }
         }
@@ -53,8 +53,8 @@ namespace ReactorSim.Core
             get { return _dischargeBurnupMwDayPerT; }
         }
 
-        public static ContractValidationResult<InfiniteCellDiffusionModelV1> TryCreate(
-            BurnupCoefficientValuesV1 coefficients,
+        public static ContractValidationResult<InfiniteCellDiffusionModel> TryCreate(
+            BurnupCoefficientValues coefficients,
             double specificPowerWattsPerGramHm,
             double heavyMetalMassKg,
             double dischargeBurnupMwDayPerT)
@@ -112,15 +112,15 @@ namespace ReactorSim.Core
                     "The no-leakage thermal absorption must be finite and strictly positive.");
             }
 
-            return ContractValidationResult<InfiniteCellDiffusionModelV1>.Valid(
-                new InfiniteCellDiffusionModelV1(
+            return ContractValidationResult<InfiniteCellDiffusionModel>.Valid(
+                new InfiniteCellDiffusionModel(
                     coefficients,
                     specificPowerWattsPerGramHm,
                     heavyMetalMassKg,
                     dischargeBurnupMwDayPerT));
         }
 
-        public ContractValidationResult<InfiniteCellDiffusionResultV1> TrySolve()
+        public ContractValidationResult<InfiniteCellDiffusionResult> TrySolve()
         {
             double fastRemoval = _coefficients.AbsorptionGroup1PerM +
                                   _coefficients.DownscatterGroup1To2PerM;
@@ -143,7 +143,7 @@ namespace ReactorSim.Core
                 !ContractValidation.IsFinite(infiniteMultiplicationFactor) ||
                 infiniteMultiplicationFactor <= 0.0)
             {
-                return ContractValidationResult<InfiniteCellDiffusionResultV1>.Invalid(
+                return ContractValidationResult<InfiniteCellDiffusionResult>.Invalid(
                     "InfiniteCellDiffusion.Solve.Invalid",
                     "coefficients",
                     "The homogeneous two-group eigenproblem produced an invalid source response.");
@@ -158,7 +158,7 @@ namespace ReactorSim.Core
                 !ContractValidation.IsFinite(shapeScale) ||
                 shapeScale <= 0.0)
             {
-                return ContractValidationResult<InfiniteCellDiffusionResultV1>.Invalid(
+                return ContractValidationResult<InfiniteCellDiffusionResult>.Invalid(
                     "InfiniteCellDiffusion.Solve.ResultInvalid",
                     "result",
                     "The homogeneous two-group eigenproblem produced an invalid result.");
@@ -179,7 +179,7 @@ namespace ReactorSim.Core
                 !ContractValidation.IsFinite(neutronProductionPerUnitFluxPerM) ||
                 neutronProductionPerUnitFluxPerM <= 0.0)
             {
-                return ContractValidationResult<InfiniteCellDiffusionResultV1>.Invalid(
+                return ContractValidationResult<InfiniteCellDiffusionResult>.Invalid(
                     "InfiniteCellDiffusion.Solve.ShapeInvalid",
                     "result.flux_shape",
                     "The homogeneous two-group flux shape and reaction rates must be finite and positive.");
@@ -204,14 +204,14 @@ namespace ReactorSim.Core
                 residenceTimeSeconds <= 0.0 ||
                 residenceTimeDays <= 0.0)
             {
-                return ContractValidationResult<InfiniteCellDiffusionResultV1>.Invalid(
+                return ContractValidationResult<InfiniteCellDiffusionResult>.Invalid(
                     "InfiniteCellDiffusion.Burnup.ResultInvalid",
                     "result",
                     "The specific-power burnup conversion produced an invalid result.");
             }
 
-            return ContractValidationResult<InfiniteCellDiffusionResultV1>.Valid(
-                new InfiniteCellDiffusionResultV1(
+            return ContractValidationResult<InfiniteCellDiffusionResult>.Valid(
+                new InfiniteCellDiffusionResult(
                     ModelId,
                     BoundaryConditionId,
                     _coefficients,
@@ -231,12 +231,12 @@ namespace ReactorSim.Core
                     residenceTimeDays));
         }
 
-        private static ContractValidationResult<InfiniteCellDiffusionModelV1> Invalid(
+        private static ContractValidationResult<InfiniteCellDiffusionModel> Invalid(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<InfiniteCellDiffusionModelV1>.Invalid(
+            return ContractValidationResult<InfiniteCellDiffusionModel>.Invalid(
                 code,
                 path,
                 message);
@@ -247,12 +247,12 @@ namespace ReactorSim.Core
     /// Auditable result of the homogeneous two-group infinite-cell solve and
     /// the associated constant-specific-power burnup conversion.
     /// </summary>
-    public sealed class InfiniteCellDiffusionResultV1
+    public sealed class InfiniteCellDiffusionResult
     {
-        internal InfiniteCellDiffusionResultV1(
+        internal InfiniteCellDiffusionResult(
             string modelId,
             string boundaryConditionId,
-            BurnupCoefficientValuesV1 coefficients,
+            BurnupCoefficientValues coefficients,
             double group1FluxShape,
             double group2FluxShape,
             double fissionRatePerUnitFluxPerM,
@@ -291,7 +291,7 @@ namespace ReactorSim.Core
 
         public string BoundaryConditionId { get; }
 
-        public BurnupCoefficientValuesV1 Coefficients { get; }
+        public BurnupCoefficientValues Coefficients { get; }
 
         public double Group1FluxShape { get; }
 

@@ -12,7 +12,7 @@ namespace ReactorSim.Core
     /// so a future offline data pack can replace them without changing the
     /// solver or Game transaction boundary.
     /// </summary>
-    public static class PracticeLiquidZoneRrsIdentityV1
+    public static class PracticeLiquidZoneRrsIdentity
     {
         public const uint CurrentSchemaVersion = 1;
         public const uint LogicalZoneCount = 14;
@@ -22,8 +22,8 @@ namespace ReactorSim.Core
         public const double InitialFillFraction = 0.5;
         public const double AbsorptionReferenceFillFraction = 0.0;
         public const double CalibratedTotalZoneWorthMk = 7.0;
-        public const double Group1AbsorptionPerMPerFillFraction = 0.00568902015707359;
-        public const double Group2AbsorptionPerMPerFillFraction = 0.05689020157073589;
+        public const double Group1AbsorptionPerMPerFillFraction = 0.005808489580372135;
+        public const double Group2AbsorptionPerMPerFillFraction = 0.05808489580372134;
         public const int ResponseVariableCount = (int)LogicalZoneCount;
         public const int ResponseOutputCount = ResponseVariableCount + 1;
         public const double ResponseGroup1AbsorptionWeight = 0.65;
@@ -61,17 +61,17 @@ namespace ReactorSim.Core
     /// practice liquid zones. Weights are full-water absorption deltas in m^-1.
     /// Static masks scale linearly with fill; tube cells use WaterColumn overlap.
     /// </summary>
-    public sealed class PracticeLiquidZoneRrsNodeBindingV1
+    public sealed class PracticeLiquidZoneRrsNodeBinding
     {
-        public PracticeLiquidZoneRrsNodeBindingV1(
+        public PracticeLiquidZoneRrsNodeBinding(
             NodeKey node,
             uint logicalZoneId,
             double group1AbsorptionPerMPerFillFraction,
             double group2AbsorptionPerMPerFillFraction,
             uint? absorberZoneId = null,
-            PracticeLiquidZoneWaterColumnV1? waterColumn = null)
+            PracticeLiquidZoneWaterColumn? waterColumn = null)
         {
-            if (logicalZoneId >= PracticeLiquidZoneRrsIdentityV1.LogicalZoneCount)
+            if (logicalZoneId >= PracticeLiquidZoneRrsIdentity.LogicalZoneCount)
             {
                 throw new ArgumentOutOfRangeException(nameof(logicalZoneId));
             }
@@ -87,7 +87,7 @@ namespace ReactorSim.Core
             Node = node;
             LogicalZoneId = logicalZoneId;
             AbsorberZoneId = absorberZoneId ?? logicalZoneId;
-            if (AbsorberZoneId >= PracticeLiquidZoneRrsIdentityV1.LogicalZoneCount)
+            if (AbsorberZoneId >= PracticeLiquidZoneRrsIdentity.LogicalZoneCount)
                 throw new ArgumentOutOfRangeException(nameof(absorberZoneId));
             Group1AbsorptionPerMPerFillFraction = group1AbsorptionPerMPerFillFraction;
             Group2AbsorptionPerMPerFillFraction = group2AbsorptionPerMPerFillFraction;
@@ -95,7 +95,7 @@ namespace ReactorSim.Core
         }
 
         public NodeKey Node { get; }
-        public PracticeLiquidZoneWaterColumnV1? WaterColumn { get; }
+        public PracticeLiquidZoneWaterColumn? WaterColumn { get; }
 
         public uint LogicalZoneId { get; }
         /// <summary>Fill compartment driving absorption at this node; independent of its measured power region.</summary>
@@ -120,27 +120,27 @@ namespace ReactorSim.Core
     /// Region boundaries are discretized onto the game's 22 by 22 lattice;
     /// absorption weights remain project-authored approximations.
     /// </summary>
-    public sealed class PracticeLiquidZoneRrsMappingV1
+    public sealed class PracticeLiquidZoneRrsMapping
     {
-        private readonly ReadOnlyCollection<PracticeLiquidZoneRrsNodeBindingV1> _nodes;
-        private readonly Dictionary<NodeKey, PracticeLiquidZoneRrsNodeBindingV1> _byNode;
+        private readonly ReadOnlyCollection<PracticeLiquidZoneRrsNodeBinding> _nodes;
+        private readonly Dictionary<NodeKey, PracticeLiquidZoneRrsNodeBinding> _byNode;
         private readonly ReadOnlyCollection<IReadOnlyList<int>> _nodeIndicesByZone;
         private readonly string _mappingIdentity;
         private readonly string _provenance;
 
-        private PracticeLiquidZoneRrsMappingV1(
-            IEnumerable<PracticeLiquidZoneRrsNodeBindingV1> nodes,
+        private PracticeLiquidZoneRrsMapping(
+            IEnumerable<PracticeLiquidZoneRrsNodeBinding> nodes,
             IEnumerable<IReadOnlyList<int>> nodeIndicesByZone,
             Digest32 mappingDigest)
         {
-            _nodes = new ReadOnlyCollection<PracticeLiquidZoneRrsNodeBindingV1>(nodes.ToArray());
+            _nodes = new ReadOnlyCollection<PracticeLiquidZoneRrsNodeBinding>(nodes.ToArray());
             _byNode = _nodes.ToDictionary(node => node.Node, node => node);
             _nodeIndicesByZone = new ReadOnlyCollection<IReadOnlyList<int>>(
                 nodeIndicesByZone
                     .Select(indices => (IReadOnlyList<int>)new ReadOnlyCollection<int>(indices.ToArray()))
                     .ToArray());
-            _mappingIdentity = PracticeLiquidZoneRrsIdentityV1.MappingIdentity;
-            _provenance = PracticeLiquidZoneRrsIdentityV1.Provenance;
+            _mappingIdentity = PracticeLiquidZoneRrsIdentity.MappingIdentity;
+            _provenance = PracticeLiquidZoneRrsIdentity.Provenance;
             MappingDigest = mappingDigest;
         }
 
@@ -154,7 +154,7 @@ namespace ReactorSim.Core
             get { return _provenance; }
         }
 
-        public IReadOnlyList<PracticeLiquidZoneRrsNodeBindingV1> Nodes
+        public IReadOnlyList<PracticeLiquidZoneRrsNodeBinding> Nodes
         {
             get { return _nodes; }
         }
@@ -171,20 +171,20 @@ namespace ReactorSim.Core
             get { return _nodeIndicesByZone; }
         }
 
-        public static ContractValidationResult<PracticeLiquidZoneRrsMappingV1> TryCreateCandu6(
-            double group1Strength = PracticeLiquidZoneRrsIdentityV1.Group1AbsorptionPerMPerFillFraction,
-            double group2Strength = PracticeLiquidZoneRrsIdentityV1.Group2AbsorptionPerMPerFillFraction)
+        public static ContractValidationResult<PracticeLiquidZoneRrsMapping> TryCreateCandu6(
+            double group1Strength = PracticeLiquidZoneRrsIdentity.Group1AbsorptionPerMPerFillFraction,
+            double group2Strength = PracticeLiquidZoneRrsIdentity.Group2AbsorptionPerMPerFillFraction)
         {
             if (!ContractValidation.IsFinite(group1Strength) || !ContractValidation.IsFinite(group2Strength) ||
                 group1Strength < 0 || group2Strength < 0)
                 return Invalid("PracticeLiquidZoneRrs.Absorption.Invalid", "strength", "Tube absorption strengths must be finite and nonnegative.");
             if (group1Strength == 0) group1Strength = 0;
             if (group2Strength == 0) group2Strength = 0;
-            var nodes = new List<PracticeLiquidZoneRrsNodeBindingV1>(
-                checked((int)PracticeLiquidZoneRrsIdentityV1.NodeCount));
-            for (uint channel = 0; channel < PracticeLiquidZoneRrsIdentityV1.ChannelCount; channel++)
+            var nodes = new List<PracticeLiquidZoneRrsNodeBinding>(
+                checked((int)PracticeLiquidZoneRrsIdentity.NodeCount));
+            for (uint channel = 0; channel < PracticeLiquidZoneRrsIdentity.ChannelCount; channel++)
             {
-                Candu6GridPositionV1 position = Candu6CoreTopologyFactoryV1.GetPosition(channel);
+                Candu6GridPosition position = Candu6CoreTopologyFactory.GetPosition(channel);
                 // Display rows run top to bottom. Plant zones 1..7 are
                 // lower-left, upper-left, lower-centre, centre, upper-centre,
                 // lower-right, upper-right; zones 8..14 repeat axially.
@@ -195,17 +195,17 @@ namespace ReactorSim.Core
                         : position.DisplayRow < 8 ? 4U
                             : position.DisplayRow < 14 ? 3U : 2U;
                 for (uint bundlePosition = 0;
-                     bundlePosition < PracticeLiquidZoneRrsIdentityV1.BundlePositionCount;
+                     bundlePosition < PracticeLiquidZoneRrsIdentity.BundlePositionCount;
                      bundlePosition++)
                 {
                     uint axialHalf = bundlePosition <
-                        PracticeLiquidZoneRrsIdentityV1.BundlePositionCount / 2U
+                        PracticeLiquidZoneRrsIdentity.BundlePositionCount / 2U
                         ? 0U
                         : 1U;
                     uint zone = checked(axialHalf * 7U + faceZone);
                     var node = new NodeKey(new ChannelId(channel), new BundlePosition(bundlePosition));
-                    var tube = PracticeLiquidZoneTubesV1.Binding(node);
-                    nodes.Add(new PracticeLiquidZoneRrsNodeBindingV1(
+                    var tube = PracticeLiquidZoneTubes.Binding(node);
+                    nodes.Add(new PracticeLiquidZoneRrsNodeBinding(
                         node,
                         zone,
                         group1Strength * tube.Fraction,
@@ -218,8 +218,8 @@ namespace ReactorSim.Core
             return TryCreate(nodes);
         }
 
-        public static ContractValidationResult<PracticeLiquidZoneRrsMappingV1> TryCreate(
-            IEnumerable<PracticeLiquidZoneRrsNodeBindingV1> nodes)
+        public static ContractValidationResult<PracticeLiquidZoneRrsMapping> TryCreate(
+            IEnumerable<PracticeLiquidZoneRrsNodeBinding> nodes)
         {
             if (nodes == null)
             {
@@ -229,8 +229,8 @@ namespace ReactorSim.Core
                     "The practice RRS requires a complete node mapping.");
             }
 
-            PracticeLiquidZoneRrsNodeBindingV1[] records = nodes.ToArray();
-            if (records.Length != (int)PracticeLiquidZoneRrsIdentityV1.NodeCount)
+            PracticeLiquidZoneRrsNodeBinding[] records = nodes.ToArray();
+            if (records.Length != (int)PracticeLiquidZoneRrsIdentity.NodeCount)
             {
                 return Invalid(
                     "PracticeLiquidZoneRrs.Mapping.NodeCount.Invalid",
@@ -238,15 +238,15 @@ namespace ReactorSim.Core
                     "The practice RRS mapping must contain exactly 380 by 12 node bindings.");
             }
 
-            PracticeLiquidZoneRrsNodeBindingV1[] canonical = records
+            PracticeLiquidZoneRrsNodeBinding[] canonical = records
                 .OrderBy(node => node.Node)
                 .ToArray();
-            var expectedZoneCounts = new int[PracticeLiquidZoneRrsIdentityV1.LogicalZoneCount];
+            var expectedZoneCounts = new int[PracticeLiquidZoneRrsIdentity.LogicalZoneCount];
             for (int index = 0; index < canonical.Length; index++)
             {
-                PracticeLiquidZoneRrsNodeBindingV1 node = canonical[index];
-                if (node.Node.ChannelId.Value >= PracticeLiquidZoneRrsIdentityV1.ChannelCount ||
-                    node.Node.Position.Value >= PracticeLiquidZoneRrsIdentityV1.BundlePositionCount)
+                PracticeLiquidZoneRrsNodeBinding node = canonical[index];
+                if (node.Node.ChannelId.Value >= PracticeLiquidZoneRrsIdentity.ChannelCount ||
+                    node.Node.Position.Value >= PracticeLiquidZoneRrsIdentity.BundlePositionCount)
                 {
                     return Invalid(
                         "PracticeLiquidZoneRrs.Mapping.Node.OutOfRange",
@@ -263,8 +263,8 @@ namespace ReactorSim.Core
                 }
 
                 NodeKey expected = new NodeKey(
-                    new ChannelId((uint)(index / (int)PracticeLiquidZoneRrsIdentityV1.BundlePositionCount)),
-                    new BundlePosition((uint)(index % (int)PracticeLiquidZoneRrsIdentityV1.BundlePositionCount)));
+                    new ChannelId((uint)(index / (int)PracticeLiquidZoneRrsIdentity.BundlePositionCount)),
+                    new BundlePosition((uint)(index % (int)PracticeLiquidZoneRrsIdentity.BundlePositionCount)));
                 if (node.Node != expected)
                 {
                     return Invalid(
@@ -287,7 +287,7 @@ namespace ReactorSim.Core
                 }
             }
 
-            var indicesByZone = new List<int>[PracticeLiquidZoneRrsIdentityV1.LogicalZoneCount];
+            var indicesByZone = new List<int>[PracticeLiquidZoneRrsIdentity.LogicalZoneCount];
             for (int zone = 0; zone < indicesByZone.Length; zone++)
             {
                 indicesByZone[zone] = new List<int>(expectedZoneCounts[zone]);
@@ -298,55 +298,55 @@ namespace ReactorSim.Core
                 indicesByZone[(int)canonical[index].LogicalZoneId].Add(index);
             }
 
-            Digest32 digest = new Digest32(Phase5CanonicalBytesV1.HashBody(
+            Digest32 digest = new Digest32(CanonicalStateEncoding.HashBody(
                 "CANDU-PRACTICE-LIQUID-ZONE-MAP-V1",
                 writer =>
                 {
-                    Phase5CanonicalBytesV1.WriteUInt32(
+                    CanonicalStateEncoding.WriteUInt32(
                         writer,
-                        PracticeLiquidZoneRrsIdentityV1.CurrentSchemaVersion);
-                    Phase5CanonicalBytesV1.WriteString(
+                        PracticeLiquidZoneRrsIdentity.CurrentSchemaVersion);
+                    CanonicalStateEncoding.WriteString(
                         writer,
-                        PracticeLiquidZoneRrsIdentityV1.MappingIdentity);
-                    Phase5CanonicalBytesV1.WriteString(
+                        PracticeLiquidZoneRrsIdentity.MappingIdentity);
+                    CanonicalStateEncoding.WriteString(
                         writer,
-                        PracticeLiquidZoneRrsIdentityV1.Provenance);
-                    Phase5CanonicalBytesV1.WriteUInt32(
+                        PracticeLiquidZoneRrsIdentity.Provenance);
+                    CanonicalStateEncoding.WriteUInt32(
                         writer,
-                        PracticeLiquidZoneRrsIdentityV1.LogicalZoneCount);
-                    Phase5CanonicalBytesV1.WriteUInt32(
+                        PracticeLiquidZoneRrsIdentity.LogicalZoneCount);
+                    CanonicalStateEncoding.WriteUInt32(
                         writer,
                         checked((uint)canonical.Length));
-                    foreach (PracticeLiquidZoneRrsNodeBindingV1 node in canonical)
+                    foreach (PracticeLiquidZoneRrsNodeBinding node in canonical)
                     {
-                        Phase5CanonicalBytesV1.WriteUInt32(writer, node.Node.ChannelId.Value);
-                        Phase5CanonicalBytesV1.WriteUInt32(writer, node.Node.Position.Value);
-                        Phase5CanonicalBytesV1.WriteUInt32(writer, node.LogicalZoneId);
-                        Phase5CanonicalBytesV1.WriteUInt32(writer, node.AbsorberZoneId);
-                        Phase5CanonicalBytesV1.WriteDouble(
+                        CanonicalStateEncoding.WriteUInt32(writer, node.Node.ChannelId.Value);
+                        CanonicalStateEncoding.WriteUInt32(writer, node.Node.Position.Value);
+                        CanonicalStateEncoding.WriteUInt32(writer, node.LogicalZoneId);
+                        CanonicalStateEncoding.WriteUInt32(writer, node.AbsorberZoneId);
+                        CanonicalStateEncoding.WriteDouble(
                             writer,
                             node.Group1AbsorptionPerMPerFillFraction);
-                        Phase5CanonicalBytesV1.WriteDouble(
+                        CanonicalStateEncoding.WriteDouble(
                             writer,
                             node.Group2AbsorptionPerMPerFillFraction);
-                        Phase5CanonicalBytesV1.WriteUInt32(writer, node.WaterColumn == null ? 0U : 1U);
+                        CanonicalStateEncoding.WriteUInt32(writer, node.WaterColumn == null ? 0U : 1U);
                         if (node.WaterColumn != null)
                         {
-                            Phase5CanonicalBytesV1.WriteDouble(writer, node.WaterColumn.BottomM);
-                            Phase5CanonicalBytesV1.WriteDouble(writer, node.WaterColumn.TopM);
-                            Phase5CanonicalBytesV1.WriteDouble(writer, node.WaterColumn.CellBottomM);
-                            Phase5CanonicalBytesV1.WriteDouble(writer, node.WaterColumn.CellTopM);
+                            CanonicalStateEncoding.WriteDouble(writer, node.WaterColumn.BottomM);
+                            CanonicalStateEncoding.WriteDouble(writer, node.WaterColumn.TopM);
+                            CanonicalStateEncoding.WriteDouble(writer, node.WaterColumn.CellBottomM);
+                            CanonicalStateEncoding.WriteDouble(writer, node.WaterColumn.CellTopM);
                         }
                     }
                 }));
 
-            return ContractValidationResult<PracticeLiquidZoneRrsMappingV1>.Valid(
-                new PracticeLiquidZoneRrsMappingV1(canonical, indicesByZone, digest));
+            return ContractValidationResult<PracticeLiquidZoneRrsMapping>.Valid(
+                new PracticeLiquidZoneRrsMapping(canonical, indicesByZone, digest));
         }
 
         public uint GetLogicalZoneId(NodeKey node)
         {
-            if (!_byNode.TryGetValue(node, out PracticeLiquidZoneRrsNodeBindingV1 binding))
+            if (!_byNode.TryGetValue(node, out PracticeLiquidZoneRrsNodeBinding binding))
             {
                 throw new KeyNotFoundException("The node is not present in the practice RRS mapping.");
             }
@@ -354,7 +354,7 @@ namespace ReactorSim.Core
             return binding.LogicalZoneId;
         }
 
-        public PracticeLiquidZoneRrsNodeBindingV1 GetNodeBinding(int nodeIndex)
+        public PracticeLiquidZoneRrsNodeBinding GetNodeBinding(int nodeIndex)
         {
             if (nodeIndex < 0 || nodeIndex >= _nodes.Count)
             {
@@ -364,35 +364,35 @@ namespace ReactorSim.Core
             return _nodes[nodeIndex];
         }
 
-        public ContractValidationResult<StaticAbsorptionOverlayV1> TryBuildOverlay(
+        public ContractValidationResult<StaticAbsorptionOverlay> TryBuildOverlay(
             IReadOnlyList<double> zoneFills)
         {
-            if (zoneFills == null || zoneFills.Count != (int)PracticeLiquidZoneRrsIdentityV1.LogicalZoneCount)
+            if (zoneFills == null || zoneFills.Count != (int)PracticeLiquidZoneRrsIdentity.LogicalZoneCount)
             {
-                return ContractValidationResult<StaticAbsorptionOverlayV1>.Invalid(
+                return ContractValidationResult<StaticAbsorptionOverlay>.Invalid(
                     "PracticeLiquidZoneRrs.Fill.CountMismatch",
                     "zone_fills",
                     "A practice RRS overlay requires exactly fourteen zone fills.");
             }
 
             if (zoneFills.Any(fill => !IsCanonicalFraction(fill)))
-                return ContractValidationResult<StaticAbsorptionOverlayV1>.Invalid(
+                return ContractValidationResult<StaticAbsorptionOverlay>.Invalid(
                     "PracticeLiquidZoneRrs.Fill.Invalid", "zone_fills",
                     "Every practice RRS zone fill must be finite and within [0,1].");
-            var entries = new List<StaticAbsorptionOverlayEntryV1>(_nodes.Count);
+            var entries = new List<StaticAbsorptionOverlayEntry>(_nodes.Count);
             for (int nodeIndex = 0; nodeIndex < _nodes.Count; nodeIndex++)
             {
-                PracticeLiquidZoneRrsNodeBindingV1 binding = _nodes[nodeIndex];
+                PracticeLiquidZoneRrsNodeBinding binding = _nodes[nodeIndex];
                 double fill = zoneFills[(int)binding.AbsorberZoneId];
                 if (!IsCanonicalFraction(fill))
                 {
-                    return ContractValidationResult<StaticAbsorptionOverlayV1>.Invalid(
+                    return ContractValidationResult<StaticAbsorptionOverlay>.Invalid(
                         "PracticeLiquidZoneRrs.Fill.Invalid",
                         "zone_fills[" + binding.LogicalZoneId.ToString(System.Globalization.CultureInfo.InvariantCulture) + "]",
                         "Every practice RRS zone fill must be finite and within [0,1].");
                 }
 
-                double deltaFill = fill - PracticeLiquidZoneRrsIdentityV1.AbsorptionReferenceFillFraction;
+                double deltaFill = fill - PracticeLiquidZoneRrsIdentity.AbsorptionReferenceFillFraction;
                 if (binding.WaterColumn != null) deltaFill = binding.WaterColumn.FilledOverlapFraction(fill);
                 double group1 = deltaFill * binding.Group1AbsorptionPerMPerFillFraction;
                 double group2 = deltaFill * binding.Group2AbsorptionPerMPerFillFraction;
@@ -401,17 +401,17 @@ namespace ReactorSim.Core
                 if (group2 == 0) group2 = 0;
                 if (!IsCanonicalFinite(group1) || !IsCanonicalFinite(group2))
                 {
-                    return ContractValidationResult<StaticAbsorptionOverlayV1>.Invalid(
+                    return ContractValidationResult<StaticAbsorptionOverlay>.Invalid(
                         "PracticeLiquidZoneRrs.Overlay.NonFinite",
                         ContractValidation.NodePath(binding.Node, ".delta_absorption_m_inverse"),
                         "Practice RRS fill conversion must remain finite and canonical.");
                 }
 
-                entries.Add(new StaticAbsorptionOverlayEntryV1(binding.Node, group1, group2));
+                entries.Add(new StaticAbsorptionOverlayEntry(binding.Node, group1, group2));
             }
 
-            return StaticAbsorptionOverlayV1.TryCreate(
-                PracticeLiquidZoneRrsIdentityV1.OverlayIdentity,
+            return StaticAbsorptionOverlay.TryCreate(
+                PracticeLiquidZoneRrsIdentity.OverlayIdentity,
                 entries);
         }
 
@@ -438,12 +438,12 @@ namespace ReactorSim.Core
             return builder.ToString();
         }
 
-        private static ContractValidationResult<PracticeLiquidZoneRrsMappingV1> Invalid(
+        private static ContractValidationResult<PracticeLiquidZoneRrsMapping> Invalid(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<PracticeLiquidZoneRrsMappingV1>.Invalid(
+            return ContractValidationResult<PracticeLiquidZoneRrsMapping>.Invalid(
                 code,
                 path,
                 message);
@@ -460,7 +460,7 @@ namespace ReactorSim.Core
     /// surrogate, not a transient or a replacement for the authoritative
     /// full-core solve.
     /// </summary>
-    public sealed class PracticeLiquidZoneRrsResponseModelV1
+    public sealed class PracticeLiquidZoneRrsResponseModel
     {
         private readonly ReadOnlyCollection<double> _baselineZonalPowerFractions;
         private readonly ReadOnlyCollection<uint> _variableOrder;
@@ -468,7 +468,7 @@ namespace ReactorSim.Core
         private readonly ReadOnlyCollection<double> _residualWeights;
         private readonly ReadOnlyCollection<double> _commonModeReactivitySensitivities;
 
-        private PracticeLiquidZoneRrsResponseModelV1(
+        private PracticeLiquidZoneRrsResponseModel(
             IEnumerable<double> baselineZonalPowerFractions,
             IEnumerable<uint> variableOrder,
             IEnumerable<IEnumerable<double>> jacobian,
@@ -488,21 +488,21 @@ namespace ReactorSim.Core
             _commonModeReactivitySensitivities = new ReadOnlyCollection<double>(
                 commonModeReactivitySensitivities.ToArray());
             EffectiveAbsorptionPerMPerFillFraction = effectiveAbsorptionPerMPerFillFraction;
-            Identity = PracticeLiquidZoneRrsIdentityV1.ResponseModelIdentity;
+            Identity = PracticeLiquidZoneRrsIdentity.ResponseModelIdentity;
             Provenance = provenance;
-            Regularization = PracticeLiquidZoneRrsIdentityV1.ResponseRegularization;
-            ShapeSensitivityScale = PracticeLiquidZoneRrsIdentityV1.ResponseShapeSensitivityScale;
+            Regularization = PracticeLiquidZoneRrsIdentity.ResponseRegularization;
+            ShapeSensitivityScale = PracticeLiquidZoneRrsIdentity.ResponseShapeSensitivityScale;
             CommonModeReactivitySensitivityScale =
-                PracticeLiquidZoneRrsIdentityV1.ResponseCommonModeSensitivityScale;
+                PracticeLiquidZoneRrsIdentity.ResponseCommonModeSensitivityScale;
             ModelDigest = ComputeModelDigest();
         }
 
         public string Identity { get; }
 
-        internal PracticeLiquidZoneRrsResponseModelV1 WithBaselineFractions(
+        internal PracticeLiquidZoneRrsResponseModel WithBaselineFractions(
             IEnumerable<double> fractions)
         {
-            return new PracticeLiquidZoneRrsResponseModelV1(
+            return new PracticeLiquidZoneRrsResponseModel(
                 fractions, VariableOrder, Jacobian, ResidualWeights,
                 CommonModeReactivitySensitivities, EffectiveAbsorptionPerMPerFillFraction, Provenance);
         }
@@ -512,7 +512,7 @@ namespace ReactorSim.Core
         /// This uses the authoritative diffusion result, including spatial
         /// coupling, instead of repeating an inaccurate estimated command.
         /// </summary>
-        internal PracticeLiquidZoneRrsResponseModelV1 WithMeasuredResponse(
+        internal PracticeLiquidZoneRrsResponseModel WithMeasuredResponse(
             double[] fillMovement,
             double[] initialShapeErrors,
             double initialReactivity,
@@ -548,7 +548,7 @@ namespace ReactorSim.Core
                 }
             }
 
-            return new PracticeLiquidZoneRrsResponseModelV1(
+            return new PracticeLiquidZoneRrsResponseModel(
                 BaselineZonalPowerFractions,
                 VariableOrder,
                 rows,
@@ -664,27 +664,27 @@ namespace ReactorSim.Core
             get { return ModelDigest; }
         }
 
-        public static ContractValidationResult<PracticeLiquidZoneRrsResponseModelV1> TryCreate(
+        public static ContractValidationResult<PracticeLiquidZoneRrsResponseModel> TryCreate(
             IReadOnlyList<double> baselineZonalPowerFractions) =>
             TryCreate(baselineZonalPowerFractions, null, null);
 
-        internal static ContractValidationResult<PracticeLiquidZoneRrsResponseModelV1> TryCreate(
+        internal static ContractValidationResult<PracticeLiquidZoneRrsResponseModel> TryCreate(
             IReadOnlyList<double> baselineZonalPowerFractions,
-            FullCoreDiffusionDataPackV1? dataPack,
-            PracticeLiquidZoneRrsMappingV1? mapping)
+            FullCoreDiffusionDataPack? dataPack,
+            PracticeLiquidZoneRrsMapping? mapping)
         {
             if (baselineZonalPowerFractions == null)
             {
-                return ContractValidationResult<PracticeLiquidZoneRrsResponseModelV1>.Invalid(
+                return ContractValidationResult<PracticeLiquidZoneRrsResponseModel>.Invalid(
                     "PracticeLiquidZoneRrs.Response.Baseline.Missing",
                     "baseline_zonal_power_fractions",
                     "A practice RRS response model requires measured baseline zone fractions.");
             }
 
             if (baselineZonalPowerFractions.Count !=
-                PracticeLiquidZoneRrsIdentityV1.ResponseVariableCount)
+                PracticeLiquidZoneRrsIdentity.ResponseVariableCount)
             {
-                return ContractValidationResult<PracticeLiquidZoneRrsResponseModelV1>.Invalid(
+                return ContractValidationResult<PracticeLiquidZoneRrsResponseModel>.Invalid(
                     "PracticeLiquidZoneRrs.Response.Baseline.CountMismatch",
                     "baseline_zonal_power_fractions",
                     "A practice RRS response model requires exactly fourteen baseline zone fractions.");
@@ -696,7 +696,7 @@ namespace ReactorSim.Core
                 double fraction = baselineZonalPowerFractions[zone];
                 if (!IsCanonicalNonnegative(fraction))
                 {
-                    return ContractValidationResult<PracticeLiquidZoneRrsResponseModelV1>.Invalid(
+                    return ContractValidationResult<PracticeLiquidZoneRrsResponseModel>.Invalid(
                         "PracticeLiquidZoneRrs.Response.Baseline.Invalid",
                         "baseline_zonal_power_fractions[" +
                         zone.ToString(System.Globalization.CultureInfo.InvariantCulture) + "]",
@@ -708,14 +708,14 @@ namespace ReactorSim.Core
 
             if (!IsCanonicalPositive(totalFraction))
             {
-                return ContractValidationResult<PracticeLiquidZoneRrsResponseModelV1>.Invalid(
+                return ContractValidationResult<PracticeLiquidZoneRrsResponseModel>.Invalid(
                     "PracticeLiquidZoneRrs.Response.Baseline.Empty",
                     "baseline_zonal_power_fractions",
                     "A practice RRS response model requires a strictly positive baseline shape.");
             }
 
             var normalizedFractions = new double[
-                PracticeLiquidZoneRrsIdentityV1.ResponseVariableCount];
+                PracticeLiquidZoneRrsIdentity.ResponseVariableCount];
             for (int zone = 0; zone < normalizedFractions.Length; zone++)
             {
                 normalizedFractions[zone] = baselineZonalPowerFractions[zone] / totalFraction;
@@ -723,118 +723,118 @@ namespace ReactorSim.Core
 
             // Use the nominal pack's full-core response where the reference calibration applies.
             // Other packs and zone mappings start from a generic estimate and use measured secants.
-            bool calibrated = PracticeLiquidZoneReferenceResponseV1.AppliesTo(dataPack, mapping);
+            bool calibrated = PracticeLiquidZoneReferenceResponse.AppliesTo(dataPack, mapping);
             double effectiveAbsorption =
                 0.0017640042499876617 *
-                PracticeLiquidZoneRrsIdentityV1.ResponseGroup1AbsorptionWeight +
+                PracticeLiquidZoneRrsIdentity.ResponseGroup1AbsorptionWeight +
                 0.0007056016999950648 *
-                PracticeLiquidZoneRrsIdentityV1.ResponseGroup2AbsorptionWeight;
+                PracticeLiquidZoneRrsIdentity.ResponseGroup2AbsorptionWeight;
             if (!IsCanonicalPositive(effectiveAbsorption))
             {
-                return ContractValidationResult<PracticeLiquidZoneRrsResponseModelV1>.Invalid(
+                return ContractValidationResult<PracticeLiquidZoneRrsResponseModel>.Invalid(
                     "PracticeLiquidZoneRrs.Response.Absorption.Invalid",
                     "effective_absorption_m_inverse",
                     "The project-authored response absorption sensitivity must be finite and positive.");
             }
 
             var variableOrder = new uint[
-                PracticeLiquidZoneRrsIdentityV1.ResponseVariableCount];
+                PracticeLiquidZoneRrsIdentity.ResponseVariableCount];
             for (int variable = 0; variable < variableOrder.Length; variable++)
             {
                 variableOrder[variable] = checked((uint)variable);
             }
 
-            var jacobian = new double[PracticeLiquidZoneRrsIdentityV1.ResponseOutputCount][];
+            var jacobian = new double[PracticeLiquidZoneRrsIdentity.ResponseOutputCount][];
             for (int output = 0; output < jacobian.Length; output++)
             {
                 jacobian[output] = new double[
-                    PracticeLiquidZoneRrsIdentityV1.ResponseVariableCount];
+                    PracticeLiquidZoneRrsIdentity.ResponseVariableCount];
             }
 
             var commonModeSensitivities = new double[
-                PracticeLiquidZoneRrsIdentityV1.ResponseVariableCount];
+                PracticeLiquidZoneRrsIdentity.ResponseVariableCount];
             for (int variable = 0; variable < variableOrder.Length; variable++)
             {
                 double zoneFraction = normalizedFractions[variable];
                 double localPowerLeverage =
                     effectiveAbsorption *
-                    PracticeLiquidZoneRrsIdentityV1.ResponseShapeSensitivityScale *
+                    PracticeLiquidZoneRrsIdentity.ResponseShapeSensitivityScale *
                     zoneFraction;
                 for (int output = 0;
-                     output < PracticeLiquidZoneRrsIdentityV1.ResponseVariableCount;
+                     output < PracticeLiquidZoneRrsIdentity.ResponseVariableCount;
                      output++)
                 {
                     double conservationAwareContrast = output == variable
                         ? 1.0 - normalizedFractions[output]
                         : -normalizedFractions[output];
                     jacobian[output][variable] = calibrated
-                        ? PracticeLiquidZoneReferenceResponseV1.GetSensitivity(output, variable)
+                        ? PracticeLiquidZoneReferenceResponse.GetSensitivity(output, variable)
                         : localPowerLeverage * conservationAwareContrast;
                 }
 
                 double commonModeSensitivity = calibrated
-                    ? PracticeLiquidZoneReferenceResponseV1.GetSensitivity(variableOrder.Length, variable)
+                    ? PracticeLiquidZoneReferenceResponse.GetSensitivity(variableOrder.Length, variable)
                     : -effectiveAbsorption *
-                    PracticeLiquidZoneRrsIdentityV1.ResponseCommonModeSensitivityScale *
+                    PracticeLiquidZoneRrsIdentity.ResponseCommonModeSensitivityScale *
                     zoneFraction;
-                jacobian[PracticeLiquidZoneRrsIdentityV1.ResponseVariableCount][variable] =
+                jacobian[PracticeLiquidZoneRrsIdentity.ResponseVariableCount][variable] =
                     commonModeSensitivity;
                 commonModeSensitivities[variable] = commonModeSensitivity;
             }
 
-            var residualWeights = new double[PracticeLiquidZoneRrsIdentityV1.ResponseOutputCount];
+            var residualWeights = new double[PracticeLiquidZoneRrsIdentity.ResponseOutputCount];
             for (int output = 0;
-                 output < PracticeLiquidZoneRrsIdentityV1.ResponseVariableCount;
+                 output < PracticeLiquidZoneRrsIdentity.ResponseVariableCount;
                  output++)
             {
                 residualWeights[output] =
-                    PracticeLiquidZoneRrsIdentityV1.ResponseShapeResidualWeight;
+                    PracticeLiquidZoneRrsIdentity.ResponseShapeResidualWeight;
             }
 
-            residualWeights[PracticeLiquidZoneRrsIdentityV1.ResponseVariableCount] =
-                PracticeLiquidZoneRrsIdentityV1.ResponseCommonModeResidualWeight;
+            residualWeights[PracticeLiquidZoneRrsIdentity.ResponseVariableCount] =
+                PracticeLiquidZoneRrsIdentity.ResponseCommonModeResidualWeight;
 
-            return ContractValidationResult<PracticeLiquidZoneRrsResponseModelV1>.Valid(
-                new PracticeLiquidZoneRrsResponseModelV1(
+            return ContractValidationResult<PracticeLiquidZoneRrsResponseModel>.Valid(
+                new PracticeLiquidZoneRrsResponseModel(
                     normalizedFractions,
                     variableOrder,
                     jacobian,
                     residualWeights,
                     commonModeSensitivities,
                     effectiveAbsorption,
-                    calibrated ? PracticeLiquidZoneReferenceResponseV1.Provenance :
-                        PracticeLiquidZoneRrsIdentityV1.Provenance));
+                    calibrated ? PracticeLiquidZoneReferenceResponse.Provenance :
+                        PracticeLiquidZoneRrsIdentity.Provenance));
         }
 
         private Digest32 ComputeModelDigest()
         {
-            return new Digest32(Phase5CanonicalBytesV1.HashBody(
+            return new Digest32(CanonicalStateEncoding.HashBody(
                 "CANDU-PRACTICE-LIQUID-ZONE-RRS-RESPONSE-MODEL-V1",
                 writer =>
                 {
-                    Phase5CanonicalBytesV1.WriteString(writer, Identity);
-                    Phase5CanonicalBytesV1.WriteString(writer, Provenance);
-                    Phase5CanonicalBytesV1.WriteUInt32(
+                    CanonicalStateEncoding.WriteString(writer, Identity);
+                    CanonicalStateEncoding.WriteString(writer, Provenance);
+                    CanonicalStateEncoding.WriteUInt32(
                         writer,
                         checked((uint)VariableCount));
-                    Phase5CanonicalBytesV1.WriteUInt32(
+                    CanonicalStateEncoding.WriteUInt32(
                         writer,
                         checked((uint)OutputCount));
                     for (int index = 0; index < _variableOrder.Count; index++)
                     {
-                        Phase5CanonicalBytesV1.WriteUInt32(writer, _variableOrder[index]);
+                        CanonicalStateEncoding.WriteUInt32(writer, _variableOrder[index]);
                     }
 
                     WriteDoubles(writer, _baselineZonalPowerFractions);
                     WriteDoubles(writer, _residualWeights);
-                    Phase5CanonicalBytesV1.WriteDouble(
+                    CanonicalStateEncoding.WriteDouble(
                         writer,
                         EffectiveAbsorptionPerMPerFillFraction);
-                    Phase5CanonicalBytesV1.WriteDouble(writer, ShapeSensitivityScale);
-                    Phase5CanonicalBytesV1.WriteDouble(
+                    CanonicalStateEncoding.WriteDouble(writer, ShapeSensitivityScale);
+                    CanonicalStateEncoding.WriteDouble(
                         writer,
                         CommonModeReactivitySensitivityScale);
-                    Phase5CanonicalBytesV1.WriteDouble(writer, Regularization);
+                    CanonicalStateEncoding.WriteDouble(writer, Regularization);
                     for (int row = 0; row < _jacobian.Count; row++)
                     {
                         WriteDoubles(writer, _jacobian[row]);
@@ -846,10 +846,10 @@ namespace ReactorSim.Core
             System.IO.BinaryWriter writer,
             IReadOnlyList<double> values)
         {
-            Phase5CanonicalBytesV1.WriteUInt32(writer, checked((uint)values.Count));
+            CanonicalStateEncoding.WriteUInt32(writer, checked((uint)values.Count));
             for (int index = 0; index < values.Count; index++)
             {
-                Phase5CanonicalBytesV1.WriteDouble(writer, values[index]);
+                CanonicalStateEncoding.WriteDouble(writer, values[index]);
             }
         }
 
@@ -880,7 +880,7 @@ namespace ReactorSim.Core
     /// current measured zonal shape, bounded fills, and the last static
     /// controller result. No kinetics or time integration is represented.
     /// </summary>
-    public sealed partial class PracticeLiquidZoneRrsV1
+    public sealed partial class PracticeLiquidZoneRrs
     {
         private readonly ReadOnlyCollection<double> _zoneFills;
         private readonly ReadOnlyCollection<double> _referenceZonalPowerFractions;
@@ -891,14 +891,14 @@ namespace ReactorSim.Core
         private readonly string _controllerIdentity;
         private readonly string _cadenceIdentity;
 
-        private PracticeLiquidZoneRrsV1(
-            PracticeLiquidZoneRrsMappingV1 mapping,
+        private PracticeLiquidZoneRrs(
+            PracticeLiquidZoneRrsMapping mapping,
             IEnumerable<double> zoneFills,
             IEnumerable<double> referenceZonalPowerFractions,
             IEnumerable<double> targetZonalPowerFractions,
             IEnumerable<double> measuredZonalPowerFractions,
             IEnumerable<double> zonalShapeErrors,
-            StaticAbsorptionOverlayV1 absorptionOverlay,
+            StaticAbsorptionOverlay absorptionOverlay,
             double targetPowerWatts,
             double measuredPowerWatts,
             double coreReactivity,
@@ -907,8 +907,8 @@ namespace ReactorSim.Core
             int controllerIterationCount,
             bool controllerConverged,
             double simulationTimeSeconds,
-            PracticeLiquidZoneRrsResponseModelV1 responseModel,
-            PracticeLiquidZoneRrsResponseModelV1? correctionResponseModel,
+            PracticeLiquidZoneRrsResponseModel responseModel,
+            PracticeLiquidZoneRrsResponseModel? correctionResponseModel,
             IEnumerable<double> appliedFillCommand,
             double uncompensatedWeightedResidual,
             double controlledBaselineWeightedResidual,
@@ -927,8 +927,8 @@ namespace ReactorSim.Core
             _measuredZonalPowerFractions = Copy(measuredZonalPowerFractions);
             _zonalShapeErrors = Copy(zonalShapeErrors);
             _appliedFillCommand = Copy(appliedFillCommand);
-            _controllerIdentity = PracticeLiquidZoneRrsIdentityV1.ControllerIdentity;
-            _cadenceIdentity = PracticeLiquidZoneRrsIdentityV1.CadenceIdentity;
+            _controllerIdentity = PracticeLiquidZoneRrsIdentity.ControllerIdentity;
+            _cadenceIdentity = PracticeLiquidZoneRrsIdentity.CadenceIdentity;
             AbsorptionOverlay = absorptionOverlay;
             TargetPowerWatts = targetPowerWatts;
             MeasuredPowerWatts = measuredPowerWatts;
@@ -958,7 +958,7 @@ namespace ReactorSim.Core
             StateDigest = ComputeStateDigest();
         }
 
-        public PracticeLiquidZoneRrsMappingV1 Mapping { get; }
+        public PracticeLiquidZoneRrsMapping Mapping { get; }
 
         public string ControllerIdentity
         {
@@ -1066,9 +1066,9 @@ namespace ReactorSim.Core
         /// command for this event. Its variables are always logical zones
         /// zero through thirteen.
         /// </summary>
-        public PracticeLiquidZoneRrsResponseModelV1 ResponseModel { get; }
+        public PracticeLiquidZoneRrsResponseModel ResponseModel { get; }
 
-        public PracticeLiquidZoneRrsResponseModelV1? CorrectionResponseModel { get; }
+        public PracticeLiquidZoneRrsResponseModel? CorrectionResponseModel { get; }
 
         public string ResponseModelIdentity
         {
@@ -1232,7 +1232,7 @@ namespace ReactorSim.Core
 
         public double SimulationTimeSeconds { get; }
 
-        public StaticAbsorptionOverlayV1 AbsorptionOverlay { get; }
+        public StaticAbsorptionOverlay AbsorptionOverlay { get; }
 
         public Digest32 MappingDigest
         {
@@ -1251,9 +1251,9 @@ namespace ReactorSim.Core
             get { return DigestHex(StateDigest); }
         }
 
-        public static ContractValidationResult<PracticeLiquidZoneRrsV1> TryCreate(
-            PracticeLiquidZoneRrsMappingV1 mapping,
-            EquilibriumCoreProjectionV1 initialEquilibrium,
+        public static ContractValidationResult<PracticeLiquidZoneRrs> TryCreate(
+            PracticeLiquidZoneRrsMapping mapping,
+            EquilibriumCoreProjection initialEquilibrium,
             double simulationTimeSeconds = 0.0,
             IReadOnlyList<double>? initialFills = null,
             IReadOnlyList<double>? referenceNodePowerWatts = null)
@@ -1296,9 +1296,9 @@ namespace ReactorSim.Core
             }
 
             var fills = initialFills == null ? Enumerable.Repeat(
-                PracticeLiquidZoneRrsIdentityV1.InitialFillFraction,
-                (int)PracticeLiquidZoneRrsIdentityV1.LogicalZoneCount).ToArray() : initialFills.ToArray();
-            ContractValidationResult<StaticAbsorptionOverlayV1> overlay =
+                PracticeLiquidZoneRrsIdentity.InitialFillFraction,
+                (int)PracticeLiquidZoneRrsIdentity.LogicalZoneCount).ToArray() : initialFills.ToArray();
+            ContractValidationResult<StaticAbsorptionOverlay> overlay =
                 mapping.TryBuildOverlay(fills);
             if (!overlay.IsValid)
             {
@@ -1308,8 +1308,8 @@ namespace ReactorSim.Core
                     overlay.FirstDiagnostic.Message);
             }
 
-            ContractValidationResult<PracticeLiquidZoneRrsResponseModelV1> responseModel =
-                PracticeLiquidZoneRrsResponseModelV1.TryCreate(
+            ContractValidationResult<PracticeLiquidZoneRrsResponseModel> responseModel =
+                PracticeLiquidZoneRrsResponseModel.TryCreate(
                     measurement.Value.Fractions, initialEquilibrium.DataPack, mapping);
             if (!responseModel.IsValid)
             {
@@ -1322,12 +1322,12 @@ namespace ReactorSim.Core
             double initialWeightedResidual = ComputeWeightedResidual(
                 responseModel.Value,
                 measurement.Value.Errors,
-                initialEquilibrium.RelativeReactivity);
+                initialEquilibrium.ControllerReactivity);
             bool converged = IsControllerConverged(
                 measurement.Value.Errors,
-                initialEquilibrium.RelativeReactivity);
-            return ContractValidationResult<PracticeLiquidZoneRrsV1>.Valid(
-                new PracticeLiquidZoneRrsV1(
+                initialEquilibrium.ControllerReactivity);
+            return ContractValidationResult<PracticeLiquidZoneRrs>.Valid(
+                new PracticeLiquidZoneRrs(
                     mapping,
                     fills,
                     reference.Value.Fractions,
@@ -1337,8 +1337,8 @@ namespace ReactorSim.Core
                     overlay.Value,
                     initialEquilibrium.ShapePowerWatts,
                     initialEquilibrium.ShapePowerWatts,
-                    initialEquilibrium.RelativeReactivity,
-                    initialEquilibrium.RelativeReactivity,
+                    initialEquilibrium.ControllerReactivity,
+                    initialEquilibrium.ControllerReactivity,
                     0.0,
                     0,
                     converged,
@@ -1356,7 +1356,7 @@ namespace ReactorSim.Core
                     false));
         }
 
-        public ContractValidationResult<StaticAbsorptionOverlayV1> TryBuildOverlay()
+        public ContractValidationResult<StaticAbsorptionOverlay> TryBuildOverlay()
         {
             return Mapping.TryBuildOverlay(ZoneFills);
         }
@@ -1367,7 +1367,7 @@ namespace ReactorSim.Core
         /// accepted static projection and carry this immutable timestamp
         /// forward atomically with the burnup candidate.
         /// </summary>
-        public ContractValidationResult<PracticeLiquidZoneRrsV1> TryWithSimulationTime(
+        public ContractValidationResult<PracticeLiquidZoneRrs> TryWithSimulationTime(
             double simulationTimeSeconds)
         {
             if (!IsCanonicalTime(simulationTimeSeconds) ||
@@ -1379,8 +1379,8 @@ namespace ReactorSim.Core
                     "An accepted RRS state may only move forward on the shared simulation clock.");
             }
 
-            return ContractValidationResult<PracticeLiquidZoneRrsV1>.Valid(
-                new PracticeLiquidZoneRrsV1(
+            return ContractValidationResult<PracticeLiquidZoneRrs>.Valid(
+                new PracticeLiquidZoneRrs(
                     Mapping,
                     ZoneFills,
                     ReferenceZonalPowerFractions,
@@ -1417,13 +1417,13 @@ namespace ReactorSim.Core
         /// are therefore explicit and never exceed four. Short gameplay ticks
         /// do not call this method and reuse the accepted projection.
         /// </summary>
-        public static ContractValidationResult<PracticeLiquidZoneRrsEquilibriumResultV1> TryRunEquilibrium(
-            EquilibriumCoreSolverV1 equilibriumSolver,
+        public static ContractValidationResult<PracticeLiquidZoneRrsEquilibriumResult> TryRunEquilibrium(
+            EquilibriumCoreSolver equilibriumSolver,
             IEnumerable<BundleState> bundles,
-            PracticeLiquidZoneRrsV1 previousState,
+            PracticeLiquidZoneRrs previousState,
             double simulationTimeSeconds,
-            FullCoreDiffusionSolveResultV1? warmStart = null,
-            StaticAbsorptionOverlayV1? backgroundOverlay = null,
+            FullCoreDiffusionSolveResult? warmStart = null,
+            StaticAbsorptionOverlay? backgroundOverlay = null,
             bool settleReferenceShape = false)
         {
 #if RUNTIME_PROFILE
@@ -1463,7 +1463,7 @@ namespace ReactorSim.Core
             }
 
             BundleState[] bundleRecords = bundles.ToArray();
-            ContractValidationResult<EquilibriumCorePreparedCandidatesV1> preparedCandidates =
+            ContractValidationResult<EquilibriumCorePreparedCandidates> preparedCandidates =
                 equilibriumSolver.TryPrepareCandidates(bundleRecords, backgroundOverlay);
             if (!preparedCandidates.IsValid)
             {
@@ -1478,7 +1478,7 @@ namespace ReactorSim.Core
             int verificationCandidateSolveCount = 0;
             int correctionCandidateSolveCount = 0;
 
-            ContractValidationResult<EquilibriumCoreProjectionV1> baseCandidate =
+            ContractValidationResult<EquilibriumCoreProjection> baseCandidate =
                 equilibriumSolver.TrySolveCandidate(
                     preparedCandidates.Value,
                     warmStart ?? equilibriumSolver.CurrentSpatialSolve);
@@ -1505,7 +1505,7 @@ namespace ReactorSim.Core
             }
 
             double[] previousFills = previousState.ZoneFills.ToArray();
-            ContractValidationResult<StaticAbsorptionOverlayV1> baselineOverlay =
+            ContractValidationResult<StaticAbsorptionOverlay> baselineOverlay =
                 previousState.Mapping.TryBuildOverlay(previousFills);
             if (!baselineOverlay.IsValid)
             {
@@ -1515,7 +1515,7 @@ namespace ReactorSim.Core
                     baselineOverlay.FirstDiagnostic.Message);
             }
 
-            ContractValidationResult<EquilibriumCoreProjectionV1> controlledBaseline =
+            ContractValidationResult<EquilibriumCoreProjection> controlledBaseline =
                 equilibriumSolver.TrySolveCandidate(
                     preparedCandidates.Value,
                     baseCandidate.Value.SpatialSolve,
@@ -1542,12 +1542,12 @@ namespace ReactorSim.Core
                     baselineMeasurement.FirstDiagnostic.Message);
             }
 
-            ContractValidationResult<PracticeLiquidZoneRrsResponseModelV1> responseModel =
+            ContractValidationResult<PracticeLiquidZoneRrsResponseModel> responseModel =
                 previousState.CorrectionResponseModel != null
-                    ? ContractValidationResult<PracticeLiquidZoneRrsResponseModelV1>.Valid(
+                    ? ContractValidationResult<PracticeLiquidZoneRrsResponseModel>.Valid(
                         previousState.CorrectionResponseModel.WithBaselineFractions(
                             baselineMeasurement.Value.Fractions))
-                    : PracticeLiquidZoneRrsResponseModelV1.TryCreate(
+                    : PracticeLiquidZoneRrsResponseModel.TryCreate(
                         baselineMeasurement.Value.Fractions, controlledBaseline.Value.DataPack, previousState.Mapping);
             if (!responseModel.IsValid)
             {
@@ -1560,11 +1560,11 @@ namespace ReactorSim.Core
             double uncompensatedWeightedResidual = ComputeWeightedResidual(
                 responseModel.Value,
                 baseMeasurement.Value.Errors,
-                baseCandidate.Value.RelativeReactivity);
+                baseCandidate.Value.ControllerReactivity);
             double controlledBaselineWeightedResidual = ComputeWeightedResidual(
                 responseModel.Value,
                 baselineMeasurement.Value.Errors,
-                controlledBaseline.Value.RelativeReactivity);
+                controlledBaseline.Value.ControllerReactivity);
 
             var finalCandidate = new RrsCandidate(
                 controlledBaseline.Value,
@@ -1573,19 +1573,19 @@ namespace ReactorSim.Core
                 baselineOverlay.Value,
                 controlledBaselineWeightedResidual,
                 false);
-            PracticeLiquidZoneRrsResponseModelV1? correctionResponseModel = null;
+            PracticeLiquidZoneRrsResponseModel? correctionResponseModel = null;
 
             bool baselineConverged = IsControllerConverged(baselineMeasurement.Value.Errors,
-                controlledBaseline.Value.RelativeReactivity);
+                controlledBaseline.Value.ControllerReactivity);
             bool commandAccepted = false;
-            // Startup may settle against a fixed reference inside the normal event deadband.
-            // Candidate verification and bounded movement still apply; later events retain their deadband.
+            // Gameplay evaluates shape corrections even inside the convergence tolerance.
+            // Inner xenon iterations can hold the shape while the poison field settles.
             if (!baselineConverged || settleReferenceShape)
             {
                 ContractValidationResult<double[]> command = TrySolveBoundedFillCommand(
                     responseModel.Value,
                     baselineMeasurement.Value.Errors,
-                    controlledBaseline.Value.RelativeReactivity,
+                    controlledBaseline.Value.ControllerReactivity,
                     previousFills,
                     previousFills);
                 if (!command.IsValid)
@@ -1602,7 +1602,7 @@ namespace ReactorSim.Core
                     command.Value);
                 if (HasFillChange(commandedFills, previousFills))
                 {
-                    ContractValidationResult<StaticAbsorptionOverlayV1> verificationOverlay =
+                    ContractValidationResult<StaticAbsorptionOverlay> verificationOverlay =
                         previousState.Mapping.TryBuildOverlay(commandedFills);
                     if (!verificationOverlay.IsValid)
                     {
@@ -1612,7 +1612,7 @@ namespace ReactorSim.Core
                             verificationOverlay.FirstDiagnostic.Message);
                     }
 
-                    ContractValidationResult<EquilibriumCoreProjectionV1> verification =
+                    ContractValidationResult<EquilibriumCoreProjection> verification =
                         equilibriumSolver.TrySolveCandidate(
                             preparedCandidates.Value,
                             controlledBaseline.Value.SpatialSolve,
@@ -1642,7 +1642,7 @@ namespace ReactorSim.Core
                     double verificationWeightedResidual = ComputeWeightedResidual(
                         responseModel.Value,
                         verificationMeasurement.Value.Errors,
-                        verification.Value.RelativeReactivity);
+                        verification.Value.ControllerReactivity);
                     var verificationCandidate = new RrsCandidate(
                         verification.Value,
                         verificationMeasurement.Value,
@@ -1659,21 +1659,21 @@ namespace ReactorSim.Core
 
                     if (!IsControllerConverged(
                             finalCandidate.Measurement.Errors,
-                            finalCandidate.Projection.RelativeReactivity))
+                            finalCandidate.Projection.ControllerReactivity))
                     {
-                        PracticeLiquidZoneRrsResponseModelV1 correctionModel =
+                        PracticeLiquidZoneRrsResponseModel correctionModel =
                             responseModel.Value.WithMeasuredResponse(
                                 commandedFills.Zip(previousFills, (next, prior) => next - prior).ToArray(),
                                 baselineMeasurement.Value.Errors,
-                                controlledBaseline.Value.RelativeReactivity,
+                                controlledBaseline.Value.ControllerReactivity,
                                 verificationMeasurement.Value.Errors,
-                                verification.Value.RelativeReactivity);
+                                verification.Value.ControllerReactivity);
                         correctionResponseModel = correctionModel;
                         ContractValidationResult<double[]> correctionCommand =
                             TrySolveBoundedFillCommand(
                                 correctionModel,
                                 finalCandidate.Measurement.Errors,
-                                finalCandidate.Projection.RelativeReactivity,
+                                finalCandidate.Projection.ControllerReactivity,
                                 finalCandidate.Fills,
                                 previousFills);
                         if (!correctionCommand.IsValid)
@@ -1690,7 +1690,7 @@ namespace ReactorSim.Core
                             correctionCommand.Value);
                         if (HasFillChange(correctionFills, finalCandidate.Fills))
                         {
-                            ContractValidationResult<StaticAbsorptionOverlayV1>
+                            ContractValidationResult<StaticAbsorptionOverlay>
                                 correctionOverlay =
                                 previousState.Mapping.TryBuildOverlay(correctionFills);
                             if (!correctionOverlay.IsValid)
@@ -1701,7 +1701,7 @@ namespace ReactorSim.Core
                                     correctionOverlay.FirstDiagnostic.Message);
                             }
 
-                            ContractValidationResult<EquilibriumCoreProjectionV1> correction =
+                            ContractValidationResult<EquilibriumCoreProjection> correction =
                                 equilibriumSolver.TrySolveCandidate(
                                     preparedCandidates.Value,
                                     verification.Value.SpatialSolve,
@@ -1731,7 +1731,7 @@ namespace ReactorSim.Core
                             double correctionWeightedResidual = ComputeWeightedResidual(
                                 correctionModel,
                                 correctionMeasurement.Value.Errors,
-                                correction.Value.RelativeReactivity);
+                                correction.Value.ControllerReactivity);
                             var correctionCandidate = new RrsCandidate(
                                 correction.Value,
                                 correctionMeasurement.Value,
@@ -1748,7 +1748,7 @@ namespace ReactorSim.Core
                 }
             }
 
-            var state = new PracticeLiquidZoneRrsV1(
+            var state = new PracticeLiquidZoneRrs(
                 previousState.Mapping,
                 finalCandidate.Fills,
                 previousState.ReferenceZonalPowerFractions,
@@ -1758,14 +1758,14 @@ namespace ReactorSim.Core
                 finalCandidate.Overlay,
                 equilibriumSolver.TargetPowerWatts,
                 finalCandidate.Projection.ShapePowerWatts,
-                baseCandidate.Value.RelativeReactivity,
-                finalCandidate.Projection.RelativeReactivity,
-                finalCandidate.Projection.RelativeReactivity -
-                baseCandidate.Value.RelativeReactivity,
-                PracticeLiquidZoneRrsIdentityV1.MaximumControllerPasses,
+                baseCandidate.Value.ControllerReactivity,
+                finalCandidate.Projection.ControllerReactivity,
+                finalCandidate.Projection.ControllerReactivity -
+                baseCandidate.Value.ControllerReactivity,
+                PracticeLiquidZoneRrsIdentity.MaximumControllerPasses,
                 IsControllerConverged(
                     finalCandidate.Measurement.Errors,
-                    finalCandidate.Projection.RelativeReactivity),
+                    finalCandidate.Projection.ControllerReactivity),
                 simulationTimeSeconds,
                 responseModel.Value,
                 correctionResponseModel,
@@ -1779,11 +1779,11 @@ namespace ReactorSim.Core
                 correctionCandidateSolveCount,
                 finalCandidate.CorrectionApplied,
                 DescribeControllerDecision(baselineConverged, commandAccepted, finalCandidate.CorrectionApplied,
-                    IsControllerConverged(finalCandidate.Measurement.Errors, finalCandidate.Projection.RelativeReactivity),
+                    IsControllerConverged(finalCandidate.Measurement.Errors, finalCandidate.Projection.ControllerReactivity),
                     finalCandidate.Fills, Difference(finalCandidate.Fills, previousFills), correctionCandidateSolveCount > 0));
 
-            return ContractValidationResult<PracticeLiquidZoneRrsEquilibriumResultV1>.Valid(
-                new PracticeLiquidZoneRrsEquilibriumResultV1(state, finalCandidate.Projection));
+            return ContractValidationResult<PracticeLiquidZoneRrsEquilibriumResult>.Valid(
+                new PracticeLiquidZoneRrsEquilibriumResult(state, finalCandidate.Projection));
         }
 
         /// <summary>Diagnostic classification from actual controller branch choices and measured bounds; no solver changes.</summary>
@@ -1797,17 +1797,17 @@ namespace ReactorSim.Core
             if (fills.All(f => f <= 0)) return "exhausted-empty";
             if (fills.All(f => f >= 1)) return "exhausted-full";
             if (baselineConverged) return "already-balanced";
-            if (!finalConverged && fills.Any(f => f <= PracticeLiquidZoneRrsIdentityV1.FillCommandTolerance ||
-                f >= 1 - PracticeLiquidZoneRrsIdentityV1.FillCommandTolerance)) return "fill-limits";
+            if (!finalConverged && fills.Any(f => f <= PracticeLiquidZoneRrsIdentity.FillCommandTolerance ||
+                f >= 1 - PracticeLiquidZoneRrsIdentity.FillCommandTolerance)) return "fill-limits";
             if (!finalConverged && appliedCommand.Any(f => Math.Abs(f) >=
-                PracticeLiquidZoneRrsIdentityV1.MaxFillMovementPerEvent - PracticeLiquidZoneRrsIdentityV1.FillCommandTolerance)) return "event-limit";
+                PracticeLiquidZoneRrsIdentity.MaxFillMovementPerEvent - PracticeLiquidZoneRrsIdentity.FillCommandTolerance)) return "event-limit";
             if (correctionAccepted) return "correction-applied";
             if (commandAccepted && correctionTested) return "command-retained";
             return commandAccepted ? "command-applied" : "retained-best";
         }
 
         private static ContractValidationResult<double[]> TrySolveBoundedFillCommand(
-            PracticeLiquidZoneRrsResponseModelV1 responseModel,
+            PracticeLiquidZoneRrsResponseModel responseModel,
             double[] shapeErrors,
             double reactivity,
             double[] currentFills,
@@ -1825,8 +1825,8 @@ namespace ReactorSim.Core
             }
 
             int variableCount = responseModel.VariableCount;
-            if (variableCount != PracticeLiquidZoneRrsIdentityV1.ResponseVariableCount ||
-                responseModel.OutputCount != PracticeLiquidZoneRrsIdentityV1.ResponseOutputCount)
+            if (variableCount != PracticeLiquidZoneRrsIdentity.ResponseVariableCount ||
+                responseModel.OutputCount != PracticeLiquidZoneRrsIdentity.ResponseOutputCount)
             {
                 return ContractValidationResult<double[]>.Invalid(
                     "PracticeLiquidZoneRrs.Response.DimensionMismatch",
@@ -1875,11 +1875,11 @@ namespace ReactorSim.Core
                 }
 
                 double eventLower = Clamp(
-                    eventOriginFill - PracticeLiquidZoneRrsIdentityV1.MaxFillMovementPerEvent,
+                    eventOriginFill - PracticeLiquidZoneRrsIdentity.MaxFillMovementPerEvent,
                     0.0,
                     1.0);
                 double eventUpper = Clamp(
-                    eventOriginFill + PracticeLiquidZoneRrsIdentityV1.MaxFillMovementPerEvent,
+                    eventOriginFill + PracticeLiquidZoneRrsIdentity.MaxFillMovementPerEvent,
                     0.0,
                     1.0);
                 lowerBounds[variable] = eventLower - currentFill;
@@ -1993,7 +1993,7 @@ namespace ReactorSim.Core
                     }
                 }
 
-                if (maxStep <= PracticeLiquidZoneRrsIdentityV1.FillCommandTolerance)
+                if (maxStep <= PracticeLiquidZoneRrsIdentity.FillCommandTolerance)
                 {
                     break;
                 }
@@ -2075,7 +2075,7 @@ namespace ReactorSim.Core
                 solution);
             if (!IsCanonicalFinite(predictedResidual) ||
                 predictedResidual > initialResidual +
-                PracticeLiquidZoneRrsIdentityV1.ResidualAcceptanceTolerance)
+                PracticeLiquidZoneRrsIdentity.ResidualAcceptanceTolerance)
             {
                 return ContractValidationResult<double[]>.Valid(new double[variableCount]);
             }
@@ -2088,17 +2088,17 @@ namespace ReactorSim.Core
             double[] eventOriginFills,
             double[] command)
         {
-            var fills = new double[PracticeLiquidZoneRrsIdentityV1.ResponseVariableCount];
+            var fills = new double[PracticeLiquidZoneRrsIdentity.ResponseVariableCount];
             for (int variable = 0; variable < fills.Length; variable++)
             {
                 double eventLower = Clamp(
                     eventOriginFills[variable] -
-                    PracticeLiquidZoneRrsIdentityV1.MaxFillMovementPerEvent,
+                    PracticeLiquidZoneRrsIdentity.MaxFillMovementPerEvent,
                     0.0,
                     1.0);
                 double eventUpper = Clamp(
                     eventOriginFills[variable] +
-                    PracticeLiquidZoneRrsIdentityV1.MaxFillMovementPerEvent,
+                    PracticeLiquidZoneRrsIdentity.MaxFillMovementPerEvent,
                     0.0,
                     1.0);
                 fills[variable] = CanonicalizeZero(Clamp(
@@ -2130,7 +2130,7 @@ namespace ReactorSim.Core
             for (int index = 0; index < first.Length; index++)
             {
                 if (Math.Abs(first[index] - second[index]) >
-                    PracticeLiquidZoneRrsIdentityV1.FillCommandTolerance)
+                    PracticeLiquidZoneRrsIdentity.FillCommandTolerance)
                 {
                     return true;
                 }
@@ -2140,7 +2140,7 @@ namespace ReactorSim.Core
         }
 
         private static double ComputeWeightedResidual(
-            PracticeLiquidZoneRrsResponseModelV1 responseModel,
+            PracticeLiquidZoneRrsResponseModel responseModel,
             double[] shapeErrors,
             double reactivity)
         {
@@ -2158,7 +2158,7 @@ namespace ReactorSim.Core
         }
 
         private static double ComputePredictedWeightedResidual(
-            PracticeLiquidZoneRrsResponseModelV1 responseModel,
+            PracticeLiquidZoneRrsResponseModel responseModel,
             double[] residual,
             double[] command)
         {
@@ -2187,23 +2187,23 @@ namespace ReactorSim.Core
             double[] shapeErrors,
             double reactivity)
         {
-            return MaxAbsolute(shapeErrors) <= PracticeLiquidZoneRrsIdentityV1.ControllerTolerance &&
-                   Math.Abs(reactivity) <= PracticeLiquidZoneRrsIdentityV1.CriticalityTolerance;
+            return MaxAbsolute(shapeErrors) <= PracticeLiquidZoneRrsIdentity.ControllerTolerance &&
+                   Math.Abs(reactivity) <= PracticeLiquidZoneRrsIdentity.CriticalityTolerance;
         }
 
         private static bool IsBetterCandidate(RrsCandidate candidate, RrsCandidate incumbent)
         {
-            double before = Math.Abs(incumbent.Projection.RelativeReactivity);
-            double after = Math.Abs(candidate.Projection.RelativeReactivity);
-            if (before > PracticeLiquidZoneRrsIdentityV1.CriticalityTolerance)
-                return after + PracticeLiquidZoneRrsIdentityV1.ResidualAcceptanceTolerance < before;
-            if (after > PracticeLiquidZoneRrsIdentityV1.CriticalityTolerance) return false;
-            return candidate.WeightedResidual + PracticeLiquidZoneRrsIdentityV1.ResidualAcceptanceTolerance <
+            double before = Math.Abs(incumbent.Projection.ControllerReactivity);
+            double after = Math.Abs(candidate.Projection.ControllerReactivity);
+            if (before > PracticeLiquidZoneRrsIdentity.CriticalityTolerance)
+                return after + PracticeLiquidZoneRrsIdentity.ResidualAcceptanceTolerance < before;
+            if (after > PracticeLiquidZoneRrsIdentity.CriticalityTolerance) return false;
+            return candidate.WeightedResidual + PracticeLiquidZoneRrsIdentity.ResidualAcceptanceTolerance <
                 incumbent.WeightedResidual;
         }
 
         private static double[] SolveClosestReactivityCommand(
-            PracticeLiquidZoneRrsResponseModelV1 responseModel, double reactivity,
+            PracticeLiquidZoneRrsResponseModel responseModel, double reactivity,
             double[] lowerBounds, double[] upperBounds)
         {
             // A common starting move finds the target reactivity, or the nearest
@@ -2236,62 +2236,62 @@ namespace ReactorSim.Core
 
         private Digest32 ComputeStateDigest()
         {
-            return new Digest32(Phase5CanonicalBytesV1.HashBody(
+            return new Digest32(CanonicalStateEncoding.HashBody(
                 "CANDU-PRACTICE-LIQUID-ZONE-RRS-STATE-V1",
                 writer =>
                 {
-                    Phase5CanonicalBytesV1.WriteUInt32(
+                    CanonicalStateEncoding.WriteUInt32(
                         writer,
-                        PracticeLiquidZoneRrsIdentityV1.CurrentSchemaVersion);
-                    Phase5CanonicalBytesV1.WriteString(
+                        PracticeLiquidZoneRrsIdentity.CurrentSchemaVersion);
+                    CanonicalStateEncoding.WriteString(
                         writer,
-                        PracticeLiquidZoneRrsIdentityV1.ControllerIdentity);
-                    Phase5CanonicalBytesV1.WriteString(
+                        PracticeLiquidZoneRrsIdentity.ControllerIdentity);
+                    CanonicalStateEncoding.WriteString(
                         writer,
                         ResponseModel.Identity);
-                    Phase5CanonicalBytesV1.WriteDigest(writer, ResponseModel.ModelDigest);
+                    CanonicalStateEncoding.WriteDigest(writer, ResponseModel.ModelDigest);
                     writer.Write(CorrectionResponseModel != null ? (byte)1 : (byte)0);
                     if (CorrectionResponseModel != null)
                     {
-                        Phase5CanonicalBytesV1.WriteDigest(
+                        CanonicalStateEncoding.WriteDigest(
                             writer,
                             CorrectionResponseModel.ModelDigest);
                     }
-                    Phase5CanonicalBytesV1.WriteDigest(writer, Mapping.MappingDigest);
-                    Phase5CanonicalBytesV1.WriteDigest(writer, AbsorptionOverlay.OverlayDigest);
-                    Phase5CanonicalBytesV1.WriteDouble(writer, SimulationTimeSeconds);
-                    Phase5CanonicalBytesV1.WriteDouble(writer, TargetPowerWatts);
-                    Phase5CanonicalBytesV1.WriteDouble(writer, MeasuredPowerWatts);
-                    Phase5CanonicalBytesV1.WriteDouble(writer, CoreReactivity);
-                    Phase5CanonicalBytesV1.WriteDouble(writer, CompensatedNetReactivity);
-                    Phase5CanonicalBytesV1.WriteDouble(writer, CommonModeRhoCorrection);
-                    Phase5CanonicalBytesV1.WriteDouble(writer, UncompensatedWeightedResidual);
-                    Phase5CanonicalBytesV1.WriteDouble(writer, ControlledBaselineWeightedResidual);
-                    Phase5CanonicalBytesV1.WriteDouble(writer, CombinedWeightedResidual);
-                    Phase5CanonicalBytesV1.WriteUInt32(
+                    CanonicalStateEncoding.WriteDigest(writer, Mapping.MappingDigest);
+                    CanonicalStateEncoding.WriteDigest(writer, AbsorptionOverlay.OverlayDigest);
+                    CanonicalStateEncoding.WriteDouble(writer, SimulationTimeSeconds);
+                    CanonicalStateEncoding.WriteDouble(writer, TargetPowerWatts);
+                    CanonicalStateEncoding.WriteDouble(writer, MeasuredPowerWatts);
+                    CanonicalStateEncoding.WriteDouble(writer, CoreReactivity);
+                    CanonicalStateEncoding.WriteDouble(writer, CompensatedNetReactivity);
+                    CanonicalStateEncoding.WriteDouble(writer, CommonModeRhoCorrection);
+                    CanonicalStateEncoding.WriteDouble(writer, UncompensatedWeightedResidual);
+                    CanonicalStateEncoding.WriteDouble(writer, ControlledBaselineWeightedResidual);
+                    CanonicalStateEncoding.WriteDouble(writer, CombinedWeightedResidual);
+                    CanonicalStateEncoding.WriteUInt32(
                         writer,
                         checked((uint)ResponseVariableCount));
-                    Phase5CanonicalBytesV1.WriteUInt32(
+                    CanonicalStateEncoding.WriteUInt32(
                         writer,
                         checked((uint)ResponseOutputCount));
                     WriteUInts(writer, ResponseVariableOrder);
                     WriteDoubles(writer, _appliedFillCommand);
-                    Phase5CanonicalBytesV1.WriteUInt32(
+                    CanonicalStateEncoding.WriteUInt32(
                         writer,
                         checked((uint)ControllerIterationCount));
-                    Phase5CanonicalBytesV1.WriteUInt32(
+                    CanonicalStateEncoding.WriteUInt32(
                         writer,
                         checked((uint)BaseCandidateSolveCount));
-                    Phase5CanonicalBytesV1.WriteUInt32(
+                    CanonicalStateEncoding.WriteUInt32(
                         writer,
                         checked((uint)ControlledBaselineCandidateSolveCount));
-                    Phase5CanonicalBytesV1.WriteUInt32(
+                    CanonicalStateEncoding.WriteUInt32(
                         writer,
                         checked((uint)VerificationCandidateSolveCount));
-                    Phase5CanonicalBytesV1.WriteUInt32(
+                    CanonicalStateEncoding.WriteUInt32(
                         writer,
                         checked((uint)CorrectionCandidateSolveCount));
-                    Phase5CanonicalBytesV1.WriteUInt32(
+                    CanonicalStateEncoding.WriteUInt32(
                         writer,
                         checked((uint)TotalCandidateSolveCount));
                     writer.Write(CorrectionApplied ? (byte)1 : (byte)0);
@@ -2308,10 +2308,10 @@ namespace ReactorSim.Core
             System.IO.BinaryWriter writer,
             ReadOnlyCollection<double> values)
         {
-            Phase5CanonicalBytesV1.WriteUInt32(writer, checked((uint)values.Count));
+            CanonicalStateEncoding.WriteUInt32(writer, checked((uint)values.Count));
             for (int index = 0; index < values.Count; index++)
             {
-                Phase5CanonicalBytesV1.WriteDouble(writer, values[index]);
+                CanonicalStateEncoding.WriteDouble(writer, values[index]);
             }
         }
 
@@ -2319,20 +2319,20 @@ namespace ReactorSim.Core
             System.IO.BinaryWriter writer,
             IReadOnlyList<uint> values)
         {
-            Phase5CanonicalBytesV1.WriteUInt32(writer, checked((uint)values.Count));
+            CanonicalStateEncoding.WriteUInt32(writer, checked((uint)values.Count));
             for (int index = 0; index < values.Count; index++)
             {
-                Phase5CanonicalBytesV1.WriteUInt32(writer, values[index]);
+                CanonicalStateEncoding.WriteUInt32(writer, values[index]);
             }
         }
 
         private static ContractValidationResult<ZonalPowerMeasurement> MeasureZonalPower(
-            PracticeLiquidZoneRrsMappingV1 mapping,
+            PracticeLiquidZoneRrsMapping mapping,
             IReadOnlyList<double> nodePowerWatts,
             IReadOnlyList<double>? targetFractions = null)
         {
             if (nodePowerWatts == null ||
-                nodePowerWatts.Count != (int)PracticeLiquidZoneRrsIdentityV1.NodeCount)
+                nodePowerWatts.Count != (int)PracticeLiquidZoneRrsIdentity.NodeCount)
             {
                 return ContractValidationResult<ZonalPowerMeasurement>.Invalid(
                     "PracticeLiquidZoneRrs.Measurement.NodeCountMismatch",
@@ -2363,9 +2363,9 @@ namespace ReactorSim.Core
                     "RRS zonal measurement requires strictly positive total power.");
             }
 
-            var fractions = new double[PracticeLiquidZoneRrsIdentityV1.LogicalZoneCount];
+            var fractions = new double[PracticeLiquidZoneRrsIdentity.LogicalZoneCount];
             if (targetFractions != null &&
-                targetFractions.Count != (int)PracticeLiquidZoneRrsIdentityV1.LogicalZoneCount)
+                targetFractions.Count != (int)PracticeLiquidZoneRrsIdentity.LogicalZoneCount)
             {
                 return ContractValidationResult<ZonalPowerMeasurement>.Invalid(
                     "PracticeLiquidZoneRrs.Measurement.TargetCountMismatch",
@@ -2373,7 +2373,7 @@ namespace ReactorSim.Core
                     "The RRS target shape must contain exactly fourteen zone fractions.");
             }
 
-            var errors = new double[PracticeLiquidZoneRrsIdentityV1.LogicalZoneCount];
+            var errors = new double[PracticeLiquidZoneRrsIdentity.LogicalZoneCount];
             for (int zone = 0; zone < fractions.Length; zone++)
             {
                 double zonePower = 0.0;
@@ -2466,20 +2466,20 @@ namespace ReactorSim.Core
             return builder.ToString();
         }
 
-        private static ContractValidationResult<PracticeLiquidZoneRrsV1> Invalid(
+        private static ContractValidationResult<PracticeLiquidZoneRrs> Invalid(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<PracticeLiquidZoneRrsV1>.Invalid(code, path, message);
+            return ContractValidationResult<PracticeLiquidZoneRrs>.Invalid(code, path, message);
         }
 
-        private static ContractValidationResult<PracticeLiquidZoneRrsEquilibriumResultV1> InvalidRun(
+        private static ContractValidationResult<PracticeLiquidZoneRrsEquilibriumResult> InvalidRun(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<PracticeLiquidZoneRrsEquilibriumResultV1>.Invalid(
+            return ContractValidationResult<PracticeLiquidZoneRrsEquilibriumResult>.Invalid(
                 code,
                 path,
                 message);
@@ -2488,10 +2488,10 @@ namespace ReactorSim.Core
         private sealed class RrsCandidate
         {
             internal RrsCandidate(
-                EquilibriumCoreProjectionV1 projection,
+                EquilibriumCoreProjection projection,
                 ZonalPowerMeasurement measurement,
                 IEnumerable<double> fills,
-                StaticAbsorptionOverlayV1 overlay,
+                StaticAbsorptionOverlay overlay,
                 double weightedResidual,
                 bool correctionApplied)
             {
@@ -2503,13 +2503,13 @@ namespace ReactorSim.Core
                 CorrectionApplied = correctionApplied;
             }
 
-            internal EquilibriumCoreProjectionV1 Projection { get; }
+            internal EquilibriumCoreProjection Projection { get; }
 
             internal ZonalPowerMeasurement Measurement { get; }
 
             internal double[] Fills { get; }
 
-            internal StaticAbsorptionOverlayV1 Overlay { get; }
+            internal StaticAbsorptionOverlay Overlay { get; }
 
             internal double WeightedResidual { get; }
 
@@ -2540,21 +2540,21 @@ namespace ReactorSim.Core
     /// Immutable pair returned by one bounded practice RRS event. The caller
     /// commits both values together with its inventory transaction.
     /// </summary>
-    public sealed class PracticeLiquidZoneRrsEquilibriumResultV1
+    public sealed class PracticeLiquidZoneRrsEquilibriumResult
     {
-        internal PracticeLiquidZoneRrsEquilibriumResultV1(
-            PracticeLiquidZoneRrsV1 state,
-            EquilibriumCoreProjectionV1 projection)
+        internal PracticeLiquidZoneRrsEquilibriumResult(
+            PracticeLiquidZoneRrs state,
+            EquilibriumCoreProjection projection)
         {
             State = state;
             Projection = projection;
         }
 
-        public PracticeLiquidZoneRrsV1 State { get; }
+        public PracticeLiquidZoneRrs State { get; }
 
-        public EquilibriumCoreProjectionV1 Projection { get; }
+        public EquilibriumCoreProjection Projection { get; }
 
-        public StaticAbsorptionOverlayV1 AbsorptionOverlay
+        public StaticAbsorptionOverlay AbsorptionOverlay
         {
             get { return State.AbsorptionOverlay; }
         }

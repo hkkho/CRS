@@ -91,9 +91,9 @@ public sealed class PracticeRefuellingCampaignTests
     {
         GameSession session = PracticeGameSessionFactory.Create();
         GameSessionSnapshot before = session.Snapshot;
-        SyntheticGameCoreStateV1 beforeCoreState = session.CoreState;
-        EquilibriumCoreProjectionV1 beforeEquilibrium = session.CurrentEquilibriumProjection;
-        EquilibriumCoreProjectionV1 beforeSpatialCandidate = session.CurrentSpatialCandidate;
+        SyntheticGameCoreState beforeCoreState = session.CoreState;
+        EquilibriumCoreProjection beforeEquilibrium = session.CurrentEquilibriumProjection;
+        EquilibriumCoreProjection beforeSpatialCandidate = session.CurrentSpatialCandidate;
         GameChannelPresentationSnapshot beforeChannel = before.Core.GetChannel(CampaignChannel);
 
         GameSessionCommandResult committed = session.RefuelChannel(
@@ -144,9 +144,9 @@ public sealed class PracticeRefuellingCampaignTests
     {
         GameSession session = PracticeGameSessionFactory.Create();
         GameSessionSnapshot before = session.Snapshot;
-        SyntheticGameCoreStateV1 beforeCoreState = session.CoreState;
-        EquilibriumCoreProjectionV1 beforeEquilibrium = session.CurrentEquilibriumProjection;
-        EquilibriumCoreProjectionV1 beforeSpatialCandidate = session.CurrentSpatialCandidate;
+        SyntheticGameCoreState beforeCoreState = session.CoreState;
+        EquilibriumCoreProjection beforeEquilibrium = session.CurrentEquilibriumProjection;
+        EquilibriumCoreProjection beforeSpatialCandidate = session.CurrentSpatialCandidate;
 
         GameSessionCommandResult rejected = session.RefuelChannel(
             CampaignChannel,
@@ -168,7 +168,7 @@ public sealed class PracticeRefuellingCampaignTests
     public void EveryBrowserControlStepRecomputesEquilibriumAndLiquidZones()
     {
         GameSession session = PracticeGameSessionFactory.CreateBrowserPlaytest(dailyTurns: false);
-        EquilibriumCoreProjectionV1 before = session.CurrentEquilibriumProjection;
+        EquilibriumCoreProjection before = session.CurrentEquilibriumProjection;
 
         GameSessionCommandResult advanced = session.AdvanceWallMilliseconds(100);
 
@@ -179,7 +179,7 @@ public sealed class PracticeRefuellingCampaignTests
         Assert.Equal("equilibrium-three-minute-step-and-event-rrs-v3",
             session.CurrentLiquidZoneRrs.CadenceIdentity);
         Assert.Equal(
-            EquilibriumCoreSolverIdentityV1.ModelId,
+            EquilibriumCoreSolverIdentity.ModelId,
             advanced.Snapshot.Physics.SourceId);
         Assert.True(advanced.Snapshot.Xenon.StateVersion > 0);
         Assert.True(advanced.Snapshot.Xenon.MeanXe135NumberDensityM3 > 0);
@@ -205,7 +205,7 @@ public sealed class PracticeRefuellingCampaignTests
         Assert.True(splitRefuel.Accepted, splitRefuel.DiagnosticMessage);
         AssertAcceptedStateEqual(oneRefuel.Snapshot, splitRefuel.Snapshot);
 
-        EquilibriumCoreProjectionV1 initialProjection = oneAdvance.CurrentEquilibriumProjection;
+        EquilibriumCoreProjection initialProjection = oneAdvance.CurrentEquilibriumProjection;
         double initialBurnup = oneRefuel.Snapshot.Core
             .GetChannel(CampaignChannel)
             .Bundles[0]

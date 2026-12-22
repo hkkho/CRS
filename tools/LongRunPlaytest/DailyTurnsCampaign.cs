@@ -28,7 +28,7 @@ internal static class DailyTurnsCampaign
         using var commands = new StreamWriter(output + "-commands.jsonl");
         var timer = Stopwatch.StartNew();
         var startedUtc = DateTimeOffset.UtcNow;
-        var assemblyHashes = new[] { typeof(PlaytestRuntime).Assembly, typeof(ReactorSim.Game.GameSession).Assembly, typeof(ReactorSim.Core.SyntheticGameCoreStateV1).Assembly }
+        var assemblyHashes = new[] { typeof(PlaytestRuntime).Assembly, typeof(ReactorSim.Game.GameSession).Assembly, typeof(ReactorSim.Core.SyntheticGameCoreState).Assembly }
             .ToDictionary(a => a.GetName().Name!, a => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(a.Location))).ToLowerInvariant());
         var runtime = new PlaytestRuntime();
         var rows = new List<object>();

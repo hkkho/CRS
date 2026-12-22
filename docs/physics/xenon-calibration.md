@@ -29,7 +29,7 @@ thermal worth scale does not apply to this fast-group term.
 ## Fuel-table reference
 
 Each nonzero burnup knot stores the local equilibrium Xe-135 density at
-31,971.3 W/kg HM and 20.6 kg HM per bundle. The first nonzero knot corresponds
+31,971.3 W/kg HM and 19.1 kg HM per bundle. The first nonzero knot corresponds
 to about 120 hours at this specific power. The fresh knot stores zero.
 
 ```text
@@ -41,15 +41,15 @@ Delta_Sigma_a2 = (Xe_live − Xe_ref) × sigma_capture × worth_scale
 
 The reflective-lattice two-group flux ratio supplies `phi2_ref`. The
 diffusion solve replaces the included reference with live xenon at the
-current bundle burnup. Both neutron-production groups receive a
-common multiplier of 1.0010823199232564, the reciprocal of the seed-1001
-half-fill equilibrium multiplication factor before normalization. It brings
-the half-fill state close to criticality while preserving the relative
-production curve. The static report records `k = 1.00000398` for that state.
+current bundle burnup. The original v11 pack normalized both neutron-production groups by
+1.0010823199232564. The 19.1 kg revision adds a factor of 1.0033952301307034
+after recomputing the seed-1001 half-fill equilibrium. The resulting
+game calibration gives k = 1.000000 at half fill and preserves the relative
+production curve and fission heating. The reports below describe v11.
 [Geometry fit](../../data/calibration/diffusion-v10/README.md)
 and [Point Lepreau reference design, §§5–6](https://www.unene.ca/essentialcandu/pdf/2%20-%20Genealogy%20of%20CANDU%20Reactors.pdf)
 
-With actual xenon frozen, the seed-1001 fuel-only reactivity loss is about
+In v11, with actual xenon frozen, the seed-1001 fuel-only reactivity loss is about
 0.34 mk per full-power day. The full liquid-zone worth is about 7 mk.
 The [static reactivity report](../../benchmarks/xenon-v11/reactivity.json)
 records the pack, power, method and values.

@@ -23,7 +23,7 @@ namespace ReactorSim.Browser
             failure = null;
             if (string.IsNullOrWhiteSpace(json))
             {
-                failure = PlaytestProtocolV2.Diagnostic(
+                failure = PlaytestProtocol.Diagnostic(
                     "Browser.Json.Empty",
                     "json",
                     "A non-empty JSON object is required.");
@@ -36,7 +36,7 @@ namespace ReactorSim.Browser
             }
             catch (JsonException exception)
             {
-                failure = PlaytestProtocolV2.Diagnostic(
+                failure = PlaytestProtocol.Diagnostic(
                     "Browser.Json.Invalid",
                     "json",
                     "The browser command was not valid JSON: " + exception.Message);
@@ -47,7 +47,7 @@ namespace ReactorSim.Browser
             {
                 document.Dispose();
                 document = null;
-                failure = PlaytestProtocolV2.Diagnostic(
+                failure = PlaytestProtocol.Diagnostic(
                     "Browser.Json.ObjectRequired",
                     "json",
                     "The browser protocol requires a JSON object.");

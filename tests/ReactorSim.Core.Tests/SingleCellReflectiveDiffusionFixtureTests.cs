@@ -6,12 +6,12 @@ namespace ReactorSim.Core.Tests;
 
 public sealed class SingleCellReflectiveDiffusionFixtureTests
 {
-    private const double FreshInfiniteMultiplicationFactor = 1.1167943835107017;
+    private const double FreshInfiniteMultiplicationFactor = 1.1205861574513976;
     [Fact]
     public void FreshFixtureExposesOneNodeSixReflectiveFacesAndPackBoundCoefficients()
     {
-        SingleCellReflectiveDiffusionFixtureV1 fixture = Require(
-            SingleCellReflectiveDiffusionFixtureV1.TryCreate());
+        SingleCellReflectiveDiffusionFixture fixture = Require(
+            SingleCellReflectiveDiffusionFixture.TryCreate());
 
         Assert.Equal("NAT-U-SYNTHETIC", fixture.MaterialVariantId.Value);
         Assert.Equal(0.0, fixture.FreshBurnupJPerKgHm, 14);
@@ -47,8 +47,8 @@ public sealed class SingleCellReflectiveDiffusionFixtureTests
     [Fact]
     public void FreshPackRowHasIndependentOneCellAnalyticCheck()
     {
-        SingleCellReflectiveDiffusionFixtureV1 fixture = Require(
-            SingleCellReflectiveDiffusionFixtureV1.TryCreate());
+        SingleCellReflectiveDiffusionFixture fixture = Require(
+            SingleCellReflectiveDiffusionFixture.TryCreate());
         SpatialNodeCoefficients coefficients = Assert.Single(fixture.Coefficients.Nodes);
 
         double thermalToFastFluxRatio =
@@ -81,8 +81,8 @@ public sealed class SingleCellReflectiveDiffusionFixtureTests
     [Fact]
     public void TrySolveRunsSpatialEigenSolverAndNormalizesToOneWatt()
     {
-        SingleCellReflectiveDiffusionFixtureV1 fixture = Require(
-            SingleCellReflectiveDiffusionFixtureV1.TryCreate());
+        SingleCellReflectiveDiffusionFixture fixture = Require(
+            SingleCellReflectiveDiffusionFixture.TryCreate());
         SpatialEigenIteration iteration = Require(fixture.TryCreateIteration());
         SpatialEigenSolve solve = Require(fixture.TryCreateSolve());
         SpatialSolveResult result = Require(solve.TrySolve());
@@ -99,7 +99,7 @@ public sealed class SingleCellReflectiveDiffusionFixtureTests
         SpatialNodeCoefficients coefficients = Assert.Single(fixture.Coefficients.Nodes);
         double thermalToFastFluxRatio =
             coefficients.DownscatterGroup1To2PerM / coefficients.AbsorptionGroup2PerM;
-        double expectedFastFlux = SingleCellReflectiveDiffusionFixtureV1.TargetPowerWatts /
+        double expectedFastFlux = SingleCellReflectiveDiffusionFixture.TargetPowerWatts /
             (coefficients.VolumeM3 *
              coefficients.EnergyPerFissionJ *
              (coefficients.FissionGroup1PerM +

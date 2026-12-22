@@ -12,7 +12,7 @@ This guide defines the responsibilities and acceptance path for `web/candu-playt
 | `ReactorSim.Game` | Clock, transactions, scoring, terminal decisions and immutable presentation snapshots |
 | `ReactorSim.Core` | Topology, fuel inventory, burnup, poison, diffusion and liquid-zone regulation |
 
-The client fails closed without WASM. Keep reactor rules in the shared simulation and preserve SI units, fast/thermal group order, channel-major indexing and deterministic digests. Use the [wire protocol](spec/browser-playtest-protocol-v2.md) and [code walkthrough](code-library/index.md) when changing these boundaries.
+The client fails closed without WASM. Keep reactor rules in the shared simulation and preserve SI units, fast/thermal group order, channel-major indexing and deterministic digests. Use the [wire protocol](spec/browser-playtest-protocol.md) and [code walkthrough](code-library/index.md) when changing these boundaries.
 
 ## Time-based play
 
@@ -35,7 +35,7 @@ The editor loads and saves UTF-8 JSON profiles up to 64 KiB. A profile declares 
   "format": "crs-physics-profile",
   "version": 1,
   "model": "candu6-two-group-full-core-diffusion-v1",
-  "basePack": "candu6-two-group-diffusion-v1-xenon-v11",
+  "basePack": "candu6-two-group-diffusion-v1-xenon-v11-bundle-mass-v12",
   "units": "SI-v1",
   "parameters": {
     "practice": { "thermal_power_multiplier": 0.98 },

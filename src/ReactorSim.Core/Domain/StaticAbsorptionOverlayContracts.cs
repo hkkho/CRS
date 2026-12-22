@@ -11,9 +11,9 @@ namespace ReactorSim.Core
     /// in inverse metres and is deliberately independent of xenon, kinetics,
     /// and any particular controller implementation.
     /// </summary>
-    public sealed class StaticAbsorptionOverlayEntryV1
+    public sealed class StaticAbsorptionOverlayEntry
     {
-        public StaticAbsorptionOverlayEntryV1(
+        public StaticAbsorptionOverlayEntry(
             NodeKey node,
             double deltaAbsorptionGroup1PerM,
             double deltaAbsorptionGroup2PerM)
@@ -37,7 +37,7 @@ namespace ReactorSim.Core
 
         public double DeltaAbsorptionGroup2PerM { get; }
 
-        public static ContractValidationResult<StaticAbsorptionOverlayEntryV1> TryCreate(
+        public static ContractValidationResult<StaticAbsorptionOverlayEntry> TryCreate(
             NodeKey node,
             double deltaAbsorptionGroup1PerM,
             double deltaAbsorptionGroup2PerM)
@@ -45,14 +45,14 @@ namespace ReactorSim.Core
             if (!IsCanonicalFinite(deltaAbsorptionGroup1PerM) ||
                 !IsCanonicalFinite(deltaAbsorptionGroup2PerM))
             {
-                return ContractValidationResult<StaticAbsorptionOverlayEntryV1>.Invalid(
+                return ContractValidationResult<StaticAbsorptionOverlayEntry>.Invalid(
                     "StaticAbsorptionOverlay.Entry.NonFinite",
                     ContractValidation.NodePath(node, ".delta_absorption_m_inverse"),
                     "Static absorption deltas must be finite and free of signed negative zero.");
             }
 
-            return ContractValidationResult<StaticAbsorptionOverlayEntryV1>.Valid(
-                new StaticAbsorptionOverlayEntryV1(
+            return ContractValidationResult<StaticAbsorptionOverlayEntry>.Valid(
+                new StaticAbsorptionOverlayEntry(
                     node,
                     deltaAbsorptionGroup1PerM,
                     deltaAbsorptionGroup2PerM));
@@ -71,22 +71,22 @@ namespace ReactorSim.Core
     /// delta. Callers that need a complete map, such as the practice RRS,
     /// provide one entry for every diffusion node.
     /// </summary>
-    public sealed class StaticAbsorptionOverlayV1
+    public sealed class StaticAbsorptionOverlay
     {
         public const uint CurrentSchemaVersion = 1;
         public const string TargetUnit = "m^-1";
 
-        private readonly ReadOnlyCollection<StaticAbsorptionOverlayEntryV1> _entries;
-        private readonly Dictionary<NodeKey, StaticAbsorptionOverlayEntryV1> _byNode;
+        private readonly ReadOnlyCollection<StaticAbsorptionOverlayEntry> _entries;
+        private readonly Dictionary<NodeKey, StaticAbsorptionOverlayEntry> _byNode;
         private readonly string _unitIdentity;
 
-        private StaticAbsorptionOverlayV1(
+        private StaticAbsorptionOverlay(
             string sourceIdentity,
-            IEnumerable<StaticAbsorptionOverlayEntryV1> entries,
+            IEnumerable<StaticAbsorptionOverlayEntry> entries,
             Digest32 overlayDigest)
         {
             SourceIdentity = sourceIdentity;
-            _entries = new ReadOnlyCollection<StaticAbsorptionOverlayEntryV1>(entries.ToArray());
+            _entries = new ReadOnlyCollection<StaticAbsorptionOverlayEntry>(entries.ToArray());
             _byNode = _entries.ToDictionary(entry => entry.Node, entry => entry);
             _unitIdentity = TargetUnit;
             OverlayDigest = overlayDigest;
@@ -99,7 +99,7 @@ namespace ReactorSim.Core
             get { return _unitIdentity; }
         }
 
-        public IReadOnlyList<StaticAbsorptionOverlayEntryV1> Entries
+        public IReadOnlyList<StaticAbsorptionOverlayEntry> Entries
         {
             get { return _entries; }
         }
@@ -121,9 +121,9 @@ namespace ReactorSim.Core
             }
         }
 
-        public static ContractValidationResult<StaticAbsorptionOverlayV1> TryCreate(
+        public static ContractValidationResult<StaticAbsorptionOverlay> TryCreate(
             string sourceIdentity,
-            IEnumerable<StaticAbsorptionOverlayEntryV1> entries)
+            IEnumerable<StaticAbsorptionOverlayEntry> entries)
         {
             if (string.IsNullOrWhiteSpace(sourceIdentity))
             {
@@ -141,7 +141,7 @@ namespace ReactorSim.Core
                     "A static absorption overlay requires explicit node entries.");
             }
 
-            StaticAbsorptionOverlayEntryV1[] records = entries.ToArray();
+            StaticAbsorptionOverlayEntry[] records = entries.ToArray();
             if (records.Any(entry => entry == null))
             {
                 return Invalid(
@@ -150,12 +150,12 @@ namespace ReactorSim.Core
                     "A static absorption overlay entry may not be null.");
             }
 
-            StaticAbsorptionOverlayEntryV1[] canonical = records
+            StaticAbsorptionOverlayEntry[] canonical = records
                 .OrderBy(entry => entry.Node)
                 .ToArray();
             for (int index = 0; index < canonical.Length; index++)
             {
-                StaticAbsorptionOverlayEntryV1 entry = canonical[index];
+                StaticAbsorptionOverlayEntry entry = canonical[index];
                 if (!IsCanonicalFinite(entry.DeltaAbsorptionGroup1PerM) ||
                     !IsCanonicalFinite(entry.DeltaAbsorptionGroup2PerM))
                 {
@@ -174,33 +174,33 @@ namespace ReactorSim.Core
                 }
             }
 
-            Digest32 digest = new Digest32(Phase5CanonicalBytesV1.HashBody(
+            Digest32 digest = new Digest32(CanonicalStateEncoding.HashBody(
                 "CANDU-STATIC-ABSORPTION-OVERLAY-V1",
                 writer =>
                 {
-                    Phase5CanonicalBytesV1.WriteUInt32(writer, CurrentSchemaVersion);
-                    Phase5CanonicalBytesV1.WriteString(writer, sourceIdentity);
-                    Phase5CanonicalBytesV1.WriteString(writer, TargetUnit);
-                    Phase5CanonicalBytesV1.WriteUInt32(
+                    CanonicalStateEncoding.WriteUInt32(writer, CurrentSchemaVersion);
+                    CanonicalStateEncoding.WriteString(writer, sourceIdentity);
+                    CanonicalStateEncoding.WriteString(writer, TargetUnit);
+                    CanonicalStateEncoding.WriteUInt32(
                         writer,
                         checked((uint)canonical.Length));
-                    foreach (StaticAbsorptionOverlayEntryV1 entry in canonical)
+                    foreach (StaticAbsorptionOverlayEntry entry in canonical)
                     {
                         WriteNodeKey(writer, entry.Node);
-                        Phase5CanonicalBytesV1.WriteDouble(
+                        CanonicalStateEncoding.WriteDouble(
                             writer,
                             entry.DeltaAbsorptionGroup1PerM);
-                        Phase5CanonicalBytesV1.WriteDouble(
+                        CanonicalStateEncoding.WriteDouble(
                             writer,
                             entry.DeltaAbsorptionGroup2PerM);
                     }
                 }));
 
-            return ContractValidationResult<StaticAbsorptionOverlayV1>.Valid(
-                new StaticAbsorptionOverlayV1(sourceIdentity, canonical, digest));
+            return ContractValidationResult<StaticAbsorptionOverlay>.Valid(
+                new StaticAbsorptionOverlay(sourceIdentity, canonical, digest));
         }
 
-        public static ContractValidationResult<StaticAbsorptionOverlayV1> TryCreateZero(
+        public static ContractValidationResult<StaticAbsorptionOverlay> TryCreateZero(
             string sourceIdentity,
             IEnumerable<NodeKey> nodes)
         {
@@ -214,26 +214,26 @@ namespace ReactorSim.Core
 
             return TryCreate(
                 sourceIdentity,
-                nodes.Select(node => new StaticAbsorptionOverlayEntryV1(node, 0.0, 0.0)));
+                nodes.Select(node => new StaticAbsorptionOverlayEntry(node, 0.0, 0.0)));
         }
 
         public bool TryGetEntry(
             NodeKey node,
-            out StaticAbsorptionOverlayEntryV1 entry)
+            out StaticAbsorptionOverlayEntry entry)
         {
             return _byNode.TryGetValue(node, out entry!);
         }
 
         public double GetDeltaAbsorptionGroup1PerM(NodeKey node)
         {
-            return _byNode.TryGetValue(node, out StaticAbsorptionOverlayEntryV1 entry)
+            return _byNode.TryGetValue(node, out StaticAbsorptionOverlayEntry entry)
                 ? entry.DeltaAbsorptionGroup1PerM
                 : 0.0;
         }
 
         public double GetDeltaAbsorptionGroup2PerM(NodeKey node)
         {
-            return _byNode.TryGetValue(node, out StaticAbsorptionOverlayEntryV1 entry)
+            return _byNode.TryGetValue(node, out StaticAbsorptionOverlayEntry entry)
                 ? entry.DeltaAbsorptionGroup2PerM
                 : 0.0;
         }
@@ -246,8 +246,8 @@ namespace ReactorSim.Core
 
         private static void WriteNodeKey(System.IO.BinaryWriter writer, NodeKey node)
         {
-            Phase5CanonicalBytesV1.WriteUInt32(writer, node.ChannelId.Value);
-            Phase5CanonicalBytesV1.WriteUInt32(writer, node.Position.Value);
+            CanonicalStateEncoding.WriteUInt32(writer, node.ChannelId.Value);
+            CanonicalStateEncoding.WriteUInt32(writer, node.Position.Value);
         }
 
         private static string DigestHex(Digest32 digest)
@@ -262,12 +262,12 @@ namespace ReactorSim.Core
             return builder.ToString();
         }
 
-        private static ContractValidationResult<StaticAbsorptionOverlayV1> Invalid(
+        private static ContractValidationResult<StaticAbsorptionOverlay> Invalid(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<StaticAbsorptionOverlayV1>.Invalid(code, path, message);
+            return ContractValidationResult<StaticAbsorptionOverlay>.Invalid(code, path, message);
         }
     }
 }

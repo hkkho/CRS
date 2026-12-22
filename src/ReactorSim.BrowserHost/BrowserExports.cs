@@ -8,20 +8,20 @@ namespace ReactorSim.BrowserHost
     public static partial class BrowserExports
     {
         [JSExport]
-        public static string GetCapabilities() => PlaytestBridgeV2.GetCapabilities();
+        public static string GetCapabilities() => PlaytestBridge.GetCapabilities();
         [JSExport]
-        public static string Initialize(string requestJson) => PlaytestBridgeV2.Initialize(requestJson);
+        public static string Initialize(string requestJson) => PlaytestBridge.Initialize(requestJson);
         [JSExport]
-        public static string GetSnapshotJson() => PlaytestBridgeV2.GetSnapshotJson();
+        public static string GetSnapshotJson() => PlaytestBridge.GetSnapshotJson();
         [JSExport]
-        public static string DispatchJson(string commandJson) => PlaytestBridgeV2.DispatchJson(commandJson);
+        public static string DispatchJson(string commandJson) => PlaytestBridge.DispatchJson(commandJson);
         [JSExport]
-        public static string BeginDailyDispatchJson(string commandJson) => PlaytestBridgeV2.BeginDailyDispatchJson(commandJson);
+        public static string BeginDailyDispatchJson(string commandJson) => PlaytestBridge.BeginDailyDispatchJson(commandJson);
         [JSExport]
-        public static string ContinueDailyDispatchJson() => PlaytestBridgeV2.ContinueDailyDispatchJson();
+        public static string ContinueDailyDispatchJson() => PlaytestBridge.ContinueDailyDispatchJson();
 #if RUNTIME_PROFILE
         [JSExport]
-        public static string DispatchProfileJson(string commandJson) => PlaytestBridgeV2.DispatchProfileJson(commandJson);
+        public static string DispatchProfileJson(string commandJson) => PlaytestBridge.DispatchProfileJson(commandJson);
 #endif
     }
 }

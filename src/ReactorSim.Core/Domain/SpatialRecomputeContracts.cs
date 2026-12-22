@@ -10,13 +10,13 @@ namespace ReactorSim.Core
     /// always constructed from the stored epoch, period, and integer event
     /// index; no wall clock or frame timing is involved.
     /// </summary>
-    public sealed class SpatialRecomputeCadenceV1
+    public sealed class SpatialRecomputeCadence
     {
         public const uint CurrentSchemaVersion = 1;
 
         private readonly uint _schemaVersion;
 
-        private SpatialRecomputeCadenceV1(
+        private SpatialRecomputeCadence(
             double epochTimeSeconds,
             double periodSeconds,
             ulong eventIndex)
@@ -38,14 +38,14 @@ namespace ReactorSim.Core
 
         public ulong EventIndex { get; }
 
-        public static ContractValidationResult<SpatialRecomputeCadenceV1> TryCreate(
+        public static ContractValidationResult<SpatialRecomputeCadence> TryCreate(
             double epochTimeSeconds,
             double periodSeconds,
             ulong eventIndex)
         {
             if (!ContractValidation.IsFinite(epochTimeSeconds) || epochTimeSeconds < 0)
             {
-                return ContractValidationResult<SpatialRecomputeCadenceV1>.Invalid(
+                return ContractValidationResult<SpatialRecomputeCadence>.Invalid(
                     "SpatialRecompute.Cadence.Epoch.Invalid",
                     "cadence.epoch_time_s",
                     "The cadence epoch must be finite and nonnegative SI seconds.");
@@ -53,26 +53,26 @@ namespace ReactorSim.Core
 
             if (!ContractValidation.IsFinite(periodSeconds) || periodSeconds <= 0)
             {
-                return ContractValidationResult<SpatialRecomputeCadenceV1>.Invalid(
+                return ContractValidationResult<SpatialRecomputeCadence>.Invalid(
                     "SpatialRecompute.Cadence.Period.Invalid",
                     "cadence.period_s",
                     "The cadence period must be finite and strictly positive SI seconds.");
             }
 
-            SpatialRecomputeCadenceV1 cadence = new SpatialRecomputeCadenceV1(
+            SpatialRecomputeCadence cadence = new SpatialRecomputeCadence(
                 epochTimeSeconds,
                 periodSeconds,
                 eventIndex);
             ContractValidationResult<double> nextTime = cadence.TryGetNextEventTime();
             if (!nextTime.IsValid)
             {
-                return ContractValidationResult<SpatialRecomputeCadenceV1>.Invalid(
+                return ContractValidationResult<SpatialRecomputeCadence>.Invalid(
                     nextTime.FirstDiagnostic.Code,
                     nextTime.FirstDiagnostic.Path,
                     nextTime.FirstDiagnostic.Message);
             }
 
-            return ContractValidationResult<SpatialRecomputeCadenceV1>.Valid(cadence);
+            return ContractValidationResult<SpatialRecomputeCadence>.Valid(cadence);
         }
 
         public ContractValidationResult<double> TryGetNextEventTime()
@@ -93,11 +93,11 @@ namespace ReactorSim.Core
             return ContractValidationResult<double>.Valid(nextEventTime);
         }
 
-        public ContractValidationResult<SpatialRecomputeCadenceV1> TryAdvance()
+        public ContractValidationResult<SpatialRecomputeCadence> TryAdvance()
         {
             if (EventIndex == ulong.MaxValue)
             {
-                return ContractValidationResult<SpatialRecomputeCadenceV1>.Invalid(
+                return ContractValidationResult<SpatialRecomputeCadence>.Invalid(
                     "SpatialRecompute.Cadence.EventIndex.Overflow",
                     "cadence.event_index",
                     "The cadence event index cannot advance beyond UInt64.MaxValue.");
@@ -106,13 +106,13 @@ namespace ReactorSim.Core
             ContractValidationResult<double> currentTime = TryGetNextEventTime();
             if (!currentTime.IsValid)
             {
-                return ContractValidationResult<SpatialRecomputeCadenceV1>.Invalid(
+                return ContractValidationResult<SpatialRecomputeCadence>.Invalid(
                     currentTime.FirstDiagnostic.Code,
                     currentTime.FirstDiagnostic.Path,
                     currentTime.FirstDiagnostic.Message);
             }
 
-            ContractValidationResult<SpatialRecomputeCadenceV1> advanced =
+            ContractValidationResult<SpatialRecomputeCadence> advanced =
                 TryCreate(EpochTimeSeconds, PeriodSeconds, EventIndex + 1);
             if (!advanced.IsValid)
             {
@@ -122,7 +122,7 @@ namespace ReactorSim.Core
             ContractValidationResult<double> nextTime = advanced.Value.TryGetNextEventTime();
             if (!nextTime.IsValid)
             {
-                return ContractValidationResult<SpatialRecomputeCadenceV1>.Invalid(
+                return ContractValidationResult<SpatialRecomputeCadence>.Invalid(
                     nextTime.FirstDiagnostic.Code,
                     nextTime.FirstDiagnostic.Path,
                     nextTime.FirstDiagnostic.Message);
@@ -130,7 +130,7 @@ namespace ReactorSim.Core
 
             if (nextTime.Value <= currentTime.Value)
             {
-                return ContractValidationResult<SpatialRecomputeCadenceV1>.Invalid(
+                return ContractValidationResult<SpatialRecomputeCadence>.Invalid(
                     "SpatialRecompute.Cadence.NextTime.NoProgress",
                     "cadence.next_event_time_s",
                     "Advancing the cadence must produce a strictly later representable event time.");
@@ -142,11 +142,11 @@ namespace ReactorSim.Core
 
     /// <summary>
     /// Explicit positive node volume required when burnup-selected material
-    /// values are rebound to the P2-T02 spatial coefficient contract.
+    /// values are rebound to the spatial coefficient contract.
     /// </summary>
-    public sealed class SpatialNodeVolumeV1
+    public sealed class SpatialNodeVolume
     {
-        private SpatialNodeVolumeV1(NodeKey node, double volumeM3)
+        private SpatialNodeVolume(NodeKey node, double volumeM3)
         {
             Node = node;
             VolumeM3 = volumeM3;
@@ -156,20 +156,20 @@ namespace ReactorSim.Core
 
         public double VolumeM3 { get; }
 
-        public static ContractValidationResult<SpatialNodeVolumeV1> TryCreate(
+        public static ContractValidationResult<SpatialNodeVolume> TryCreate(
             NodeKey node,
             double volumeM3)
         {
             if (!ContractValidation.IsFinite(volumeM3) || volumeM3 <= 0)
             {
-                return ContractValidationResult<SpatialNodeVolumeV1>.Invalid(
+                return ContractValidationResult<SpatialNodeVolume>.Invalid(
                     "SpatialRecompute.NodeVolume.Invalid",
                     ContractValidation.NodePath(node, ".volume_m3"),
                     "A spatial node volume must be finite and strictly positive SI cubic metres.");
             }
 
-            return ContractValidationResult<SpatialNodeVolumeV1>.Valid(
-                new SpatialNodeVolumeV1(node, volumeM3));
+            return ContractValidationResult<SpatialNodeVolume>.Valid(
+                new SpatialNodeVolume(node, volumeM3));
         }
     }
 
@@ -177,14 +177,14 @@ namespace ReactorSim.Core
     /// Audit binding between one persistent bundle and the coefficient row
     /// used for its spatial node at the recomputation boundary.
     /// </summary>
-    public sealed class SpatialCoefficientLookupBindingV1
+    public sealed class SpatialCoefficientLookupBinding
     {
-        internal SpatialCoefficientLookupBindingV1(
+        internal SpatialCoefficientLookupBinding(
             StableId bundleId,
             NodeKey node,
             MaterialVariantId materialVariantId,
             double burnupJPerKgHm,
-            BurnupCoefficientLookupResultV1 lookup)
+            BurnupCoefficientLookupResult lookup)
         {
             BundleId = bundleId;
             Node = node;
@@ -201,7 +201,7 @@ namespace ReactorSim.Core
 
         public double BurnupJPerKgHm { get; }
 
-        public BurnupCoefficientLookupResultV1 Lookup { get; }
+        public BurnupCoefficientLookupResult Lookup { get; }
     }
 
     /// <summary>
@@ -209,23 +209,23 @@ namespace ReactorSim.Core
     /// boundary. All state identities and numerical policies are caller-owned;
     /// this request selects no hidden defaults.
     /// </summary>
-    public sealed class SpatialRecomputeRequestV1
+    public sealed class SpatialRecomputeRequest
     {
         public const uint CurrentSchemaVersion = 1;
 
-        private SpatialRecomputeRequestV1(
-            VersionLifecycleV1 lifecycle,
+        private SpatialRecomputeRequest(
+            VersionLifecycle lifecycle,
             BundleInventory inventory,
             SpatialCoefficientSet conductanceSource,
-            IReadOnlyList<BurnupCoefficientTableV1> coefficientTables,
-            IReadOnlyList<SpatialNodeVolumeV1> nodeVolumes,
+            IReadOnlyList<BurnupCoefficientTable> coefficientTables,
+            IReadOnlyList<SpatialNodeVolume> nodeVolumes,
             SpatialLinearSolvePolicy linearSolvePolicy,
             SpatialConvergencePolicy convergencePolicy,
             double targetPowerW,
             double initialEigenvalue,
             IReadOnlyList<double>? initialGroup1Flux,
             IReadOnlyList<double>? initialGroup2Flux,
-            SpatialRecomputeCadenceV1 cadence,
+            SpatialRecomputeCadence cadence,
             double exactSimulationTimeSeconds,
             string expectedDataVersion,
             StableId spatialSolveId,
@@ -257,15 +257,15 @@ namespace ReactorSim.Core
             SnapshotDigest = snapshotDigest;
         }
 
-        public VersionLifecycleV1 Lifecycle { get; }
+        public VersionLifecycle Lifecycle { get; }
 
         public BundleInventory Inventory { get; }
 
         public SpatialCoefficientSet ConductanceSource { get; }
 
-        public IReadOnlyList<BurnupCoefficientTableV1> CoefficientTables { get; }
+        public IReadOnlyList<BurnupCoefficientTable> CoefficientTables { get; }
 
-        public IReadOnlyList<SpatialNodeVolumeV1> NodeVolumes { get; }
+        public IReadOnlyList<SpatialNodeVolume> NodeVolumes { get; }
 
         public SpatialLinearSolvePolicy LinearSolvePolicy { get; }
 
@@ -279,7 +279,7 @@ namespace ReactorSim.Core
 
         public IReadOnlyList<double>? InitialGroup2Flux { get; }
 
-        public SpatialRecomputeCadenceV1 Cadence { get; }
+        public SpatialRecomputeCadence Cadence { get; }
 
         public double ExactSimulationTimeSeconds { get; }
 
@@ -293,19 +293,19 @@ namespace ReactorSim.Core
 
         public Digest32 SnapshotDigest { get; }
 
-        public static ContractValidationResult<SpatialRecomputeRequestV1> TryCreate(
-            VersionLifecycleV1 lifecycle,
+        public static ContractValidationResult<SpatialRecomputeRequest> TryCreate(
+            VersionLifecycle lifecycle,
             BundleInventory inventory,
             SpatialCoefficientSet conductanceSource,
-            IEnumerable<BurnupCoefficientTableV1> coefficientTables,
-            IEnumerable<SpatialNodeVolumeV1> nodeVolumes,
+            IEnumerable<BurnupCoefficientTable> coefficientTables,
+            IEnumerable<SpatialNodeVolume> nodeVolumes,
             SpatialLinearSolvePolicy linearSolvePolicy,
             SpatialConvergencePolicy convergencePolicy,
             double targetPowerW,
             double initialEigenvalue,
             IEnumerable<double>? initialGroup1Flux,
             IEnumerable<double>? initialGroup2Flux,
-            SpatialRecomputeCadenceV1 cadence,
+            SpatialRecomputeCadence cadence,
             double exactSimulationTimeSeconds,
             string expectedDataVersion,
             StableId spatialSolveId,
@@ -315,7 +315,7 @@ namespace ReactorSim.Core
         {
             if (lifecycle == null)
             {
-                return ContractValidationResult<SpatialRecomputeRequestV1>.Invalid(
+                return ContractValidationResult<SpatialRecomputeRequest>.Invalid(
                     "SpatialRecompute.Lifecycle.Missing",
                     "lifecycle",
                     "A recomputation requires a validated lifecycle boundary.");
@@ -323,7 +323,7 @@ namespace ReactorSim.Core
 
             if (inventory == null)
             {
-                return ContractValidationResult<SpatialRecomputeRequestV1>.Invalid(
+                return ContractValidationResult<SpatialRecomputeRequest>.Invalid(
                     "SpatialRecompute.Inventory.Missing",
                     "inventory",
                     "A recomputation requires a validated bundle inventory.");
@@ -331,7 +331,7 @@ namespace ReactorSim.Core
 
             if (conductanceSource == null)
             {
-                return ContractValidationResult<SpatialRecomputeRequestV1>.Invalid(
+                return ContractValidationResult<SpatialRecomputeRequest>.Invalid(
                     "SpatialRecompute.Conductances.Missing",
                     "conductance_source",
                     "A recomputation requires an existing validated topology-bound conductance set.");
@@ -339,7 +339,7 @@ namespace ReactorSim.Core
 
             if (coefficientTables == null)
             {
-                return ContractValidationResult<SpatialRecomputeRequestV1>.Invalid(
+                return ContractValidationResult<SpatialRecomputeRequest>.Invalid(
                     "SpatialRecompute.Tables.Missing",
                     "coefficient_tables",
                     "A recomputation requires validated burnup coefficient tables.");
@@ -347,7 +347,7 @@ namespace ReactorSim.Core
 
             if (nodeVolumes == null)
             {
-                return ContractValidationResult<SpatialRecomputeRequestV1>.Invalid(
+                return ContractValidationResult<SpatialRecomputeRequest>.Invalid(
                     "SpatialRecompute.NodeVolumes.Missing",
                     "node_volumes",
                     "A recomputation requires an explicit volume for every spatial node.");
@@ -355,7 +355,7 @@ namespace ReactorSim.Core
 
             if (linearSolvePolicy == null)
             {
-                return ContractValidationResult<SpatialRecomputeRequestV1>.Invalid(
+                return ContractValidationResult<SpatialRecomputeRequest>.Invalid(
                     "SpatialRecompute.LinearSolvePolicy.Missing",
                     "linear_solve_policy",
                     "A recomputation requires an explicit inner-solve policy.");
@@ -363,7 +363,7 @@ namespace ReactorSim.Core
 
             if (convergencePolicy == null)
             {
-                return ContractValidationResult<SpatialRecomputeRequestV1>.Invalid(
+                return ContractValidationResult<SpatialRecomputeRequest>.Invalid(
                     "SpatialRecompute.ConvergencePolicy.Missing",
                     "convergence_policy",
                     "A recomputation requires an explicit outer convergence policy.");
@@ -371,7 +371,7 @@ namespace ReactorSim.Core
 
             if (cadence == null)
             {
-                return ContractValidationResult<SpatialRecomputeRequestV1>.Invalid(
+                return ContractValidationResult<SpatialRecomputeRequest>.Invalid(
                     "SpatialRecompute.Cadence.Missing",
                     "cadence",
                     "A recomputation requires an explicit spatial cadence.");
@@ -379,7 +379,7 @@ namespace ReactorSim.Core
 
             if (!ContractValidation.IsFinite(targetPowerW) || targetPowerW <= 0)
             {
-                return ContractValidationResult<SpatialRecomputeRequestV1>.Invalid(
+                return ContractValidationResult<SpatialRecomputeRequest>.Invalid(
                     "SpatialRecompute.TargetPower.Invalid",
                     "target_power_w",
                     "The requested normalization target must be finite and strictly positive SI watts.");
@@ -387,7 +387,7 @@ namespace ReactorSim.Core
 
             if (!ContractValidation.IsFinite(initialEigenvalue) || initialEigenvalue <= 0)
             {
-                return ContractValidationResult<SpatialRecomputeRequestV1>.Invalid(
+                return ContractValidationResult<SpatialRecomputeRequest>.Invalid(
                     "SpatialRecompute.InitialEigenvalue.Invalid",
                     "initial_eigenvalue",
                     "The initial eigenvalue must be finite and strictly positive.");
@@ -395,7 +395,7 @@ namespace ReactorSim.Core
 
             if (!ContractValidation.IsFinite(exactSimulationTimeSeconds) || exactSimulationTimeSeconds < 0)
             {
-                return ContractValidationResult<SpatialRecomputeRequestV1>.Invalid(
+                return ContractValidationResult<SpatialRecomputeRequest>.Invalid(
                     "SpatialRecompute.Time.Invalid",
                     "simulation_time_s",
                     "The recomputation time must be finite and nonnegative SI seconds.");
@@ -403,7 +403,7 @@ namespace ReactorSim.Core
 
             if (exactSimulationTimeSeconds != lifecycle.CurrentSimulationTimeSeconds)
             {
-                return ContractValidationResult<SpatialRecomputeRequestV1>.Invalid(
+                return ContractValidationResult<SpatialRecomputeRequest>.Invalid(
                     "SpatialRecompute.Time.Stale",
                     "simulation_time_s",
                     "The recomputation must bind the lifecycle's exact current simulation time.");
@@ -412,7 +412,7 @@ namespace ReactorSim.Core
             if (string.IsNullOrWhiteSpace(expectedDataVersion) ||
                 !string.Equals(expectedDataVersion, lifecycle.DataPackVersion, StringComparison.Ordinal))
             {
-                return ContractValidationResult<SpatialRecomputeRequestV1>.Invalid(
+                return ContractValidationResult<SpatialRecomputeRequest>.Invalid(
                     "SpatialRecompute.DataVersion.Stale",
                     "expected_data_version",
                     "The requested coefficient data version must equal the lifecycle data-pack version.");
@@ -420,7 +420,7 @@ namespace ReactorSim.Core
 
             if (spatialSolveId.IsEmpty)
             {
-                return ContractValidationResult<SpatialRecomputeRequestV1>.Invalid(
+                return ContractValidationResult<SpatialRecomputeRequest>.Invalid(
                     "SpatialRecompute.SpatialSolveId.Empty",
                     "spatial_solve_id",
                     "An accepted recomputation requires an explicit spatial-solve identity.");
@@ -428,7 +428,7 @@ namespace ReactorSim.Core
 
             if (powerSnapshotId.IsEmpty)
             {
-                return ContractValidationResult<SpatialRecomputeRequestV1>.Invalid(
+                return ContractValidationResult<SpatialRecomputeRequest>.Invalid(
                     "SpatialRecompute.PowerSnapshotId.Empty",
                     "power_snapshot_id",
                     "An accepted recomputation requires an explicit power-snapshot identity.");
@@ -436,7 +436,7 @@ namespace ReactorSim.Core
 
             if (coefficientDigest == null)
             {
-                return ContractValidationResult<SpatialRecomputeRequestV1>.Invalid(
+                return ContractValidationResult<SpatialRecomputeRequest>.Invalid(
                     "SpatialRecompute.CoefficientDigest.Missing",
                     "coefficient_digest",
                     "An accepted recomputation requires an explicit coefficient digest.");
@@ -444,7 +444,7 @@ namespace ReactorSim.Core
 
             if (snapshotDigest == null)
             {
-                return ContractValidationResult<SpatialRecomputeRequestV1>.Invalid(
+                return ContractValidationResult<SpatialRecomputeRequest>.Invalid(
                     "SpatialRecompute.SnapshotDigest.Missing",
                     "snapshot_digest",
                     "An accepted recomputation requires an explicit snapshot digest.");
@@ -454,7 +454,7 @@ namespace ReactorSim.Core
                 !lifecycle.TopologyDigest.IsApplicable || lifecycle.TopologyDigest.Value == null ||
                 !lifecycle.DataPackDigest.IsApplicable || lifecycle.DataPackDigest.Value == null)
             {
-                return ContractValidationResult<SpatialRecomputeRequestV1>.Invalid(
+                return ContractValidationResult<SpatialRecomputeRequest>.Invalid(
                     "SpatialRecompute.Lifecycle.DigestBinding.Missing",
                     "lifecycle",
                     "The recomputation requires applicable state, topology, and data-pack digests.");
@@ -464,7 +464,7 @@ namespace ReactorSim.Core
             if (inventory.Topology.ChannelCount != stencil.ChannelCount ||
                 inventory.Topology.BundlePositionCount != stencil.BundlePositionCount)
             {
-                return ContractValidationResult<SpatialRecomputeRequestV1>.Invalid(
+                return ContractValidationResult<SpatialRecomputeRequest>.Invalid(
                     "SpatialRecompute.Topology.Mismatch",
                     "inventory.topology",
                     "The inventory and conductance source must describe the same channel/position dimensions.");
@@ -472,16 +472,16 @@ namespace ReactorSim.Core
 
             if (!ReferenceEquals(stencil.Topology, lifecycle.Topology))
             {
-                return ContractValidationResult<SpatialRecomputeRequestV1>.Invalid(
+                return ContractValidationResult<SpatialRecomputeRequest>.Invalid(
                     "SpatialRecompute.Topology.IdentityMismatch",
                     "conductance_source.stencil.topology",
                     "The conductance source must be assembled from the exact lifecycle topology instance.");
             }
 
-            BurnupCoefficientTableV1[] tables = coefficientTables.ToArray();
+            BurnupCoefficientTable[] tables = coefficientTables.ToArray();
             if (tables.Length == 0)
             {
-                return ContractValidationResult<SpatialRecomputeRequestV1>.Invalid(
+                return ContractValidationResult<SpatialRecomputeRequest>.Invalid(
                     "SpatialRecompute.Tables.Empty",
                     "coefficient_tables",
                     "At least one material coefficient table is required.");
@@ -492,7 +492,7 @@ namespace ReactorSim.Core
             {
                 if (tables[i] == null)
                 {
-                    return ContractValidationResult<SpatialRecomputeRequestV1>.Invalid(
+                    return ContractValidationResult<SpatialRecomputeRequest>.Invalid(
                         "SpatialRecompute.Table.Null",
                         "coefficient_tables[" + i + "]",
                         "A coefficient table may not be null.");
@@ -500,7 +500,7 @@ namespace ReactorSim.Core
 
                 if (!string.Equals(tables[i].DataVersion, expectedDataVersion, StringComparison.Ordinal))
                 {
-                    return ContractValidationResult<SpatialRecomputeRequestV1>.Invalid(
+                    return ContractValidationResult<SpatialRecomputeRequest>.Invalid(
                         "SpatialRecompute.Table.DataVersion.Mismatch",
                         "coefficient_tables[" + i + "].data_version",
                         "Every coefficient table must match the requested data-pack version.");
@@ -508,21 +508,21 @@ namespace ReactorSim.Core
 
                 if (!materialIds.Add(tables[i].MaterialVariantId))
                 {
-                    return ContractValidationResult<SpatialRecomputeRequestV1>.Invalid(
+                    return ContractValidationResult<SpatialRecomputeRequest>.Invalid(
                         "SpatialRecompute.Table.Material.Duplicate",
                         "coefficient_tables[" + i + "].material_variant_id",
                         "Exactly one coefficient table is required per material variant.");
                 }
             }
 
-            SpatialNodeVolumeV1[] volumes = nodeVolumes.ToArray();
+            SpatialNodeVolume[] volumes = nodeVolumes.ToArray();
             var expectedNodes = new HashSet<NodeKey>(stencil.Nodes.Select(node => node.Node));
-            var volumeMap = new Dictionary<NodeKey, SpatialNodeVolumeV1>();
+            var volumeMap = new Dictionary<NodeKey, SpatialNodeVolume>();
             for (int i = 0; i < volumes.Length; i++)
             {
                 if (volumes[i] == null)
                 {
-                    return ContractValidationResult<SpatialRecomputeRequestV1>.Invalid(
+                    return ContractValidationResult<SpatialRecomputeRequest>.Invalid(
                         "SpatialRecompute.NodeVolume.Null",
                         "node_volumes[" + i + "]",
                         "A node-volume record may not be null.");
@@ -530,7 +530,7 @@ namespace ReactorSim.Core
 
                 if (!expectedNodes.Contains(volumes[i].Node))
                 {
-                    return ContractValidationResult<SpatialRecomputeRequestV1>.Invalid(
+                    return ContractValidationResult<SpatialRecomputeRequest>.Invalid(
                         "SpatialRecompute.NodeVolume.Unknown",
                         ContractValidation.NodePath(volumes[i].Node, ".volume_m3"),
                         "A node-volume record must match the conductance-source stencil.");
@@ -538,7 +538,7 @@ namespace ReactorSim.Core
 
                 if (!volumeMap.TryAdd(volumes[i].Node, volumes[i]))
                 {
-                    return ContractValidationResult<SpatialRecomputeRequestV1>.Invalid(
+                    return ContractValidationResult<SpatialRecomputeRequest>.Invalid(
                         "SpatialRecompute.NodeVolume.Duplicate",
                         ContractValidation.NodePath(volumes[i].Node, ".volume_m3"),
                         "Exactly one volume is required per spatial node.");
@@ -549,7 +549,7 @@ namespace ReactorSim.Core
             {
                 if (!volumeMap.ContainsKey(node))
                 {
-                    return ContractValidationResult<SpatialRecomputeRequestV1>.Invalid(
+                    return ContractValidationResult<SpatialRecomputeRequest>.Invalid(
                         "SpatialRecompute.NodeVolume.Missing",
                         ContractValidation.NodePath(node, ".volume_m3"),
                         "Exactly one volume is required per spatial node.");
@@ -560,20 +560,20 @@ namespace ReactorSim.Core
             double[]? group2 = initialGroup2Flux == null ? null : initialGroup2Flux.ToArray();
             if ((group1 == null) != (group2 == null))
             {
-                return ContractValidationResult<SpatialRecomputeRequestV1>.Invalid(
+                return ContractValidationResult<SpatialRecomputeRequest>.Invalid(
                     "SpatialRecompute.InitialFlux.Incomplete",
                     "initial_flux",
                     "Both group flux vectors must be supplied together or both omitted.");
             }
 
-            return ContractValidationResult<SpatialRecomputeRequestV1>.Valid(
-                new SpatialRecomputeRequestV1(
+            return ContractValidationResult<SpatialRecomputeRequest>.Valid(
+                new SpatialRecomputeRequest(
                     lifecycle,
                     inventory,
                     conductanceSource,
-                    new ReadOnlyCollection<BurnupCoefficientTableV1>(
+                    new ReadOnlyCollection<BurnupCoefficientTable>(
                         tables.OrderBy(table => table.MaterialVariantId).ToArray()),
-                    new ReadOnlyCollection<SpatialNodeVolumeV1>(
+                    new ReadOnlyCollection<SpatialNodeVolume>(
                         volumes.OrderBy(volume => volume.Node).ToArray()),
                     linearSolvePolicy,
                     convergencePolicy,
@@ -596,23 +596,23 @@ namespace ReactorSim.Core
     /// converged spatial solve. Lifecycle advancement is returned as a
     /// replacement object; the request's original lifecycle is unchanged.
     /// </summary>
-    public sealed class SpatialRecomputeResultV1
+    public sealed class SpatialRecomputeResult
     {
-        private readonly ReadOnlyCollection<SpatialCoefficientLookupBindingV1> _lookupBindings;
+        private readonly ReadOnlyCollection<SpatialCoefficientLookupBinding> _lookupBindings;
         private readonly uint _schemaVersion;
 
-        internal SpatialRecomputeResultV1(
-            SpatialRecomputeRequestV1 request,
+        internal SpatialRecomputeResult(
+            SpatialRecomputeRequest request,
             SpatialCoefficientSet coefficients,
-            IReadOnlyList<SpatialCoefficientLookupBindingV1> lookupBindings,
+            IReadOnlyList<SpatialCoefficientLookupBinding> lookupBindings,
             SpatialSolveResult spatialSolve,
-            VersionLifecycleV1 acceptedLifecycle,
-            SpatialRecomputeCadenceV1 nextCadence)
+            VersionLifecycle acceptedLifecycle,
+            SpatialRecomputeCadence nextCadence)
         {
-            _schemaVersion = SpatialRecomputeRequestV1.CurrentSchemaVersion;
+            _schemaVersion = SpatialRecomputeRequest.CurrentSchemaVersion;
             Request = request;
             Coefficients = coefficients;
-            _lookupBindings = new ReadOnlyCollection<SpatialCoefficientLookupBindingV1>(
+            _lookupBindings = new ReadOnlyCollection<SpatialCoefficientLookupBinding>(
                 lookupBindings.ToArray());
             SpatialSolve = spatialSolve;
             AcceptedLifecycle = acceptedLifecycle;
@@ -624,20 +624,20 @@ namespace ReactorSim.Core
             get { return _schemaVersion; }
         }
 
-        public SpatialRecomputeRequestV1 Request { get; }
+        public SpatialRecomputeRequest Request { get; }
 
         public SpatialCoefficientSet Coefficients { get; }
 
-        public IReadOnlyList<SpatialCoefficientLookupBindingV1> LookupBindings
+        public IReadOnlyList<SpatialCoefficientLookupBinding> LookupBindings
         {
             get { return _lookupBindings; }
         }
 
         public SpatialSolveResult SpatialSolve { get; }
 
-        public VersionLifecycleV1 AcceptedLifecycle { get; }
+        public VersionLifecycle AcceptedLifecycle { get; }
 
-        public SpatialRecomputeCadenceV1 NextCadence { get; }
+        public SpatialRecomputeCadence NextCadence { get; }
 
         public double SimulationTimeSeconds
         {
@@ -666,19 +666,19 @@ namespace ReactorSim.Core
     }
 
     /// <summary>
-    /// Atomic P5-T06 boundary: resolve every live node's burnup coefficient,
+    /// Atomic boundary: resolve every live node's burnup coefficient,
     /// preserve the validated leakage conductances, run the existing
-    /// deterministic P2-T02 solve, and accept lifecycle bindings only after a
+    /// deterministic solve, and accept lifecycle bindings only after a
     /// converged result and the next cadence event are both valid.
     /// </summary>
-    public static class SpatialStateRecomputeV1
+    public static class SpatialStateRecompute
     {
-        public static ContractValidationResult<SpatialRecomputeResultV1> TryApply(
-            SpatialRecomputeRequestV1 request)
+        public static ContractValidationResult<SpatialRecomputeResult> TryApply(
+            SpatialRecomputeRequest request)
         {
             if (request == null)
             {
-                return ContractValidationResult<SpatialRecomputeResultV1>.Invalid(
+                return ContractValidationResult<SpatialRecomputeResult>.Invalid(
                     "SpatialRecompute.Request.Missing",
                     "request",
                     "A spatial recomputation request is required.");
@@ -692,7 +692,7 @@ namespace ReactorSim.Core
 
             if (scheduledTime.Value != request.ExactSimulationTimeSeconds)
             {
-                return ContractValidationResult<SpatialRecomputeResultV1>.Invalid(
+                return ContractValidationResult<SpatialRecomputeResult>.Invalid(
                     "SpatialRecompute.Cadence.TimeMismatch",
                     "cadence.next_event_time_s",
                     "The recomputation time must equal the exact next configured spatial-solve event.");
@@ -705,7 +705,7 @@ namespace ReactorSim.Core
             }
 
             ContractValidationResult<SpatialCoefficientSet> coefficientResult =
-                BuildCoefficientSet(request, out List<SpatialCoefficientLookupBindingV1> lookupBindings);
+                BuildCoefficientSet(request, out List<SpatialCoefficientLookupBinding> lookupBindings);
             if (!coefficientResult.IsValid)
             {
                 return InvalidFromDiagnostic(coefficientResult.FirstDiagnostic);
@@ -753,28 +753,28 @@ namespace ReactorSim.Core
                     return InvalidFromDiagnostic(failure);
                 }
 
-                return ContractValidationResult<SpatialRecomputeResultV1>.Invalid(
+                return ContractValidationResult<SpatialRecomputeResult>.Invalid(
                     "SpatialRecompute.Solve.NotConverged",
                     "spatial_solve",
                     "The affected-state recomputation did not produce a converged spatial state.");
             }
 
-            ContractValidationResult<SpatialRecomputeCadenceV1> nextCadence =
+            ContractValidationResult<SpatialRecomputeCadence> nextCadence =
                 request.Cadence.TryAdvance();
             if (!nextCadence.IsValid)
             {
                 return InvalidFromDiagnostic(nextCadence.FirstDiagnostic);
             }
 
-            ContractValidationResult<VersionLifecycleV1> acceptedLifecycle =
+            ContractValidationResult<VersionLifecycle> acceptedLifecycle =
                 AcceptLifecycle(request);
             if (!acceptedLifecycle.IsValid)
             {
                 return InvalidFromDiagnostic(acceptedLifecycle.FirstDiagnostic);
             }
 
-            return ContractValidationResult<SpatialRecomputeResultV1>.Valid(
-                new SpatialRecomputeResultV1(
+            return ContractValidationResult<SpatialRecomputeResult>.Valid(
+                new SpatialRecomputeResult(
                     request,
                     coefficientResult.Value,
                     lookupBindings,
@@ -784,10 +784,10 @@ namespace ReactorSim.Core
         }
 
         private static ContractValidationResult<SpatialCoefficientSet> BuildCoefficientSet(
-            SpatialRecomputeRequestV1 request,
-            out List<SpatialCoefficientLookupBindingV1> lookupBindings)
+            SpatialRecomputeRequest request,
+            out List<SpatialCoefficientLookupBinding> lookupBindings)
         {
-            lookupBindings = new List<SpatialCoefficientLookupBindingV1>();
+            lookupBindings = new List<SpatialCoefficientLookupBinding>();
             SpatialStencil stencil = request.ConductanceSource.Stencil;
             var tables = request.CoefficientTables.ToDictionary(
                 table => table.MaterialVariantId,
@@ -808,7 +808,7 @@ namespace ReactorSim.Core
                         "Every spatial node must contain a live bundle before recomputation.");
                 }
 
-                BurnupCoefficientTableV1 table;
+                BurnupCoefficientTable table;
                 if (!tables.TryGetValue(bundle.MaterialVariantId, out table!))
                 {
                     return ContractValidationResult<SpatialCoefficientSet>.Invalid(
@@ -826,7 +826,7 @@ namespace ReactorSim.Core
                         "The bundle's derived burnup must be finite and nonnegative.");
                 }
 
-                ContractValidationResult<BurnupCoefficientLookupResultV1> lookup =
+                ContractValidationResult<BurnupCoefficientLookupResult> lookup =
                     table.TryLookup(burnup);
                 if (!lookup.IsValid)
                 {
@@ -845,7 +845,7 @@ namespace ReactorSim.Core
                         "Every spatial node requires an explicit volume.");
                 }
 
-                BurnupCoefficientValuesV1 values = lookup.Value.Coefficients;
+                BurnupCoefficientValues values = lookup.Value.Coefficients;
                 nodeCoefficients.Add(new SpatialNodeCoefficients(
                     node.Node,
                     volume,
@@ -859,7 +859,7 @@ namespace ReactorSim.Core
                     values.ChiGroup1,
                     values.ChiGroup2,
                     values.EnergyPerFissionJ));
-                lookupBindings.Add(new SpatialCoefficientLookupBindingV1(
+                lookupBindings.Add(new SpatialCoefficientLookupBinding(
                     bundle.BundleId,
                     node.Node,
                     bundle.MaterialVariantId,
@@ -968,12 +968,12 @@ namespace ReactorSim.Core
         }
 
         private static ContractValidationResult<bool> ValidateInventoryLocations(
-            SpatialRecomputeRequestV1 request)
+            SpatialRecomputeRequest request)
         {
             BundleState[] bundles = request.Inventory.EnumerateOccupied()
                 .OrderBy(bundle => bundle.BundleId)
                 .ToArray();
-            BundleLocationV1[] locations = request.Lifecycle.BundleLocations
+            BundleLocation[] locations = request.Lifecycle.BundleLocations
                 .OrderBy(location => location.BundleId)
                 .ToArray();
             if (bundles.Length != locations.Length)
@@ -1000,10 +1000,10 @@ namespace ReactorSim.Core
             return ContractValidationResult<bool>.Valid(true);
         }
 
-        private static ContractValidationResult<VersionLifecycleV1> AcceptLifecycle(
-            SpatialRecomputeRequestV1 request)
+        private static ContractValidationResult<VersionLifecycle> AcceptLifecycle(
+            SpatialRecomputeRequest request)
         {
-            VersionLifecycleV1 lifecycle = request.Lifecycle;
+            VersionLifecycle lifecycle = request.Lifecycle;
             return lifecycle.TryAcceptSpatialSolve(
                 lifecycle.CoreStateVersion,
                 lifecycle.BundleNuclideVersions,
@@ -1019,10 +1019,10 @@ namespace ReactorSim.Core
                 request.ExactSimulationTimeSeconds);
         }
 
-        private static ContractValidationResult<SpatialRecomputeResultV1> InvalidFromDiagnostic(
+        private static ContractValidationResult<SpatialRecomputeResult> InvalidFromDiagnostic(
             ContractDiagnostic diagnostic)
         {
-            return ContractValidationResult<SpatialRecomputeResultV1>.Invalid(
+            return ContractValidationResult<SpatialRecomputeResult>.Invalid(
                 diagnostic.Code,
                 diagnostic.Path,
                 diagnostic.Message);

@@ -17,7 +17,7 @@ namespace ReactorSim.Game
         public const double BrowserBaseSimulationSecondsPerWallSecond = 1_800.0;
         public const double BrowserScenarioHorizonSeconds = 30.0 * 24.0 * 60.0 * 60.0;
         public const string DiffusionDataPackVersion =
-            "candu6-two-group-diffusion-v1-xenon-v11";
+            "candu6-two-group-diffusion-v1-xenon-v11-bundle-mass-v12";
         // One full-power browser control step. Faster playback subdivides at
         // this same simulated interval so burnup, xenon and LZC remain aligned.
         public const double FullCoreDiffusionRecomputeIntervalSeconds =
@@ -29,7 +29,7 @@ namespace ReactorSim.Game
         public const double PracticeReferencePowerWatts = PracticeReferenceThermalPowerWatts;
         private static readonly Lazy<PracticeChannelPowerReference> ChannelReference =
             new Lazy<PracticeChannelPowerReference>(() => PracticeChannelPowerReference.Create(
-                Require(FullCoreDiffusionDataPackV1.TryLoadEmbeddedCandu6()), PracticeReferencePowerWatts));
+                Require(FullCoreDiffusionDataPack.TryLoadEmbeddedCandu6()), PracticeReferencePowerWatts));
         public static PracticeChannelPowerReference ReferenceChannelPower => ChannelReference.Value;
 
         public static GameSession Create(ulong seed = 1001)
@@ -51,7 +51,7 @@ namespace ReactorSim.Game
         }
 
         public static GameSession CreateBrowserPlaytest(ulong seed, string objectiveId, bool dailyTurns = true,
-            bool demo = false, FullCoreDiffusionDataPackV1? customPack = null)
+            bool demo = false, FullCoreDiffusionDataPack? customPack = null)
         {
             var goal = ShiftObjective.ForId(objectiveId);
             if (customPack != null && (!demo || dailyTurns || goal.Id != ShiftProgress.PracticeId))
@@ -93,22 +93,22 @@ namespace ReactorSim.Game
             bool challenge = false,
             bool unlimitedFreshFuel = false,
             string? objectiveId = null,
-            FullCoreDiffusionDataPackV1? customPack = null)
+            FullCoreDiffusionDataPack? customPack = null)
         {
-            Phase8TimeModelV1 timeModel = Require(
-                Phase8TimeModelV1.TryCreate(
+            PlaybackTimingPolicy timeModel = Require(
+                PlaybackTimingPolicy.TryCreate(
                     WallControlTickMilliseconds,
                     maximumPresentationAdvancePerWallTickSeconds,
                     playAccelerationFactor,
                     debugAccelerationFactor,
                     true));
-            Phase8PlaybackModeV1 realTime = Require(
-                Phase8PlaybackModeV1.TryCreate(RealTimePlaybackModeId, realTimeAccelerationFactor, timeModel));
-            Phase8PlaybackModeV1 play = Require(
-                Phase8PlaybackModeV1.TryCreate(PlayPlaybackModeId, playAccelerationFactor, timeModel));
-            Phase8PlaybackModeV1 debug = Require(
-                Phase8PlaybackModeV1.TryCreate(DebugPlaybackModeId, debugAccelerationFactor, timeModel));
-            var playbackModes = new Dictionary<string, Phase8PlaybackModeV1>(StringComparer.Ordinal)
+            PracticePlaybackMode realTime = Require(
+                PracticePlaybackMode.TryCreate(RealTimePlaybackModeId, realTimeAccelerationFactor, timeModel));
+            PracticePlaybackMode play = Require(
+                PracticePlaybackMode.TryCreate(PlayPlaybackModeId, playAccelerationFactor, timeModel));
+            PracticePlaybackMode debug = Require(
+                PracticePlaybackMode.TryCreate(DebugPlaybackModeId, debugAccelerationFactor, timeModel));
+            var playbackModes = new Dictionary<string, PracticePlaybackMode>(StringComparer.Ordinal)
             {
                 [realTime.ModeId] = realTime,
                 [play.ModeId] = play,
@@ -118,75 +118,85 @@ namespace ReactorSim.Game
             var runtime = new PracticeRunClock(
                 objectiveId == null || objectiveId == ShiftProgress.PracticeId ? challenge ? ShiftProgress.ChallengeId : ScenarioId : objectiveId, seed,
                 scenarioHorizonSeconds, timeModel, playbackModes[initialPlaybackModeId]);
-            FullCoreDiffusionDataPackV1 dataPack = customPack ?? Require(
-                FullCoreDiffusionDataPackV1.TryLoadEmbeddedCandu6());
+            FullCoreDiffusionDataPack dataPack = customPack ?? Require(
+                FullCoreDiffusionDataPack.TryLoadEmbeddedCandu6());
             double referencePowerWatts = PracticeReferencePowerWatts * dataPack.PracticeThermalPowerMultiplier;
-            FullCoreDiffusionModelV1 fullCoreModel = Require(
-                FullCoreDiffusionModelV1.TryCreateCandu6(dataPack));
-            SyntheticGameCoreStateV1 coreState = SyntheticGameCoreStateV1.CreateAgedPractice(seed);
-            if (unlimitedFreshFuel) coreState = coreState.WithUnlimitedFreshFuel();
-            EquilibriumCoreSolverV1 equilibriumSolver = Require(
-                EquilibriumCoreSolverV1.TryCreate(
-                    fullCoreModel,
-                    coreState.EnumerateBundles(),
-                    referencePowerWatts));
-            PracticeLiquidZoneRrsMappingV1 rrsMapping = dataPack.CreatePracticeZoneMapping();
-            var customReference = customPack == null ? null : PracticeChannelPowerReference.Create(dataPack, referencePowerWatts);
+            FullCoreDiffusionModel fullCoreModel = Require(
+                FullCoreDiffusionModel.TryCreateCandu6(dataPack));
+            PracticeLiquidZoneRrsMapping rrsMapping = dataPack.CreatePracticeZoneMapping();
+            var calibration = dataPack.UsesReferenceLattice
+                ? PracticeBurnupCalibration.ForProfile(fullCoreModel, referencePowerWatts) : null;
+            var customReference = customPack == null ? null :
+                calibration?.Reference ?? PracticeChannelPowerReference.Create(dataPack, referencePowerWatts);
             if (customReference != null && customReference.ChannelPowerWatts.Any(watts =>
                 watts <= 0 || double.IsNaN(watts) || double.IsInfinity(watts)))
                 throw new InvalidOperationException("The custom ripple reference requires positive finite power in every channel.");
-            PracticeLiquidZoneRrsV1 initialRrs = Require(
-                PracticeLiquidZoneRrsV1.TryCreate(
+            SyntheticGameCoreState coreState = calibration?.Snapshot(seed) ?? SyntheticGameCoreState.CreateAgedPractice(seed);
+            if (calibration != null) fullCoreModel = calibration.Bind(fullCoreModel);
+            if (unlimitedFreshFuel) coreState = coreState.WithUnlimitedFreshFuel();
+            EquilibriumCoreSolver equilibriumSolver = Require(
+                EquilibriumCoreSolver.TryCreate(
+                    fullCoreModel,
+                    coreState.EnumerateBundles(),
+                    referencePowerWatts));
+            if (calibration == null) equilibriumSolver = equilibriumSolver.WithBundleReference(coreState);
+            var initialPoison = dataPack.UsesBundleLibrary ? PracticeXenonState.CreateEquilibrium(
+                coreState, equilibriumSolver.CurrentProjection, runtime.SimulationTimeSeconds).Overlay : null;
+            PracticeLiquidZoneRrs initialRrs = Require(
+                PracticeLiquidZoneRrs.TryCreate(
                     rrsMapping,
                     equilibriumSolver.CurrentProjection,
                     runtime.SimulationTimeSeconds,
                     referenceNodePowerWatts: (customReference ?? ReferenceChannelPower).NodePowerWatts));
-            PracticeLiquidZoneRrsEquilibriumResultV1 acceptedRrs = Require(
-                PracticeLiquidZoneRrsV1.TryRunEquilibrium(
+            PracticeLiquidZoneRrsEquilibriumResult acceptedRrs = Require(
+                PracticeLiquidZoneRrs.TryRunEquilibrium(
                     equilibriumSolver,
                     coreState.EnumerateBundles(),
                     initialRrs,
-                    runtime.SimulationTimeSeconds, settleReferenceShape: true));
+                    runtime.SimulationTimeSeconds, backgroundOverlay: initialPoison, settleReferenceShape: true));
             Require(equilibriumSolver.TryCommitCandidate(acceptedRrs.Projection));
             // Settle the assumed pre-run core without consuming run time/fuel.
             // Each controller pass retains its normal bounded movement contract.
-            for (int pass = 0; pass < 7 &&
-                Math.Abs(acceptedRrs.State.CompensatedNetReactivity) > PracticeLiquidZoneRrsIdentityV1.CriticalityTolerance;
-                pass++)
+            // With the transport profile, allow four total shape moves before settling xenon.
+            int additionalPasses = initialPoison == null ? 7 : 3;
+            for (int pass = 0; pass < additionalPasses; pass++)
             {
-                acceptedRrs = Require(PracticeLiquidZoneRrsV1.TryRunEquilibrium(
-                    equilibriumSolver, coreState.EnumerateBundles(), acceptedRrs.State, runtime.SimulationTimeSeconds));
+                if (initialPoison == null && Math.Abs(acceptedRrs.State.CompensatedNetReactivity) <=
+                    PracticeLiquidZoneRrsIdentity.CriticalityTolerance) break;
+                acceptedRrs = Require(PracticeLiquidZoneRrs.TryRunEquilibrium(
+                    equilibriumSolver, coreState.EnumerateBundles(), acceptedRrs.State, runtime.SimulationTimeSeconds,
+                    backgroundOverlay: initialPoison, settleReferenceShape: true));
                 Require(equilibriumSolver.TryCommitCandidate(acceptedRrs.Projection));
             }
-            PracticeXenonStateV1? settledXenon = null;
+            PracticeXenonState? settledXenon = null;
             if (dataPack.XenonReference != null)
             {
                 bool settled = false;
                 double lastPoisonError = double.PositiveInfinity;
                 double poisonTolerance = Math.Max(1e-7, 4 * dataPack.ConvergencePolicy.SourceShapeTolerance);
                 bool referenceShapeSettled = acceptedRrs.State.ZoneFills.Max() - acceptedRrs.State.ZoneFills.Min() >
-                    PracticeLiquidZoneRrsIdentityV1.FillCommandTolerance;
+                    PracticeLiquidZoneRrsIdentity.FillCommandTolerance;
                 // Circular radial leakage changes the coupling between the
                 // reference shape and poison equilibrium; retain the same
                 // strict tolerance but allow additional bounded passes.
                 for (int pass = 0; pass < 32; pass++)
                 {
-                    settledXenon = PracticeXenonStateV1.CreateEquilibrium(coreState,
+                    settledXenon = PracticeXenonState.CreateEquilibrium(coreState,
                         equilibriumSolver.CurrentProjection, runtime.SimulationTimeSeconds);
-                    acceptedRrs = Require(PracticeLiquidZoneRrsV1.TryRunEquilibrium(
+                    acceptedRrs = Require(PracticeLiquidZoneRrs.TryRunEquilibrium(
                         equilibriumSolver, coreState.EnumerateBundles(), acceptedRrs.State,
                         runtime.SimulationTimeSeconds, backgroundOverlay: settledXenon.Overlay,
                         settleReferenceShape: !referenceShapeSettled));
                     Require(equilibriumSolver.TryCommitCandidate(acceptedRrs.Projection));
                     referenceShapeSettled |= acceptedRrs.State.ZoneFills.Max() - acceptedRrs.State.ZoneFills.Min() >
-                        PracticeLiquidZoneRrsIdentityV1.FillCommandTolerance;
-                    var next = PracticeXenonStateV1.CreateEquilibrium(coreState,
+                        PracticeLiquidZoneRrsIdentity.FillCommandTolerance;
+                    var next = PracticeXenonState.CreateEquilibrium(coreState,
                         acceptedRrs.Projection, runtime.SimulationTimeSeconds);
                     double error = next.Xenon.Select((x, n) => Math.Abs(x - settledXenon.Xenon[n]) /
                         Math.Max(1, next.Xenon[n])).Max();
                     lastPoisonError = error;
                     if (error <= poisonTolerance && Math.Abs(acceptedRrs.State.CompensatedNetReactivity) <=
-                        PracticeLiquidZoneRrsIdentityV1.CriticalityTolerance)
+                        PracticeLiquidZoneRrsIdentity.CriticalityTolerance)
                     { settled = true; break; }
                 }
                 if (!settled) throw new InvalidOperationException("Startup xenon/RRS equilibrium did not settle: relative Xe error=" +

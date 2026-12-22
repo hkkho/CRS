@@ -18,11 +18,11 @@ namespace ReactorSim.Game
     }
     public sealed class RefuellingMovement
     {
-        internal RefuellingMovement(SyntheticGameCoreStateV1 before, GameRefuellingResultV1 result, RefuellingScoreBreakdown score)
+        internal RefuellingMovement(SyntheticGameCoreState before, GameRefuellingResult result, RefuellingScoreBreakdown score)
         {
             OperationId = result.ResultingState.RefuellingOperationCount;
             ChannelIndex = result.ChannelIndex;
-            Plan = new GameRefuellingPlanV1(result.Direction, result.ShiftCount);
+            Plan = new GameRefuellingPlan(result.Direction, result.ShiftCount);
             Score = score;
             var next = result.ResultingState.GetChannel(result.ChannelIndex).ToDictionary(b => b.BundleId);
             Bundles = System.Array.AsReadOnly(before.GetChannel(result.ChannelIndex)
@@ -31,7 +31,7 @@ namespace ReactorSim.Game
         }
         public uint OperationId { get; }
         public uint ChannelIndex { get; }
-        public GameRefuellingPlanV1 Plan { get; }
+        public GameRefuellingPlan Plan { get; }
         public RefuellingScoreBreakdown Score { get; }
         public IReadOnlyList<RefuellingMovementBundle> Bundles { get; }
     }

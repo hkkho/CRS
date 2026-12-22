@@ -11,14 +11,14 @@ namespace ReactorSim.Game
     internal sealed class PracticeCandidate
     {
         internal PracticeCandidate(
-            SyntheticGameCoreStateV1 coreState,
-            EquilibriumCoreProjectionV1 spatialCandidate,
-            PracticeLiquidZoneRrsV1 rrs,
+            SyntheticGameCoreState coreState,
+            EquilibriumCoreProjection spatialCandidate,
+            PracticeLiquidZoneRrs rrs,
             double lastFullCoreSolveSimulationTime,
             double syntheticScore,
             ulong powerProjectionVersion,
-            PracticeXenonStateV1 xenon,
-            PracticeXenonStateV1? coupledXenon = null,
+            PracticeXenonState xenon,
+            PracticeXenonState? coupledXenon = null,
             double thermalEnergyJoules = 0.0, PracticeRunAdvance? clock = null,
             double operatingPowerAmplitude = 1.0)
         {
@@ -34,13 +34,13 @@ namespace ReactorSim.Game
             OperatingPowerAmplitude = operatingPowerAmplitude;
         }
 
-        internal SyntheticGameCoreStateV1 CoreState { get; }
-        internal PracticeXenonStateV1 Xenon { get; }
-        internal PracticeXenonStateV1 CoupledXenon { get; }
+        internal SyntheticGameCoreState CoreState { get; }
+        internal PracticeXenonState Xenon { get; }
+        internal PracticeXenonState CoupledXenon { get; }
 
-        internal EquilibriumCoreProjectionV1 SpatialCandidate { get; }
+        internal EquilibriumCoreProjection SpatialCandidate { get; }
 
-        internal PracticeLiquidZoneRrsV1 Rrs { get; }
+        internal PracticeLiquidZoneRrs Rrs { get; }
 
         internal double LastFullCoreSolveSimulationTime { get; }
 
@@ -54,14 +54,14 @@ namespace ReactorSim.Game
     internal sealed class PracticeAdvanceBuilder
     {
         internal PracticeAdvanceBuilder(
-            SyntheticGameCoreStateV1 coreState,
-            EquilibriumCoreProjectionV1 spatialCandidate,
-            PracticeLiquidZoneRrsV1 rrs,
+            SyntheticGameCoreState coreState,
+            EquilibriumCoreProjection spatialCandidate,
+            PracticeLiquidZoneRrs rrs,
             double lastFullCoreSolveSimulationTime,
             double syntheticScore,
             ulong powerProjectionVersion,
-            PracticeXenonStateV1 xenon,
-            PracticeXenonStateV1? coupledXenon = null,
+            PracticeXenonState xenon,
+            PracticeXenonState? coupledXenon = null,
             double thermalEnergyJoules = 0.0)
         {
             CoreState = coreState;
@@ -75,13 +75,13 @@ namespace ReactorSim.Game
             ThermalEnergyJoules = thermalEnergyJoules;
         }
 
-        internal SyntheticGameCoreStateV1 CoreState;
-        internal PracticeXenonStateV1 Xenon;
-        internal PracticeXenonStateV1 CoupledXenon;
+        internal SyntheticGameCoreState CoreState;
+        internal PracticeXenonState Xenon;
+        internal PracticeXenonState CoupledXenon;
 
-        internal EquilibriumCoreProjectionV1 SpatialCandidate;
+        internal EquilibriumCoreProjection SpatialCandidate;
 
-        internal PracticeLiquidZoneRrsV1 Rrs;
+        internal PracticeLiquidZoneRrs Rrs;
 
         internal double LastFullCoreSolveSimulationTime;
 

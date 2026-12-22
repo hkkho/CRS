@@ -1,0 +1,123 @@
+{
+  "source": "DRAGON 5.1.0 CFC-CELL IAEA69 + RegtestLZC_mccg geometry",
+  "revision": "d918abcd1d258e9841f1cb10d3d190d98325a762",
+  "iaea69Sha256": "9a14c852e4a565ab3f27d2bed8e2b2e38f0aef6fdd91cb1c31ca7021da5143b6",
+  "inventorySha256": "7e3ed9a4c1e80a49ef2fd8947b8398fc5ab60c55e0184efed912eaf82ce6ec83",
+  "burnupMWdPerT": 0.0,
+  "powerMWPerT": 31.9713,
+  "tracking": "EVALUATE NbAngles Density := 8 10.000 ;",
+  "energyBoundsEv": [
+    10000000.0,
+    0.625,
+    1e-05
+  ],
+  "supportM": [
+    0.5715,
+    0.28575,
+    0.4953
+  ],
+  "states": {
+    "bare": {
+      "diffusionFastM": 0.01293015854087229,
+      "absorptionFastPerM": 0.170324172,
+      "fissionFastPerM": 0.0240733178,
+      "nuFissionFastPerM": 0.06254722830000001,
+      "diffusionThermalM": 0.00870596556429374,
+      "absorptionThermalPerM": 0.49470248600000005,
+      "fissionThermalPerM": 0.255869888,
+      "nuFissionThermalPerM": 0.623842562,
+      "upscatterPerM": 0.0091771748,
+      "downscatterPerM": 0.8875987490000001
+    },
+    "zoneEmpty": {
+      "diffusionFastM": 0.013220847077054999,
+      "absorptionFastPerM": 0.17083410599999999,
+      "fissionFastPerM": 0.0239900211,
+      "nuFissionFastPerM": 0.0623299275,
+      "diffusionThermalM": 0.008806165163542512,
+      "absorptionThermalPerM": 0.506308721,
+      "fissionThermalPerM": 0.256291241,
+      "nuFissionThermalPerM": 0.624870276,
+      "upscatterPerM": 0.00926279245,
+      "downscatterPerM": 0.879388209
+    },
+    "zoneFull": {
+      "diffusionFastM": 0.012782524965534172,
+      "absorptionFastPerM": 0.172487565,
+      "fissionFastPerM": 0.024871437899999998,
+      "nuFissionFastPerM": 0.0648649293,
+      "diffusionThermalM": 0.007227787241348494,
+      "absorptionThermalPerM": 0.5627539939999999,
+      "fissionThermalPerM": 0.25486764500000003,
+      "nuFissionThermalPerM": 0.6213981660000001,
+      "upscatterPerM": 0.00904064145,
+      "downscatterPerM": 0.9846742259999999
+    },
+    "adjusterBare": {
+      "diffusionFastM": 0.012930675732307563,
+      "absorptionFastPerM": 0.170493906,
+      "fissionFastPerM": 0.024105861699999998,
+      "nuFissionFastPerM": 0.0626368041,
+      "diffusionThermalM": 0.008705262718854433,
+      "absorptionThermalPerM": 0.494148908,
+      "fissionThermalPerM": 0.255581131,
+      "nuFissionThermalPerM": 0.6231386680000001,
+      "upscatterPerM": 0.00916586359,
+      "downscatterPerM": 0.8872075009999999
+    },
+    "adjusterEmpty": {
+      "diffusionFastM": 0.01292948499655747,
+      "absorptionFastPerM": 0.170604279,
+      "fissionFastPerM": 0.0241023416,
+      "nuFissionFastPerM": 0.06262678070000001,
+      "diffusionThermalM": 0.00870735469583457,
+      "absorptionThermalPerM": 0.494624954,
+      "fissionThermalPerM": 0.255603972,
+      "nuFissionThermalPerM": 0.623194268,
+      "upscatterPerM": 0.00918180012,
+      "downscatterPerM": 0.8867070079999999
+    },
+    "adjusterInner": {
+      "diffusionFastM": 0.01290012140971195,
+      "absorptionFastPerM": 0.171627617,
+      "fissionFastPerM": 0.0240957699,
+      "nuFissionFastPerM": 0.0626077934,
+      "diffusionThermalM": 0.008701824711877238,
+      "absorptionThermalPerM": 0.5236613099999999,
+      "fissionThermalPerM": 0.256632664,
+      "nuFissionThermalPerM": 0.625703158,
+      "upscatterPerM": 0.00977189557,
+      "downscatterPerM": 0.884955376
+    },
+    "adjusterOuter": {
+      "diffusionFastM": 0.012904210572549538,
+      "absorptionFastPerM": 0.171483308,
+      "fissionFastPerM": 0.0240966736,
+      "nuFissionFastPerM": 0.0626104011,
+      "diffusionThermalM": 0.008702636430889097,
+      "absorptionThermalPerM": 0.519493176,
+      "fissionThermalPerM": 0.25650607400000003,
+      "nuFissionThermalPerM": 0.625394471,
+      "upscatterPerM": 0.00968705572,
+      "downscatterPerM": 0.8852027360000001
+    }
+  },
+  "kEffective": {
+    "bare": 1.11491036,
+    "zoneEmpty": 1.09060049,
+    "zoneFull": 0.994169235,
+    "adjusterBare": 1.11475027,
+    "adjusterEmpty": 1.11363196,
+    "adjusterInner": 1.05792904,
+    "adjusterOuter": 1.06562197
+  },
+  "resultSha256": {
+    "bare": "7bdb6fae9888575b01306d80589450bc47283f117fe594ff3301217d7c8a80c1",
+    "zoneEmpty": "032a9e47c8c2ef38f83ba5bb0822b9b56d0777b7e3e076c3d2e2c5a95ad2978c",
+    "zoneFull": "4754b80588acdd448998931fb7a4769ca0829bfbbe5f9f585fe7cc4be30b6da5",
+    "adjusterBare": "0fd6eb03724f454d839e3f7e39fd10a8db31b7f58cd0bcadd5860950801d3ee9",
+    "adjusterEmpty": "a9cea7e8f85c022106c6b4503b271f9f853ffd8ebd2e0b6a8f3fd1a5b4f72167",
+    "adjusterInner": "be4b6e4f1e6e222f91a9311004ebba98750518ffe7f61262145e54de4a6c3da8",
+    "adjusterOuter": "46679cb7c3575b466dae77efb2e7426e248560b082d10892a2577ed790d39e34"
+  }
+}

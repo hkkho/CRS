@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "data_pack_id": "00000000-0000-0000-0000-000000000601",
-  "data_pack_version": "candu6-two-group-diffusion-v1-xenon-v11",
+  "data_pack_version": "candu6-two-group-diffusion-v1-xenon-v11-bundle-mass-v12",
   "topology_schema_id": "candu6-380x12-grid-v1",
   "channel_count": 380,
   "bundle_position_count": 12,
@@ -13,7 +13,7 @@
   "model_id": "candu6-two-group-full-core-diffusion-v1",
   "solver_id": "spatial-eigen-jacobi-v1",
   "evidence_class": "synthetic-calibrated",
-  "source_provenance": "synthetic-calibrated; literature-guided surrogate v4; geometry from Rouben 2003 section 1.1: pitch 0.28575 m, bundle length 0.4953 m; volume=pitch^2*length; isotropic interior C=D*A/d; Naceur and Marleau 2018 DOI https://doi.org/10.1016/j.anucene.2017.11.016 Table 5 and Fig 3 UO2-Zr reflective lattice k fit, 31.9713 kW/kg; post-fresh points graph-read +/-0.003; not measured or condition-matched group constants; effective nu=2.45 authored; absorption and downscatter retained; poison-inclusive depletion reference, runtime xenon remains a rebased gameplay perturbation, not matched depletion; positive authored tail to 30 MWd/kg; offline seed-1001 half-fill leakage fit: interior coupling multiplier 1, boundary fast 0.0013016903858184816 m2, thermal half fast; no lattice production renormalization; fixed 21 fully inserted adjusters: IAEA-TECDOC-1994 p20 geometry; one-pitch by one-bundle homogenized columns, overlap-weighted; two steel-area segments; authored absorption fast/thermal ratio 0.1; user-requested 17 mk worth fit, not source-validated device strength; seed1001 half-fill leakage refit retaining lattice curve and interior coupling; explicit included Xe135 surrogate reference history at 31.9713 kW/kg HM; reference starts at zero, analytic model densities assigned over unchanged fuel knots; dynamic Xe replaces reference at current bundle burnup, no fixed startup rebase; not a measured poison-separated nuclear dataset; fuel curve unchanged; seed1001 frozen-Xe 17mk adjuster/7mk zone/half-fill criticality calibration through device strength and leakage only; fuel decay measured, not fitted to an arbitrary rate; localized LZC tubes v7: St-Aubin/Marleau 2018 Figs1-2 layout; one-pitch by one-bundle homogenization; authored vertical endpoints rounded to lattice boundaries; bottom-up water cell overlap; authored fast/thermal absorption ratio 0.1; 7mk total water and 17mk rods re-fit at frozen equilibrium Xe with seed1001 half-fill critical; fuel knots, interior coupling and Xe reference preserved; axial Marshak v8: zero incoming partial current at End A/B, C=DA/(h/2+2D), h=0.4953 m; radial reflector and interior coupling retained; seed1001 half-fill criticality uses common nu-fission normalization 1.0339620328061294; Sigma_f and fission heating, fuel knots and relative production curve retained; rod/water strengths re-fit to 17mk/7mk at frozen equilibrium Xe; authored calibration, not measured group constants; circular radial v9: physical radius 3.35m plus authored effective reflector distance 2.2m; C_face=C_xy*pitch/distance-to-circle; axial Marshak and interior coupling unchanged; seed1001 half-fill critical production normalization 1.0202448758946345; unchanged fission heating and burnup curve; frozen equilibrium Xe device worths refit to 17mk/7mk; diffusion v10: D fast 0.015 m, D thermal 0.0075 m in all directions; diffusion v10: seed1001 half-fill critical production normalization 0.9458763247001912; unchanged fission heating and burnup knots; frozen equilibrium Xe device worths refit to 17mk/7mk; symmetric effective axial zero-flux extrapolation 0.22 m from each end face; xenon v11: CNSC CANDU yields, capture rate fitted to about 90 percent of full-power Xe removal, independent two-group worth calibration against about -28 mk, fuel-reference Xe densities regenerated at the existing lattice specific power, uniform production normalization at seed-1001 half fill",
+  "source_provenance": "synthetic-calibrated; literature-guided surrogate v4; geometry from Rouben 2003 section 1.1: pitch 0.28575 m, bundle length 0.4953 m; volume=pitch^2*length; isotropic interior C=D*A/d; Naceur and Marleau 2018 DOI https://doi.org/10.1016/j.anucene.2017.11.016 Table 5 and Fig 3 UO2-Zr reflective lattice k fit, 31.9713 kW/kg; post-fresh points graph-read +/-0.003; not measured or condition-matched group constants; effective nu=2.45 authored; absorption and downscatter retained; poison-inclusive depletion reference, runtime xenon remains a rebased gameplay perturbation, not matched depletion; positive authored tail to 30 MWd/kg; offline seed-1001 half-fill leakage fit: interior coupling multiplier 1, boundary fast 0.0013016903858184816 m2, thermal half fast; no lattice production renormalization; fixed 21 fully inserted adjusters: IAEA-TECDOC-1994 p20 geometry; one-pitch by one-bundle homogenized columns, overlap-weighted; two steel-area segments; authored absorption fast/thermal ratio 0.1; user-requested 17 mk worth fit, not source-validated device strength; seed1001 half-fill leakage refit retaining lattice curve and interior coupling; explicit included Xe135 surrogate reference history at 31.9713 kW/kg HM; reference starts at zero, analytic model densities assigned over unchanged fuel knots; dynamic Xe replaces reference at current bundle burnup, no fixed startup rebase; not a measured poison-separated nuclear dataset; fuel curve unchanged; seed1001 frozen-Xe 17mk adjuster/7mk zone/half-fill criticality calibration through device strength and leakage only; fuel decay measured, not fitted to an arbitrary rate; localized LZC tubes v7: St-Aubin/Marleau 2018 Figs1-2 layout; one-pitch by one-bundle homogenization; authored vertical endpoints rounded to lattice boundaries; bottom-up water cell overlap; authored fast/thermal absorption ratio 0.1; 7mk total water and 17mk rods re-fit at frozen equilibrium Xe with seed1001 half-fill critical; fuel knots, interior coupling and Xe reference preserved; axial Marshak v8: zero incoming partial current at End A/B, C=DA/(h/2+2D), h=0.4953 m; radial reflector and interior coupling retained; seed1001 half-fill criticality uses common nu-fission normalization 1.0339620328061294; Sigma_f and fission heating, fuel knots and relative production curve retained; rod/water strengths re-fit to 17mk/7mk at frozen equilibrium Xe; authored calibration, not measured group constants; circular radial v9: physical radius 3.35m plus authored effective reflector distance 2.2m; C_face=C_xy*pitch/distance-to-circle; axial Marshak and interior coupling unchanged; seed1001 half-fill critical production normalization 1.0202448758946345; unchanged fission heating and burnup curve; frozen equilibrium Xe device worths refit to 17mk/7mk; diffusion v10: D fast 0.015 m, D thermal 0.0075 m in all directions; diffusion v10: seed1001 half-fill critical production normalization 0.9458763247001912; unchanged fission heating and burnup knots; frozen equilibrium Xe device worths refit to 17mk/7mk; symmetric effective axial zero-flux extrapolation 0.22 m from each end face; xenon v11: CNSC CANDU yields, capture rate fitted to about 90 percent of full-power Xe removal, independent two-group worth calibration against about -28 mk, fuel-reference Xe densities regenerated at the existing lattice specific power, uniform production normalization at seed-1001 half fill; bundle mass v12: 19.1 kg HM, regenerate the included xenon reference and normalize neutron production by 1.0033952301307034 at the new seed-1001 half-fill equilibrium, with adjuster strengths scaled by 0.9915 to retain approximately 17 mk worth and liquid-zone strengths scaled by 1.021 to retain approximately 7 mk worth",
   "source_toolchain": "tools/tune_literature_pack.py; tools/AgedCoreBenchmark --fit-literature; tools/AgedCoreBenchmark --fit-adjusters; tools/AgedCoreBenchmark --fit-xenon-reference; tools/AgedCoreBenchmark --fit-lzc-tubes; tools/AgedCoreBenchmark --fit-axial-marshak; tools/AgedCoreBenchmark --fit-radial-circle; tools/AgedCoreBenchmark --fit-diffusion; tools/AgedCoreBenchmark --xenon-tilt",
   "transform_id": "two-group-m1-scalar-node-centred-v1",
   "geometry": {
@@ -59,10 +59,10 @@
     {
       "table_id": "00000000-0000-0000-0000-000000000611",
       "schema_version": 1,
-      "data_version": "synthetic-literature-guided-natural-uranium-v6-axial-marshak-v8-radial-circle-v9-diffusion-v10-xenon-v11",
+      "data_version": "synthetic-literature-guided-natural-uranium-v6-axial-marshak-v8-radial-circle-v9-diffusion-v10-xenon-v11-bundle-mass-v12",
       "material_variant_id": "NAT-U-SYNTHETIC",
       "units_profile_id": "SI-v1",
-      "source_provenance": "synthetic-calibrated; literature-guided surrogate v4; geometry from Rouben 2003 section 1.1: pitch 0.28575 m, bundle length 0.4953 m; volume=pitch^2*length; isotropic interior C=D*A/d; Naceur and Marleau 2018 DOI https://doi.org/10.1016/j.anucene.2017.11.016 Table 5 and Fig 3 UO2-Zr reflective lattice k fit, 31.9713 kW/kg; post-fresh points graph-read +/-0.003; not measured or condition-matched group constants; effective nu=2.45 authored; absorption and downscatter retained; poison-inclusive depletion reference, runtime xenon remains a rebased gameplay perturbation, not matched depletion; positive authored tail to 30 MWd/kg; axial Marshak v8: zero incoming partial current at End A/B, C=DA/(h/2+2D), h=0.4953 m; radial reflector and interior coupling retained; seed1001 half-fill criticality uses common nu-fission normalization 1.0339620328061294; Sigma_f and fission heating, fuel knots and relative production curve retained; rod/water strengths re-fit to 17mk/7mk at frozen equilibrium Xe; authored calibration, not measured group constants; circular radial v9: physical radius 3.35m plus authored effective reflector distance 2.2m; C_face=C_xy*pitch/distance-to-circle; axial Marshak and interior coupling unchanged; seed1001 half-fill critical production normalization 1.0202448758946345; unchanged fission heating and burnup curve; frozen equilibrium Xe device worths refit to 17mk/7mk; diffusion v10: D fast 0.015 m, D thermal 0.0075 m in all directions; diffusion v10: seed1001 half-fill critical production normalization 0.9458763247001912; unchanged fission heating and burnup knots; frozen equilibrium Xe device worths refit to 17mk/7mk; uniform neutron-production normalization for the xenon-v11 equilibrium",
+      "source_provenance": "synthetic-calibrated; literature-guided surrogate v4; geometry from Rouben 2003 section 1.1: pitch 0.28575 m, bundle length 0.4953 m; volume=pitch^2*length; isotropic interior C=D*A/d; Naceur and Marleau 2018 DOI https://doi.org/10.1016/j.anucene.2017.11.016 Table 5 and Fig 3 UO2-Zr reflective lattice k fit, 31.9713 kW/kg; post-fresh points graph-read +/-0.003; not measured or condition-matched group constants; effective nu=2.45 authored; absorption and downscatter retained; poison-inclusive depletion reference, runtime xenon remains a rebased gameplay perturbation, not matched depletion; positive authored tail to 30 MWd/kg; axial Marshak v8: zero incoming partial current at End A/B, C=DA/(h/2+2D), h=0.4953 m; radial reflector and interior coupling retained; seed1001 half-fill criticality uses common nu-fission normalization 1.0339620328061294; Sigma_f and fission heating, fuel knots and relative production curve retained; rod/water strengths re-fit to 17mk/7mk at frozen equilibrium Xe; authored calibration, not measured group constants; circular radial v9: physical radius 3.35m plus authored effective reflector distance 2.2m; C_face=C_xy*pitch/distance-to-circle; axial Marshak and interior coupling unchanged; seed1001 half-fill critical production normalization 1.0202448758946345; unchanged fission heating and burnup curve; frozen equilibrium Xe device worths refit to 17mk/7mk; diffusion v10: D fast 0.015 m, D thermal 0.0075 m in all directions; diffusion v10: seed1001 half-fill critical production normalization 0.9458763247001912; unchanged fission heating and burnup knots; frozen equilibrium Xe device worths refit to 17mk/7mk; uniform neutron-production normalization for the xenon-v11 equilibrium; bundle mass v12: 19.1 kg HM, regenerate the included xenon reference and normalize neutron production by 1.0033952301307034 at the new seed-1001 half-fill equilibrium, with adjuster strengths scaled by 0.9915 to retain approximately 17 mk worth and liquid-zone strengths scaled by 1.021 to retain approximately 7 mk worth",
       "rows": [
         {
           "burnup_j_per_kg_hm": 0.0,
@@ -70,8 +70,8 @@
           "absorption_group2_per_m": 0.16,
           "fission_group1_per_m": 0.035,
           "fission_group2_per_m": 0.1545382857142857,
-          "nu_fission_group1_per_m": 0.0856539290262777,
-          "nu_fission_group2_per_m": 0.37819461018325856,
+          "nu_fission_group1_per_m": 0.08594474382692086,
+          "nu_fission_group2_per_m": 0.3794786679190224,
           "downscatter_group1_to_2_per_m": 0.2,
           "chi_group1": 1.0,
           "energy_per_fission_j": 3.204353268e-11
@@ -82,8 +82,8 @@
           "absorption_group2_per_m": 0.16,
           "fission_group1_per_m": 0.035,
           "fission_group2_per_m": 0.14718367346938774,
-          "nu_fission_group1_per_m": 0.0856539290262777,
-          "nu_fission_group2_per_m": 0.36019599774782185,
+          "nu_fission_group1_per_m": 0.08594474382692086,
+          "nu_fission_group2_per_m": 0.361418946052334,
           "downscatter_group1_to_2_per_m": 0.2,
           "chi_group1": 1.0,
           "energy_per_fission_j": 3.204353268e-11
@@ -94,8 +94,8 @@
           "absorption_group2_per_m": 0.16,
           "fission_group1_per_m": 0.035,
           "fission_group2_per_m": 0.14718367346938774,
-          "nu_fission_group1_per_m": 0.0856539290262777,
-          "nu_fission_group2_per_m": 0.36019599774782185,
+          "nu_fission_group1_per_m": 0.08594474382692086,
+          "nu_fission_group2_per_m": 0.361418946052334,
           "downscatter_group1_to_2_per_m": 0.2,
           "chi_group1": 1.0,
           "energy_per_fission_j": 3.204353268e-11
@@ -106,8 +106,8 @@
           "absorption_group2_per_m": 0.16,
           "fission_group1_per_m": 0.035,
           "fission_group2_per_m": 0.14783673469387754,
-          "nu_fission_group1_per_m": 0.0856539290262777,
-          "nu_fission_group2_per_m": 0.36179420516988653,
+          "nu_fission_group1_per_m": 0.08594474382692086,
+          "nu_fission_group2_per_m": 0.3630225797563932,
           "downscatter_group1_to_2_per_m": 0.2,
           "chi_group1": 1.0,
           "energy_per_fission_j": 3.204353268e-11
@@ -118,8 +118,8 @@
           "absorption_group2_per_m": 0.16,
           "fission_group1_per_m": 0.035,
           "fission_group2_per_m": 0.14816326530612242,
-          "nu_fission_group1_per_m": 0.0856539290262777,
-          "nu_fission_group2_per_m": 0.36259330888091884,
+          "nu_fission_group1_per_m": 0.08594474382692086,
+          "nu_fission_group2_per_m": 0.3638243966084228,
           "downscatter_group1_to_2_per_m": 0.2,
           "chi_group1": 1.0,
           "energy_per_fission_j": 3.204353268e-11
@@ -130,8 +130,8 @@
           "absorption_group2_per_m": 0.16,
           "fission_group1_per_m": 0.035,
           "fission_group2_per_m": 0.14816326530612242,
-          "nu_fission_group1_per_m": 0.0856539290262777,
-          "nu_fission_group2_per_m": 0.36259330888091884,
+          "nu_fission_group1_per_m": 0.08594474382692086,
+          "nu_fission_group2_per_m": 0.3638243966084228,
           "downscatter_group1_to_2_per_m": 0.2,
           "chi_group1": 1.0,
           "energy_per_fission_j": 3.204353268e-11
@@ -142,8 +142,8 @@
           "absorption_group2_per_m": 0.16,
           "fission_group1_per_m": 0.035,
           "fission_group2_per_m": 0.14783673469387754,
-          "nu_fission_group1_per_m": 0.0856539290262777,
-          "nu_fission_group2_per_m": 0.36179420516988653,
+          "nu_fission_group1_per_m": 0.08594474382692086,
+          "nu_fission_group2_per_m": 0.3630225797563932,
           "downscatter_group1_to_2_per_m": 0.2,
           "chi_group1": 1.0,
           "energy_per_fission_j": 3.204353268e-11
@@ -154,8 +154,8 @@
           "absorption_group2_per_m": 0.16,
           "fission_group1_per_m": 0.035,
           "fission_group2_per_m": 0.14653061224489794,
-          "nu_fission_group1_per_m": 0.0856539290262777,
-          "nu_fission_group2_per_m": 0.3585977903257572,
+          "nu_fission_group1_per_m": 0.08594474382692086,
+          "nu_fission_group2_per_m": 0.3598153123482749,
           "downscatter_group1_to_2_per_m": 0.2,
           "chi_group1": 1.0,
           "energy_per_fission_j": 3.204353268e-11
@@ -166,8 +166,8 @@
           "absorption_group2_per_m": 0.16,
           "fission_group1_per_m": 0.035,
           "fission_group2_per_m": 0.14522448979591837,
-          "nu_fission_group1_per_m": 0.0856539290262777,
-          "nu_fission_group2_per_m": 0.355401375481628,
+          "nu_fission_group1_per_m": 0.08594474382692086,
+          "nu_fission_group2_per_m": 0.35660804494015663,
           "downscatter_group1_to_2_per_m": 0.2,
           "chi_group1": 1.0,
           "energy_per_fission_j": 3.204353268e-11
@@ -178,8 +178,8 @@
           "absorption_group2_per_m": 0.16,
           "fission_group1_per_m": 0.035,
           "fission_group2_per_m": 0.14359183673469386,
-          "nu_fission_group1_per_m": 0.0856539290262777,
-          "nu_fission_group2_per_m": 0.3514058569264663,
+          "nu_fission_group1_per_m": 0.08594474382692086,
+          "nu_fission_group2_per_m": 0.3525989606800087,
           "downscatter_group1_to_2_per_m": 0.2,
           "chi_group1": 1.0,
           "energy_per_fission_j": 3.204353268e-11
@@ -190,8 +190,8 @@
           "absorption_group2_per_m": 0.16,
           "fission_group1_per_m": 0.035,
           "fission_group2_per_m": 0.14195918367346938,
-          "nu_fission_group1_per_m": 0.0856539290262777,
-          "nu_fission_group2_per_m": 0.34741033837130464,
+          "nu_fission_group1_per_m": 0.08594474382692086,
+          "nu_fission_group2_per_m": 0.3485898764198607,
           "downscatter_group1_to_2_per_m": 0.2,
           "chi_group1": 1.0,
           "energy_per_fission_j": 3.204353268e-11
@@ -202,8 +202,8 @@
           "absorption_group2_per_m": 0.16,
           "fission_group1_per_m": 0.035,
           "fission_group2_per_m": 0.14016326530612244,
-          "nu_fission_group1_per_m": 0.0856539290262777,
-          "nu_fission_group2_per_m": 0.34301526796062687,
+          "nu_fission_group1_per_m": 0.08594474382692086,
+          "nu_fission_group2_per_m": 0.34417988373369807,
           "downscatter_group1_to_2_per_m": 0.2,
           "chi_group1": 1.0,
           "energy_per_fission_j": 3.204353268e-11
@@ -214,8 +214,8 @@
           "absorption_group2_per_m": 0.16,
           "fission_group1_per_m": 0.035,
           "fission_group2_per_m": 0.13575510204081628,
-          "nu_fission_group1_per_m": 0.0856539290262777,
-          "nu_fission_group2_per_m": 0.3322273678616904,
+          "nu_fission_group1_per_m": 0.08594474382692086,
+          "nu_fission_group2_per_m": 0.33335535623129864,
           "downscatter_group1_to_2_per_m": 0.2,
           "chi_group1": 1.0,
           "energy_per_fission_j": 3.204353268e-11
@@ -226,8 +226,8 @@
           "absorption_group2_per_m": 0.16,
           "fission_group1_per_m": 0.035,
           "fission_group2_per_m": 0.1316734693877551,
-          "nu_fission_group1_per_m": 0.0856539290262777,
-          "nu_fission_group2_per_m": 0.3222385714737864,
+          "nu_fission_group1_per_m": 0.08594474382692086,
+          "nu_fission_group2_per_m": 0.323332645580929,
           "downscatter_group1_to_2_per_m": 0.2,
           "chi_group1": 1.0,
           "energy_per_fission_j": 3.204353268e-11
@@ -238,8 +238,8 @@
           "absorption_group2_per_m": 0.16,
           "fission_group1_per_m": 0.035,
           "fission_group2_per_m": 0.1277551020408163,
-          "nu_fission_group1_per_m": 0.0856539290262777,
-          "nu_fission_group2_per_m": 0.31264932694139835,
+          "nu_fission_group1_per_m": 0.08594474382692086,
+          "nu_fission_group2_per_m": 0.3137108433565739,
           "downscatter_group1_to_2_per_m": 0.2,
           "chi_group1": 1.0,
           "energy_per_fission_j": 3.204353268e-11
@@ -250,8 +250,8 @@
           "absorption_group2_per_m": 0.16,
           "fission_group1_per_m": 0.035,
           "fission_group2_per_m": 0.1272143961587249,
-          "nu_fission_group1_per_m": 0.0856539290262777,
-          "nu_fission_group2_per_m": 0.3113260817057198,
+          "nu_fission_group1_per_m": 0.08594474382692086,
+          "nu_fission_group2_per_m": 0.3123831053988008,
           "downscatter_group1_to_2_per_m": 0.2,
           "chi_group1": 1.0,
           "energy_per_fission_j": 3.204353268e-11
@@ -262,8 +262,8 @@
           "absorption_group2_per_m": 0.16,
           "fission_group1_per_m": 0.035,
           "fission_group2_per_m": 0.12184221607552008,
-          "nu_fission_group1_per_m": 0.0856539290262777,
-          "nu_fission_group2_per_m": 0.29817898651819963,
+          "nu_fission_group1_per_m": 0.08594474382692086,
+          "nu_fission_group2_per_m": 0.2991913727975688,
           "downscatter_group1_to_2_per_m": 0.2,
           "chi_group1": 1.0,
           "energy_per_fission_j": 3.204353268e-11
@@ -274,8 +274,8 @@
           "absorption_group2_per_m": 0.16,
           "fission_group1_per_m": 0.035,
           "fission_group2_per_m": 0.11330630852552911,
-          "nu_fission_group1_per_m": 0.0856539290262777,
-          "nu_fission_group2_per_m": 0.2772894431050055,
+          "nu_fission_group1_per_m": 0.08594474382692086,
+          "nu_fission_group2_per_m": 0.27823090457716154,
           "downscatter_group1_to_2_per_m": 0.2,
           "chi_group1": 1.0,
           "energy_per_fission_j": 3.204353268e-11
@@ -286,8 +286,8 @@
           "absorption_group2_per_m": 0.16,
           "fission_group1_per_m": 0.035,
           "fission_group2_per_m": 0.10114424203703867,
-          "nu_fission_group1_per_m": 0.0856539290262777,
-          "nu_fission_group2_per_m": 0.24752576368163315,
+          "nu_fission_group1_per_m": 0.08594474382692086,
+          "nu_fission_group2_per_m": 0.2483661706126104,
           "downscatter_group1_to_2_per_m": 0.2,
           "chi_group1": 1.0,
           "energy_per_fission_j": 3.204353268e-11
@@ -298,8 +298,8 @@
           "absorption_group2_per_m": 0.16,
           "fission_group1_per_m": 0.035,
           "fission_group2_per_m": 0.09002895019586514,
-          "nu_fission_group1_per_m": 0.0856539290262777,
-          "nu_fission_group2_per_m": 0.22032380886819775,
+          "nu_fission_group1_per_m": 0.08594474382692086,
+          "nu_fission_group2_per_m": 0.2210718589025784,
           "downscatter_group1_to_2_per_m": 0.2,
           "chi_group1": 1.0,
           "energy_per_fission_j": 3.204353268e-11
@@ -310,27 +310,27 @@
           "absorption_group2_per_m": 0.16,
           "fission_group1_per_m": 0.035,
           "fission_group2_per_m": 0.07987033834882579,
-          "nu_fission_group1_per_m": 0.0856539290262777,
-          "nu_fission_group2_per_m": 0.19546309406386025,
+          "nu_fission_group1_per_m": 0.08594474382692086,
+          "nu_fission_group2_per_m": 0.1961267362502664,
           "downscatter_group1_to_2_per_m": 0.2,
           "chi_group1": 1.0,
           "energy_per_fission_j": 3.204353268e-11
         }
       ],
-      "checksum": "99f88796db121c59a4cf4a46f886661304cb2ea0214b1a533dfd79c336dbabc6"
+      "checksum": "384ea507bee698f4a02f09c17729090c55cc24ae29ef6e94dea8663078163a61"
     }
   ],
   "adjusters": {
     "layout_id": "candu6-21-adjusters-iaea1994-overlap-v1",
-    "inner_absorption_group1_per_m": 0.0031863345079018476,
-    "inner_absorption_group2_per_m": 0.031863345079018474
+    "inner_absorption_group1_per_m": 0.003159250664584682,
+    "inner_absorption_group2_per_m": 0.03159250664584682
   },
   "xenon_basis": "included-burnup-reference",
   "xenon_reference": {
     "model_id": "burnup-included-xe135-reference-v1",
     "poison_data_identity": "practice-iodine-xenon-analytic-v1",
     "reference_specific_power_w_per_kg_hm": 31971.3,
-    "source_provenance": "Analytic equilibrium Xe135 proxy at 31.9713 kW/kg HM, 20.6 kg HM per bundle, and each fuel knot's reflective-lattice two-group flux ratio; zero at fresh fuel. Source targets and derivation are in docs/physics/xenon-calibration.md.",
+    "source_provenance": "Analytic equilibrium Xe135 proxy at 31.9713 kW/kg HM, 19.1 kg HM per bundle, and each fuel knot's reflective-lattice two-group flux ratio; zero at fresh fuel. Source targets and derivation are in docs/physics/xenon-calibration.md.",
     "rows": [
       {
         "burnup_j_per_kg_hm": 0,
@@ -338,83 +338,83 @@
       },
       {
         "burnup_j_per_kg_hm": 13811601600.000002,
-        "xe135_number_density_m3": 1.2110092914587363e+20
+        "xe135_number_density_m3": 1.2042274707962066e+20
       },
       {
         "burnup_j_per_kg_hm": 27623203200.000004,
-        "xe135_number_density_m3": 1.2110092914587363e+20
+        "xe135_number_density_m3": 1.2042274707962066e+20
       },
       {
         "burnup_j_per_kg_hm": 55246406400.00001,
-        "xe135_number_density_m3": 1.2151989180965218e+20
+        "xe135_number_density_m3": 1.2083702235790259e+20
       },
       {
         "burnup_j_per_kg_hm": 82869609600,
-        "xe135_number_density_m3": 1.2172928917570432e+20
+        "xe135_number_density_m3": 1.2104407095428496e+20
       },
       {
         "burnup_j_per_kg_hm": 110492812800.00002,
-        "xe135_number_density_m3": 1.2172928917570432e+20
+        "xe135_number_density_m3": 1.2104407095428496e+20
       },
       {
         "burnup_j_per_kg_hm": 138116016000,
-        "xe135_number_density_m3": 1.2151989180965218e+20
+        "xe135_number_density_m3": 1.2083702235790259e+20
       },
       {
         "burnup_j_per_kg_hm": 193362422400,
-        "xe135_number_density_m3": 1.2068174242351474e+20
+        "xe135_number_density_m3": 1.2000823418374031e+20
       },
       {
         "burnup_j_per_kg_hm": 248608828800,
-        "xe135_number_density_m3": 1.1984269608372062e+20
+        "xe135_number_density_m3": 1.1917849472096725e+20
       },
       {
         "burnup_j_per_kg_hm": 303855235200,
-        "xe135_number_density_m3": 1.1879262462294603e+20
+        "xe135_number_density_m3": 1.1813998014594908e+20
       },
       {
         "burnup_j_per_kg_hm": 359101641600,
-        "xe135_number_density_m3": 1.1774114660047613e+20
+        "xe135_number_density_m3": 1.1709997341257332e+20
       },
       {
         "burnup_j_per_kg_hm": 414348048000,
-        "xe135_number_density_m3": 1.1658289282154498e+20
+        "xe135_number_density_m3": 1.1595423872169209e+20
       },
       {
         "burnup_j_per_kg_hm": 552464064000,
-        "xe135_number_density_m3": 1.137326523152098e+20
+        "xe135_number_density_m3": 1.1313428248277538e+20
       },
       {
         "burnup_j_per_kg_hm": 690580080000,
-        "xe135_number_density_m3": 1.1108431061480206e+20
+        "xe135_number_density_m3": 1.1051341328390445e+20
       },
       {
         "burnup_j_per_kg_hm": 828696096000,
-        "xe135_number_density_m3": 1.0853351012375944e+20
+        "xe135_number_density_m3": 1.0798846618117346e+20
       },
       {
         "burnup_j_per_kg_hm": 845388349514.563,
-        "xe135_number_density_m3": 1.0818087063147995e+20
+        "xe135_number_density_m3": 1.0763935393646982e+20
       },
       {
         "burnup_j_per_kg_hm": 1014466019417.4756,
-        "xe135_number_density_m3": 1.046686539569493e+20
+        "xe135_number_density_m3": 1.0416164600703669e+20
       },
       {
         "burnup_j_per_kg_hm": 1296000000000,
-        "xe135_number_density_m3": 9.905584177436123e+19
+        "xe135_number_density_m3": 9.860163406527028e+19
       },
       {
         "burnup_j_per_kg_hm": 1728000000000,
-        "xe135_number_density_m3": 9.098957949834106e+19
+        "xe135_number_density_m3": 9.060619034304645e+19
       },
       {
         "burnup_j_per_kg_hm": 2160000000000,
-        "xe135_number_density_m3": 8.354564464153108e+19
+        "xe135_number_density_m3": 8.322230878384746e+19
       },
       {
         "burnup_j_per_kg_hm": 2592000000000,
-        "xe135_number_density_m3": 7.668147704182823e+19
+        "xe135_number_density_m3": 7.640900289721488e+19
       }
     ]
   },

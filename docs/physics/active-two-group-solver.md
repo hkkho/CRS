@@ -11,7 +11,7 @@ the deterministic runtime contract.
 ## Pack and fresh material row
 
 The embedded pack has data-pack version
-`candu6-two-group-diffusion-v1-xenon-v11`, units profile
+`candu6-two-group-diffusion-v1-xenon-v11-bundle-mass-v12`, units profile
 `SI-v1`, energy-group order `fast, thermal`, model ID
 `candu6-two-group-full-core-diffusion-v1`, and solver ID
 `spatial-eigen-jacobi-v1`. The `NAT-U-SYNTHETIC` table is queried at the first
@@ -250,11 +250,166 @@ The passing `SingleCellReflectiveDiffusionFixtureTests` verify:
 | Relative residual infinity | At most `1e-12` |
 | Relative power balance | At most `1e-12` |
 
-`SingleCellReflectiveDiffusionFixtureV1` is a Core regression benchmark for
+`SingleCellReflectiveDiffusionFixture` is a Core regression benchmark for
 the six-face reflective boundary assembly. It runs the same
 `SpatialEigenIteration` and `SpatialEigenSolve` implementation used by the
 live full-core session. Game publishes the accepted channel and bundle readings
 from the live solve.
+
+## Experimental lattice sensitivity grid
+
+Load [the lattice grid profile](../../data/profiles/lattice-grid.json) in
+**Custom physics**. This selects a reconstruction based on published
+perturbations. The original illustrative curves remain available for
+comparisons and replay. Core rejects simultaneous use of both models.
+
+### Data and assumptions
+
+[The 2018 Seoul National University thesis, section 3.1](https://s-space.snu.ac.kr/bitstream/10371/140599/1/000000151130.pdf)
+reports a CANDU-6 lattice sensitivity calculation with a 0.625 eV group
+boundary. Tables 3.1 and 3.2 separate a fuel/coolant mixture and moderator
+for a density study. Table 3.8 gives percentage changes for a fuel
+temperature increase from 960.2 to 965.2 K. These are separate numerical
+experiments. The thesis modifies the fission spectrum for verification.
+The grid transfers selected relative changes and keeps the game's spectrum.
+
+The [CNSC description of the NESTLE-C library](https://www.cnsc-ccsn.gc.ca/eng/resources/research/technical-papers-and-articles/2019/serpent-based-group-cross-section-data-nestle-c/)
+describes a larger set of fuel, reflector and device tables. The public
+description did not supply a complete set of branch values for this grid.
+The [DRAGON and DONJON study by Frenette](https://publications.polymtl.ca/1379/1/2014_EricFrenette.pdf)
+describes interpolating lattice data for core calculations. This implementation
+does not read a MULTICOMPO file or perform microscopic depletion.
+
+The embedded game's burnup rows remain the nominal material data. Core
+constructs four corner vectors per burnup knot, at two temperatures and
+relative moderator number densities 0.99 and 1.01. The density interval is
+an authored sensitivity range. It uses the thesis reference moderator number
+density of 0.09792 atoms/(barn cm). Each corner holds seven increments in
+m⁻¹. Core interpolates them in density, temperature and burnup using the
+existing burnup bracket. The nominal point returns exactly zero increments.
+
+| Quantity | Reconstruction |
+| --- | --- |
+| Fast and thermal fission | Apply the respective Table 3.8 fission percentage changes to each burnup row. |
+| Fast and thermal neutron production | Apply the same relative fission changes to νΣf, retaining the pack's group yields. |
+| Fast and thermal absorption | Split absorption into fission and capture. Apply the capture percentage changes separately, add moderator capture changes, then recombine. |
+| Moderator capture | Estimate each group's share of capture from Tables 3.1–3.2 as moderator capture divided by total nonfission capture. Scale only this share with relative density. |
+| Fast-to-thermal scattering | Combine the temperature increment with a linear density increment, assuming all downscatter is moderator-mediated as in the simplified density problem. |
+| Leakage, spectrum, fission energy | Retain pack values. Total cross-section changes alone do not determine transport-corrected diffusion coefficients. |
+
+The corner construction assumes additive perturbations, fixed moderator
+shares and common relative temperature changes across burnup. It does not
+resolve spectral interactions, additional isotopes, upscatter or changing
+transport coefficients. The existing xenon replacement, poison, adjusters,
+static absorbers and liquid zones remain separate from the grid. The
+burnup-dependent capture baseline already includes reference xenon.
+
+### Inputs and comparison
+
+Set independent temperatures and relative densities at zero and twice
+nominal mean node power under **Geometry and adjusters**. Core interpolates
+the two inputs using the previous committed local power, holding the endpoints
+outside that interval. Equal endpoints specify a uniform state. Without
+prior power the first solve uses the midpoint. This mapping is an authored
+scenario, not a fuel or moderator heat balance. The example spans 5 K and
+relative densities 1.004 to 0.996. Inputs outside the grid are rejected.
+
+Use the same build and seeds for both profiles. From the repository root,
+run `dotnet run -c Release --project tools/CpuSpatialBenchmark -- data/profiles/lattice-grid.json`
+and repeat with `data/profiles/local-response.json`. From the frontend
+directory, run the [Pages latency script](../maintenance/hosting.md) with
+`--verify-legacy --lattice-grid` and repeat with
+`--verify-legacy --local-response`. The native timings cover the frozen
+operator. Browser timings include constructing the field, zone trials and
+command serialization. Different states can require different iteration
+counts. Timings alone do not establish physical accuracy.
+
+## Optional local response in Custom physics
+
+For explicit two-way scattering, material-dependent leakage and transport-derived
+fuel feedback, load the [37-element bundle profile](../../data/profiles/bundle37.json).
+The [binding guide](bundle-library.md) describes the extended equations and
+the branch-specific xenon reference. The illustrative controls below apply to
+the original game fuel.
+
+Load [the example profile](../../data/profiles/local-response.json) from
+**Custom physics → Load profile**. The controls are under **Geometry and
+adjusters**. Both feedback strengths and both insertion fractions default
+to zero. The example uses both curves at full strength, a uniform thermal
+absorption increment of 0.00001 m⁻¹ and left/right insertions of 0.25 and
+0.125. These are synthetic sensitivity studies. No plant measurements,
+transport-derived rod worths or thermal-hydraulic calibration are implied.
+
+For a regulation event, Core reads the last committed power at each of the
+4,560 nodes, divides by the committed mean node power and multiplies by the
+configured thermal power multiplier. At this relative power it interpolates
+between adjacent knots, holding the endpoints outside the table.
+
+| Relative power | Fuel temperature proxy (K) | Relative moderator density |
+| ---: | ---: | ---: |
+| 0 | 550 | 1.004 |
+| 0.5 | 725 | 1.002 |
+| 1 | 900 | 1.000 |
+| 1.5 | 1090 | 0.997 |
+| 2 | 1300 | 0.993 |
+| 2.5 | 1530 | 0.988 |
+| 3 | 1780 | 0.982 |
+
+The fuel response multiplies the burnup-dependent fast absorption by
+`1 + 0.01 f (sqrt(T / 900 K) - 1)`. The density response multiplies
+fast-to-thermal scattering by `1 + d (relativeDensity - 1)`. The sliders
+`f` and `d` range from zero to one. Both factors equal one at nominal
+mean power. These separable responses omit interactions between temperature,
+density and burnup beyond scaling the existing coefficients. Moderator
+poison adds a fixed thermal absorption to every cell, including nonfuel
+cells. It has no depletion or transport model.
+
+The time-average reference updates the factors alongside equilibrium xenon
+and checks the change in local power. During play, all candidate zone fills
+within an event share one prepared field. The next event sees the newly
+committed power. This one-event lag saves a nested iteration but can delay
+the response to large changes. A standalone diffusion solve without a prior
+field uses nominal factors. Its numerical warm start never sets temperature.
+
+The two static absorber footprints straddle the axial midplane at horizontal
+offsets of ±3 pitches. Each covers one pitch by one bundle length, divided
+equally across four adjacent cells per row. Insertion runs from +8 to −8
+pitches. Multiplying the two group increments by the actual overlap with
+each row conserves the integrated absorption increment as the tip crosses
+cell boundaries. Rods add to fixed adjusters without moving fuel. They
+remain fixed throughout a run. Shutdown dynamics are outside the model.
+
+Compare native worker counts from the repository root using
+`dotnet run -c Release --project tools/CpuSpatialBenchmark -- --regulated`
+and repeat with `data/profiles/local-response.json` replacing `--regulated`.
+Both runs freeze the regulated coefficients before timing. For complete
+commands run the [Pages latency check](../maintenance/hosting.md) with and
+without `--local-response` on the same build.
+
+## Global neutron balance
+
+After convergence, `SpatialSolveDiagnostics.NeutronBalanceRelative` reports
+`abs(S - L) / S`. Here `S` is the volume-integrated neutron production rate
+divided by the effective eigenvalue. The solver sums both groups' absorption
+rates over cell volumes and adds outward boundary currents to obtain `L`.
+Internal currents cancel between adjacent cells and downscatter transfers
+neutrons between groups. Neither contributes to global loss.
+
+This check is independent of normalization to the requested thermal power.
+Opposite local errors can cancel in a global sum, so the existing local
+residual and convergence tests still determine acceptance. A failed solve or
+an unrepresentable balance returns null. Run
+`dotnet run -c Release --project tools/CpuSpatialBenchmark` to inspect the
+balance alongside warm and cold timings.
+
+The two-cell test in `SpatialSolveTests` also checks the eigenvalue and
+group flux ratio independently of the iteration. Two identical unit-volume
+cells share an internal face and each has one vacuum end with conductance
+0.4 for both groups. Symmetry makes the internal current zero. The thermal
+balance gives a thermal-to-fast flux ratio of `0.1 / (0.2 + 0.4) = 1/6`.
+Substituting that ratio into the fast balance gives
+`k = (0.15 + 0.25 / 6) / (0.3 + 0.1 + 0.4) = 23/96`.
+This exercises leakage that the reflective one-cell case omits.
 
 ## Interpretation boundary
 

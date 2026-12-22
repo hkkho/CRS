@@ -14,32 +14,32 @@ namespace ReactorSim.Core
     /// shape. This keeps the state engine-neutral and makes each transition a
     /// side-effect-free candidate until its caller commits it.
     /// </summary>
-    public sealed class XenonSpatialStateV1
+    public sealed class XenonSpatialState
     {
         public const uint CurrentSchemaVersion = 1;
         public const string Identity = "xenon-spatial-state-v1";
 
-        private readonly ReadOnlyCollection<XenonSpatialNodeInputV1> _nodeInputs;
-        private readonly ReadOnlyCollection<NuclideStateEnvelopeV1> _nodeStates;
-        private readonly Dictionary<string, NuclideDataV1> _dataByMaterial;
-        private readonly FullCoreDiffusionModelV1 _model;
+        private readonly ReadOnlyCollection<XenonSpatialNodeInput> _nodeInputs;
+        private readonly ReadOnlyCollection<NuclideStateEnvelope> _nodeStates;
+        private readonly Dictionary<string, NuclideData> _dataByMaterial;
+        private readonly FullCoreDiffusionModel _model;
         private readonly double _nodeVolumeM3;
 
-        private XenonSpatialStateV1(
-            FullCoreDiffusionModelV1 model,
+        private XenonSpatialState(
+            FullCoreDiffusionModel model,
             double simulationTimeSeconds,
             ulong coreStateVersion,
-            IEnumerable<XenonSpatialNodeInputV1> nodeInputs,
-            IEnumerable<NuclideStateEnvelopeV1> nodeStates)
+            IEnumerable<XenonSpatialNodeInput> nodeInputs,
+            IEnumerable<NuclideStateEnvelope> nodeStates)
         {
             _model = model;
             SimulationTimeSeconds = simulationTimeSeconds;
             CoreStateVersion = coreStateVersion;
             TopologyDigest = new Digest32(model.DataPack.Descriptor.TopologyDigest.ToArray());
             DataPackDigest = new Digest32(model.DataPack.Descriptor.ContentDigest.ToArray());
-            _nodeInputs = new ReadOnlyCollection<XenonSpatialNodeInputV1>(
+            _nodeInputs = new ReadOnlyCollection<XenonSpatialNodeInput>(
                 nodeInputs.ToArray());
-            _nodeStates = new ReadOnlyCollection<NuclideStateEnvelopeV1>(
+            _nodeStates = new ReadOnlyCollection<NuclideStateEnvelope>(
                 nodeStates.ToArray());
             _nodeVolumeM3 = model.DataPack.NodeVolumeM3;
             _dataByMaterial = _nodeStates
@@ -53,7 +53,7 @@ namespace ReactorSim.Core
                 _nodeInputs);
         }
 
-        public FullCoreDiffusionModelV1 Model
+        public FullCoreDiffusionModel Model
         {
             get { return _model; }
         }
@@ -83,12 +83,12 @@ namespace ReactorSim.Core
             get { return ToHex(StateDigest); }
         }
 
-        public IReadOnlyList<XenonSpatialNodeInputV1> NodeInputs
+        public IReadOnlyList<XenonSpatialNodeInput> NodeInputs
         {
             get { return _nodeInputs; }
         }
 
-        public IReadOnlyList<NuclideStateEnvelopeV1> NodeStates
+        public IReadOnlyList<NuclideStateEnvelope> NodeStates
         {
             get { return _nodeStates; }
         }
@@ -123,18 +123,18 @@ namespace ReactorSim.Core
             get { return _nodeStates.Max(state => state.Data.SigmaXeGroup2M2 * state.Xe135NumberDensity); }
         }
 
-        public static ContractValidationResult<XenonSpatialStateV1> TryCreate(
-            FullCoreDiffusionModelV1 model,
+        public static ContractValidationResult<XenonSpatialState> TryCreate(
+            FullCoreDiffusionModel model,
             IEnumerable<BundleState> bundles,
-            NuclideDataV1 data)
+            NuclideData data)
         {
             return TryCreate(model, bundles, data, 0.0, 0UL);
         }
 
-        public static ContractValidationResult<XenonSpatialStateV1> TryCreate(
-            FullCoreDiffusionModelV1 model,
+        public static ContractValidationResult<XenonSpatialState> TryCreate(
+            FullCoreDiffusionModel model,
             IEnumerable<BundleState> bundles,
-            NuclideDataV1 data,
+            NuclideData data,
             double simulationTimeSeconds,
             ulong coreStateVersion)
         {
@@ -172,7 +172,7 @@ namespace ReactorSim.Core
                     inventoryResult.FirstDiagnostic.Message);
             }
 
-            var states = new List<NuclideStateEnvelopeV1>(model.NodeCount);
+            var states = new List<NuclideStateEnvelope>(model.NodeCount);
             foreach (SpatialNodeStencil node in model.Stencil.Nodes)
             {
                 BundleState? bundle = inventoryResult.Value.Get(node.Node);
@@ -192,8 +192,8 @@ namespace ReactorSim.Core
                         "The supplied nuclide data must match every live bundle material variant.");
                 }
 
-                ContractValidationResult<NuclideStateEnvelopeV1> fresh =
-                    NuclideStateEnvelopeV1.TryCreateFresh(
+                ContractValidationResult<NuclideStateEnvelope> fresh =
+                    NuclideStateEnvelope.TryCreateFresh(
                         bundle.BundleId,
                         0.0,
                         0.0,
@@ -219,10 +219,10 @@ namespace ReactorSim.Core
         /// the controlled seam used by deterministic tests and by a future
         /// persisted gameplay state; inputs are reordered into stencil order.
         /// </summary>
-        public static ContractValidationResult<XenonSpatialStateV1> TryCreate(
-            FullCoreDiffusionModelV1 model,
+        public static ContractValidationResult<XenonSpatialState> TryCreate(
+            FullCoreDiffusionModel model,
             IEnumerable<BundleState> bundles,
-            IEnumerable<NuclideStateEnvelopeV1> nodeStates,
+            IEnumerable<NuclideStateEnvelope> nodeStates,
             double simulationTimeSeconds = 0.0,
             ulong coreStateVersion = 0UL)
         {
@@ -260,7 +260,7 @@ namespace ReactorSim.Core
                     "A spatial I/Xe state requires one envelope per full-core node.");
             }
 
-            NuclideStateEnvelopeV1[] stateRecords = nodeStates.ToArray();
+            NuclideStateEnvelope[] stateRecords = nodeStates.ToArray();
             if (stateRecords.Any(state => state == null))
             {
                 return Invalid(
@@ -277,8 +277,8 @@ namespace ReactorSim.Core
                     "A spatial I/Xe state requires exactly one envelope per full-core node.");
             }
 
-            var statesByBundle = new Dictionary<StableId, NuclideStateEnvelopeV1>();
-            foreach (NuclideStateEnvelopeV1 state in stateRecords)
+            var statesByBundle = new Dictionary<StableId, NuclideStateEnvelope>();
+            foreach (NuclideStateEnvelope state in stateRecords)
             {
                 if (!statesByBundle.TryAdd(state.BundleId, state))
                 {
@@ -289,12 +289,12 @@ namespace ReactorSim.Core
                 }
             }
 
-            var orderedStates = new List<NuclideStateEnvelopeV1>(model.NodeCount);
+            var orderedStates = new List<NuclideStateEnvelope>(model.NodeCount);
             foreach (SpatialNodeStencil node in model.Stencil.Nodes)
             {
                 BundleState? bundle = inventoryResult.Value.Get(node.Node);
                 if (bundle == null ||
-                    !statesByBundle.TryGetValue(bundle.BundleId, out NuclideStateEnvelopeV1 state))
+                    !statesByBundle.TryGetValue(bundle.BundleId, out NuclideStateEnvelope state))
                 {
                     return Invalid(
                         "XenonSpatialState.BundleId.Mismatch",
@@ -324,24 +324,24 @@ namespace ReactorSim.Core
             return CreateValidated(model, simulationTimeSeconds, coreStateVersion, orderedStates);
         }
 
-        public ContractValidationResult<XenonSpatialStateBindingV1> TryCreateBinding(
+        public ContractValidationResult<XenonSpatialStateBinding> TryCreateBinding(
             double kineticAmplitude)
         {
             if (!IsCanonicalNonnegative(kineticAmplitude))
             {
-                return ContractValidationResult<XenonSpatialStateBindingV1>.Invalid(
+                return ContractValidationResult<XenonSpatialStateBinding>.Invalid(
                     "XenonSpatialState.Binding.Amplitude.Invalid",
                     "kinetic_amplitude",
                     "The state binding amplitude must be finite, canonical, and nonnegative.");
             }
 
-            XenonSpatialNuclideVersionV1[] versions = _nodeInputs
-                .Select(input => XenonSpatialNuclideVersionV1.TryCreate(
+            XenonSpatialNuclideVersion[] versions = _nodeInputs
+                .Select(input => XenonSpatialNuclideVersion.TryCreate(
                     input.Node,
                     input.State.NuclideStateVersion))
                 .Select(result => result.Value)
                 .ToArray();
-            return XenonSpatialStateBindingV1.TryCreate(
+            return XenonSpatialStateBinding.TryCreate(
                 SimulationTimeSeconds,
                 kineticAmplitude,
                 CoreStateVersion,
@@ -356,8 +356,8 @@ namespace ReactorSim.Core
         /// The supplied state binding is checked before any transition is
         /// attempted, and a failed node leaves this state untouched.
         /// </summary>
-        public ContractValidationResult<XenonSpatialAdvanceResultV1> TryAdvance(
-            XenonSpatialStateBindingV1 acceptedBinding,
+        public ContractValidationResult<XenonSpatialAdvanceResult> TryAdvance(
+            XenonSpatialStateBinding acceptedBinding,
             double targetSimulationTimeSeconds,
             double kineticAmplitude,
             SpatialCoefficientSet coefficients,
@@ -366,7 +366,7 @@ namespace ReactorSim.Core
             double fluxScale,
             StableId ownerEventId)
         {
-            ContractValidationResult<XenonSpatialStateBindingV1> expectedBinding =
+            ContractValidationResult<XenonSpatialStateBinding> expectedBinding =
                 TryCreateBinding(kineticAmplitude);
             if (!expectedBinding.IsValid)
             {
@@ -470,8 +470,8 @@ namespace ReactorSim.Core
                     "The spatial I/Xe core-state version cannot increment beyond UInt64.MaxValue.");
             }
 
-            var nextStates = new List<NuclideStateEnvelopeV1>(NodeInputs.Count);
-            var transitions = new List<NuclideTransitionRecordV1>(NodeInputs.Count);
+            var nextStates = new List<NuclideStateEnvelope>(NodeInputs.Count);
+            var transitions = new List<NuclideTransitionRecord>(NodeInputs.Count);
             foreach (int nodeIndex in Enumerable.Range(0, NodeInputs.Count))
             {
                 SpatialNodeCoefficients nodeCoefficients = coefficients.Nodes[nodeIndex];
@@ -490,12 +490,12 @@ namespace ReactorSim.Core
                         "Each local I/Xe flux and fission-rate value must remain finite, canonical, and nonnegative.");
                 }
 
-                NuclideStateEnvelopeV1 current = NodeInputs[nodeIndex].State;
-                ContractValidationResult<NuclideIntegrationInputV1> input =
-                    NuclideIntegrationInputV1.TryCreate(
+                NuclideStateEnvelope current = NodeInputs[nodeIndex].State;
+                ContractValidationResult<NuclideIntegrationInput> input =
+                    NuclideIntegrationInput.TryCreate(
                         ownerEventId,
                         current.NuclideStateVersion,
-                        EventRankV1.KineticNuclideStep,
+                        EventRank.KineticNuclideStep,
                         SimulationTimeSeconds,
                         deltaTimeSeconds,
                         CoreStateVersion,
@@ -512,8 +512,8 @@ namespace ReactorSim.Core
                         input.FirstDiagnostic.Message);
                 }
 
-                ContractValidationResult<NuclideIntegrationResultV1> transition =
-                    NuclideIntegrationTransitionV1.TryApply(current, input.Value);
+                ContractValidationResult<NuclideIntegrationResult> transition =
+                    NuclideIntegrationTransition.TryApply(current, input.Value);
                 if (!transition.IsValid)
                 {
                     return InvalidAdvance(
@@ -526,7 +526,7 @@ namespace ReactorSim.Core
                 transitions.Add(transition.Value.Transition);
             }
 
-            ContractValidationResult<XenonSpatialStateV1> next = CreateValidated(
+            ContractValidationResult<XenonSpatialState> next = CreateValidated(
                 _model,
                 targetSimulationTimeSeconds,
                 CoreStateVersion + 1UL,
@@ -539,8 +539,8 @@ namespace ReactorSim.Core
                     next.FirstDiagnostic.Message);
             }
 
-            return ContractValidationResult<XenonSpatialAdvanceResultV1>.Valid(
-                new XenonSpatialAdvanceResultV1(
+            return ContractValidationResult<XenonSpatialAdvanceResult>.Valid(
+                new XenonSpatialAdvanceResult(
                     this,
                     next.Value,
                     deltaTimeSeconds,
@@ -552,11 +552,11 @@ namespace ReactorSim.Core
         /// It preserves the solve's exact coefficient and flux identities
         /// instead of copying node arrays through a presentation layer.
         /// </summary>
-        public ContractValidationResult<XenonSpatialAdvanceResultV1> TryAdvance(
-            XenonSpatialStateBindingV1 acceptedBinding,
+        public ContractValidationResult<XenonSpatialAdvanceResult> TryAdvance(
+            XenonSpatialStateBinding acceptedBinding,
             double targetSimulationTimeSeconds,
             double kineticAmplitude,
-            FullCoreDiffusionSolveResultV1 spatialSolve,
+            FullCoreDiffusionSolveResult spatialSolve,
             double fluxScale,
             StableId ownerEventId)
         {
@@ -603,7 +603,7 @@ namespace ReactorSim.Core
                 ownerEventId);
         }
 
-        public ContractValidationResult<XenonSpatialAdvanceResultV1> TryAdvance(
+        public ContractValidationResult<XenonSpatialAdvanceResult> TryAdvance(
             double targetSimulationTimeSeconds,
             double kineticAmplitude,
             SpatialCoefficientSet coefficients,
@@ -612,7 +612,7 @@ namespace ReactorSim.Core
             double fluxScale,
             StableId ownerEventId)
         {
-            ContractValidationResult<XenonSpatialStateBindingV1> binding =
+            ContractValidationResult<XenonSpatialStateBinding> binding =
                 TryCreateBinding(kineticAmplitude);
             if (!binding.IsValid)
             {
@@ -633,14 +633,14 @@ namespace ReactorSim.Core
                 ownerEventId);
         }
 
-        public ContractValidationResult<XenonSpatialAdvanceResultV1> TryAdvance(
+        public ContractValidationResult<XenonSpatialAdvanceResult> TryAdvance(
             double targetSimulationTimeSeconds,
             double kineticAmplitude,
-            FullCoreDiffusionSolveResultV1 spatialSolve,
+            FullCoreDiffusionSolveResult spatialSolve,
             double fluxScale,
             StableId ownerEventId)
         {
-            ContractValidationResult<XenonSpatialStateBindingV1> binding =
+            ContractValidationResult<XenonSpatialStateBinding> binding =
                 TryCreateBinding(kineticAmplitude);
             if (!binding.IsValid)
             {
@@ -664,7 +664,7 @@ namespace ReactorSim.Core
         /// refuelling transition. Retained bundle histories move with their
         /// persistent identity; fresh bundles receive zero I/Xe inventories.
         /// </summary>
-        public ContractValidationResult<XenonSpatialStateV1> TryRebindInventory(
+        public ContractValidationResult<XenonSpatialState> TryRebindInventory(
             IEnumerable<BundleState> bundles,
             ulong nextCoreStateVersion)
         {
@@ -695,7 +695,7 @@ namespace ReactorSim.Core
             }
 
             var byBundleId = _nodeStates.ToDictionary(state => state.BundleId, state => state);
-            var nextStates = new List<NuclideStateEnvelopeV1>(_model.NodeCount);
+            var nextStates = new List<NuclideStateEnvelope>(_model.NodeCount);
             foreach (SpatialNodeStencil node in _model.Stencil.Nodes)
             {
                 BundleState? bundle = inventoryResult.Value.Get(node.Node);
@@ -707,7 +707,7 @@ namespace ReactorSim.Core
                         "Every rebound spatial node requires an occupied live bundle.");
                 }
 
-                NuclideStateEnvelopeV1? retained;
+                NuclideStateEnvelope? retained;
                 if (byBundleId.TryGetValue(bundle.BundleId, out retained))
                 {
                     if (retained.Data.MaterialVariantId != bundle.MaterialVariantId)
@@ -718,7 +718,7 @@ namespace ReactorSim.Core
                             "A retained bundle may not change its nuclide material identity during rebind.");
                     }
 
-                    ContractValidationResult<NuclideStateEnvelopeV1> moved =
+                    ContractValidationResult<NuclideStateEnvelope> moved =
                         retained.TryMoveToVolume(_nodeVolumeM3);
                     if (!moved.IsValid)
                     {
@@ -734,7 +734,7 @@ namespace ReactorSim.Core
 
                 if (!_dataByMaterial.TryGetValue(
                         bundle.MaterialVariantId.Value,
-                        out NuclideDataV1 freshData))
+                        out NuclideData freshData))
                 {
                     return Invalid(
                         "XenonSpatialState.Rebind.Data.Missing",
@@ -742,8 +742,8 @@ namespace ReactorSim.Core
                         "A fresh bundle requires an explicit nuclide data identity for its material variant.");
                 }
 
-                ContractValidationResult<NuclideStateEnvelopeV1> fresh =
-                    NuclideStateEnvelopeV1.TryCreateFresh(
+                ContractValidationResult<NuclideStateEnvelope> fresh =
+                    NuclideStateEnvelope.TryCreateFresh(
                         bundle.BundleId,
                         0.0,
                         0.0,
@@ -768,7 +768,7 @@ namespace ReactorSim.Core
                 nextStates);
         }
 
-        public ContractValidationResult<XenonSpatialStateV1> TryRebindInventory(
+        public ContractValidationResult<XenonSpatialState> TryRebindInventory(
             IEnumerable<BundleState> bundles)
         {
             if (CoreStateVersion == ulong.MaxValue)
@@ -782,7 +782,7 @@ namespace ReactorSim.Core
             return TryRebindInventory(bundles, CoreStateVersion + 1UL);
         }
 
-        public bool TryGetNodeState(NodeKey node, out NuclideStateEnvelopeV1? state)
+        public bool TryGetNodeState(NodeKey node, out NuclideStateEnvelope? state)
         {
             int index;
             if (!_model.Topology.TryGetFlatIndex(node, out index) ||
@@ -796,13 +796,13 @@ namespace ReactorSim.Core
             return true;
         }
 
-        private static ContractValidationResult<XenonSpatialStateV1> CreateValidated(
-            FullCoreDiffusionModelV1 model,
+        private static ContractValidationResult<XenonSpatialState> CreateValidated(
+            FullCoreDiffusionModel model,
             double simulationTimeSeconds,
             ulong coreStateVersion,
-            IEnumerable<NuclideStateEnvelopeV1> states)
+            IEnumerable<NuclideStateEnvelope> states)
         {
-            NuclideStateEnvelopeV1[] stateRecords = states.ToArray();
+            NuclideStateEnvelope[] stateRecords = states.ToArray();
             if (stateRecords.Length != model.NodeCount || stateRecords.Any(state => state == null))
             {
                 return Invalid(
@@ -811,11 +811,11 @@ namespace ReactorSim.Core
                     "A spatial I/Xe state requires one non-null envelope per full-core node.");
             }
 
-            var inputs = new List<XenonSpatialNodeInputV1>(model.NodeCount);
+            var inputs = new List<XenonSpatialNodeInput>(model.NodeCount);
             for (int index = 0; index < model.Stencil.Nodes.Count; index++)
             {
-                ContractValidationResult<XenonSpatialNodeInputV1> input =
-                    XenonSpatialNodeInputV1.TryCreate(
+                ContractValidationResult<XenonSpatialNodeInput> input =
+                    XenonSpatialNodeInput.TryCreate(
                         model.Stencil.Nodes[index].Node,
                         stateRecords[index]);
                 if (!input.IsValid)
@@ -829,8 +829,8 @@ namespace ReactorSim.Core
                 inputs.Add(input.Value);
             }
 
-            return ContractValidationResult<XenonSpatialStateV1>.Valid(
-                new XenonSpatialStateV1(
+            return ContractValidationResult<XenonSpatialState>.Valid(
+                new XenonSpatialState(
                     model,
                     simulationTimeSeconds,
                     coreStateVersion,
@@ -839,7 +839,7 @@ namespace ReactorSim.Core
         }
 
         private static ContractValidationResult<BundleInventory> TryFullInventory(
-            FullCoreDiffusionModelV1 model,
+            FullCoreDiffusionModel model,
             IEnumerable<BundleState> bundles)
         {
             if (bundles == null)
@@ -869,39 +869,39 @@ namespace ReactorSim.Core
         }
 
         private static Digest32 ComputeStateDigest(
-            FullCoreDiffusionModelV1 model,
+            FullCoreDiffusionModel model,
             double simulationTimeSeconds,
             ulong coreStateVersion,
-            ReadOnlyCollection<XenonSpatialNodeInputV1> inputs)
+            ReadOnlyCollection<XenonSpatialNodeInput> inputs)
         {
-            return new Digest32(Phase5CanonicalBytesV1.HashBody(
+            return new Digest32(CanonicalStateEncoding.HashBody(
                 "CANDU-XENON-SPATIAL-STATE-V1",
                 writer =>
                 {
-                    Phase5CanonicalBytesV1.WriteUInt32(writer, CurrentSchemaVersion);
-                    Phase5CanonicalBytesV1.WriteString(writer, Identity);
-                    Phase5CanonicalBytesV1.WriteString(writer, model.DataPack.ModelId);
-                    Phase5CanonicalBytesV1.WriteString(
+                    CanonicalStateEncoding.WriteUInt32(writer, CurrentSchemaVersion);
+                    CanonicalStateEncoding.WriteString(writer, Identity);
+                    CanonicalStateEncoding.WriteString(writer, model.DataPack.ModelId);
+                    CanonicalStateEncoding.WriteString(
                         writer,
                         model.DataPack.Descriptor.DataPackVersion);
-                    Phase5CanonicalBytesV1.WriteDouble(writer, simulationTimeSeconds);
-                    Phase5CanonicalBytesV1.WriteUInt64(writer, coreStateVersion);
-                    Phase5CanonicalBytesV1.WriteDigest(
+                    CanonicalStateEncoding.WriteDouble(writer, simulationTimeSeconds);
+                    CanonicalStateEncoding.WriteUInt64(writer, coreStateVersion);
+                    CanonicalStateEncoding.WriteDigest(
                         writer,
                         new Digest32(model.DataPack.Descriptor.TopologyDigest.ToArray()));
-                    Phase5CanonicalBytesV1.WriteDigest(
+                    CanonicalStateEncoding.WriteDigest(
                         writer,
                         new Digest32(model.DataPack.Descriptor.ContentDigest.ToArray()));
-                    Phase5CanonicalBytesV1.WriteUInt32(writer, checked((uint)inputs.Count));
-                    foreach (XenonSpatialNodeInputV1 input in inputs)
+                    CanonicalStateEncoding.WriteUInt32(writer, checked((uint)inputs.Count));
+                    foreach (XenonSpatialNodeInput input in inputs)
                     {
-                        Phase5CanonicalBytesV1.WriteUInt32(
+                        CanonicalStateEncoding.WriteUInt32(
                             writer,
                             input.Node.ChannelId.Value);
-                        Phase5CanonicalBytesV1.WriteUInt32(
+                        CanonicalStateEncoding.WriteUInt32(
                             writer,
                             input.Node.Position.Value);
-                        Phase5CanonicalBytesV1.WriteBytes(
+                        CanonicalStateEncoding.WriteBytes(
                             writer,
                             input.State.NuclideStateDigest.ToArray());
                     }
@@ -941,23 +941,23 @@ namespace ReactorSim.Core
             return value == 0.0 ? 0.0 : value;
         }
 
-        private static ContractValidationResult<XenonSpatialStateV1> Invalid(
+        private static ContractValidationResult<XenonSpatialState> Invalid(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<XenonSpatialStateV1>.Invalid(
+            return ContractValidationResult<XenonSpatialState>.Invalid(
                 code,
                 path,
                 message);
         }
 
-        private static ContractValidationResult<XenonSpatialAdvanceResultV1> InvalidAdvance(
+        private static ContractValidationResult<XenonSpatialAdvanceResult> InvalidAdvance(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<XenonSpatialAdvanceResultV1>.Invalid(
+            return ContractValidationResult<XenonSpatialAdvanceResult>.Invalid(
                 code,
                 path,
                 message);
@@ -969,30 +969,30 @@ namespace ReactorSim.Core
     /// state and every accepted node transition are retained for deterministic
     /// replay and test inspection.
     /// </summary>
-    public sealed class XenonSpatialAdvanceResultV1
+    public sealed class XenonSpatialAdvanceResult
     {
-        private readonly ReadOnlyCollection<NuclideTransitionRecordV1> _transitions;
+        private readonly ReadOnlyCollection<NuclideTransitionRecord> _transitions;
 
-        internal XenonSpatialAdvanceResultV1(
-            XenonSpatialStateV1 previousState,
-            XenonSpatialStateV1 resultingState,
+        internal XenonSpatialAdvanceResult(
+            XenonSpatialState previousState,
+            XenonSpatialState resultingState,
             double deltaTimeSeconds,
-            IEnumerable<NuclideTransitionRecordV1> transitions)
+            IEnumerable<NuclideTransitionRecord> transitions)
         {
             PreviousState = previousState;
             ResultingState = resultingState;
             DeltaTimeSeconds = deltaTimeSeconds;
-            _transitions = new ReadOnlyCollection<NuclideTransitionRecordV1>(
+            _transitions = new ReadOnlyCollection<NuclideTransitionRecord>(
                 transitions.ToArray());
         }
 
-        public XenonSpatialStateV1 PreviousState { get; }
+        public XenonSpatialState PreviousState { get; }
 
-        public XenonSpatialStateV1 ResultingState { get; }
+        public XenonSpatialState ResultingState { get; }
 
         public double DeltaTimeSeconds { get; }
 
-        public IReadOnlyList<NuclideTransitionRecordV1> Transitions
+        public IReadOnlyList<NuclideTransitionRecord> Transitions
         {
             get { return _transitions; }
         }

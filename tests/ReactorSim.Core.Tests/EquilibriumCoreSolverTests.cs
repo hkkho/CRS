@@ -9,16 +9,16 @@ public sealed class EquilibriumCoreSolverTests
     [Fact]
     public void EquilibriumProjectionIsStaticCanonicalAndSideEffectFreeUntilCommit()
     {
-        FullCoreDiffusionDataPackV1 dataPack = Require(
-            FullCoreDiffusionDataPackV1.TryLoadEmbeddedCandu6());
-        FullCoreDiffusionModelV1 model = Require(
-            FullCoreDiffusionModelV1.TryCreateCandu6(dataPack));
-        SyntheticGameCoreStateV1 state = SyntheticGameCoreStateV1.CreatePractice();
-        EquilibriumCoreSolverV1 solver = Require(
-            EquilibriumCoreSolverV1.TryCreate(model, state.EnumerateBundles(), 1.0e9));
-        EquilibriumCoreProjectionV1 accepted = solver.CurrentProjection;
+        FullCoreDiffusionDataPack dataPack = Require(
+            FullCoreDiffusionDataPack.TryLoadEmbeddedCandu6());
+        FullCoreDiffusionModel model = Require(
+            FullCoreDiffusionModel.TryCreateCandu6(dataPack));
+        SyntheticGameCoreState state = SyntheticGameCoreState.CreatePractice();
+        EquilibriumCoreSolver solver = Require(
+            EquilibriumCoreSolver.TryCreate(model, state.EnumerateBundles(), 1.0e9));
+        EquilibriumCoreProjection accepted = solver.CurrentProjection;
 
-        EquilibriumCoreProjectionV1 candidate = Require(
+        EquilibriumCoreProjection candidate = Require(
             solver.TrySolveCandidate(state.EnumerateBundles()));
 
         Assert.Same(accepted, solver.CurrentProjection);
@@ -28,7 +28,7 @@ public sealed class EquilibriumCoreSolverTests
         Assert.Equal(380 * 12, candidate.ShapeBundlePowerWatts.Count);
         Assert.Null(candidate.SpatialSolve.XenonCoupling);
         Assert.Equal(
-            EquilibriumCoreSolverIdentityV1.ReactivityIdentity,
+            EquilibriumCoreSolverIdentity.ReactivityIdentity,
             candidate.ReactivityIdentity);
 
         Assert.True(Require(solver.TryCommitCandidate(candidate)));
@@ -38,21 +38,21 @@ public sealed class EquilibriumCoreSolverTests
     [Fact]
     public void PreparedCandidateReusesValidatedInputsWithoutChangingPhysics()
     {
-        FullCoreDiffusionDataPackV1 dataPack = Require(
-            FullCoreDiffusionDataPackV1.TryLoadEmbeddedCandu6());
-        FullCoreDiffusionModelV1 model = Require(
-            FullCoreDiffusionModelV1.TryCreateCandu6(dataPack));
-        SyntheticGameCoreStateV1 state = SyntheticGameCoreStateV1.CreatePractice();
-        FullCoreDiffusionSolveResultV1 initial = Require(
+        FullCoreDiffusionDataPack dataPack = Require(
+            FullCoreDiffusionDataPack.TryLoadEmbeddedCandu6());
+        FullCoreDiffusionModel model = Require(
+            FullCoreDiffusionModel.TryCreateCandu6(dataPack));
+        SyntheticGameCoreState state = SyntheticGameCoreState.CreatePractice();
+        FullCoreDiffusionSolveResult initial = Require(
             model.TrySolve(state.EnumerateBundles(), 1.0e9));
-        FullCoreDiffusionPreparedSolveV1 prepared = Require(
+        FullCoreDiffusionPreparedSolve prepared = Require(
             model.TryPrepareSolve(state.EnumerateBundles()));
-        PracticeLiquidZoneRrsMappingV1 mapping = Require(
-            PracticeLiquidZoneRrsMappingV1.TryCreateCandu6());
-        StaticAbsorptionOverlayV1 overlay = Require(
+        PracticeLiquidZoneRrsMapping mapping = Require(
+            PracticeLiquidZoneRrsMapping.TryCreateCandu6());
+        StaticAbsorptionOverlay overlay = Require(
             mapping.TryBuildOverlay(Enumerable.Repeat(0.58, 14).ToArray()));
 
-        FullCoreDiffusionSolveResultV1 standard = Require(
+        FullCoreDiffusionSolveResult standard = Require(
             model.TrySolve(
                 state.EnumerateBundles(),
                 overlay,
@@ -60,7 +60,7 @@ public sealed class EquilibriumCoreSolverTests
                 initial.EffectiveK,
                 initial.Group1Flux,
                 initial.Group2Flux));
-        FullCoreDiffusionSolveResultV1 optimized = Require(
+        FullCoreDiffusionSolveResult optimized = Require(
             model.TrySolvePrepared(
                 prepared,
                 1.0e9,
@@ -78,9 +78,9 @@ public sealed class EquilibriumCoreSolverTests
         Assert.Equal(standard.NodePowerWatts, optimized.NodePowerWatts);
         Assert.Equal(standard.IterationCount, optimized.IterationCount);
 
-        FullCoreDiffusionModelV1 foreignModel = Require(
-            FullCoreDiffusionModelV1.TryCreateCandu6(dataPack));
-        ContractValidationResult<FullCoreDiffusionSolveResultV1> rejected =
+        FullCoreDiffusionModel foreignModel = Require(
+            FullCoreDiffusionModel.TryCreateCandu6(dataPack));
+        ContractValidationResult<FullCoreDiffusionSolveResult> rejected =
             foreignModel.TrySolvePrepared(
                 prepared,
                 1.0e9,

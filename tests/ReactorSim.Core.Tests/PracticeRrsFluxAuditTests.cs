@@ -60,12 +60,12 @@ public sealed class PracticeRrsFluxAuditTests(ITestOutputHelper output)
         var beforeCore = session.CoreState;
         var before = session.CurrentLiquidZoneRrs;
         var beforeProjection = session.CurrentEquilibriumProjection;
-        var model = Require(FullCoreDiffusionModelV1.TryCreateCandu6(beforeProjection.SpatialSolve.DataPack));
+        var model = Require(FullCoreDiffusionModel.TryCreateCandu6(beforeProjection.SpatialSolve.DataPack));
         nominalFlux ??= ZoneMeans(before.Mapping, Require(model.TrySolvePracticeTimeAverage(
             PracticeGameSessionFactory.PracticeReferencePowerWatts)).Group2Flux);
-        var solver = Require(EquilibriumCoreSolverV1.TryCreate(model, beforeCore.EnumerateBundles(),
+        var solver = Require(EquilibriumCoreSolver.TryCreate(model, beforeCore.EnumerateBundles(),
             PracticeGameSessionFactory.PracticeReferencePowerWatts));
-        var flow = Candu6CoreTopologyFactoryV1.GetFlowDirection(Candu6CoreTopologyFactoryV1.GetPosition(channel));
+        var flow = Candu6CoreTopologyFactory.GetFlowDirection(Candu6CoreTopologyFactory.GetPosition(channel));
         string direction = flow == FlowDirection.EndAtoEndB ? "toward-end-b" : "toward-end-a";
         var result = session.RefuelChannel(channel, direction, 8, "NAT-U-SYNTHETIC");
         Assert.True(result.Accepted, result.DiagnosticMessage);
@@ -86,8 +86,8 @@ public sealed class PracticeRrsFluxAuditTests(ITestOutputHelper output)
         Assert.True(result.Snapshot.IsPaused);
         Assert.Contains(command, movement => Math.Abs(movement) > 1e-8);
         Assert.All(command, movement => Assert.InRange(Math.Abs(movement), 0,
-            PracticeLiquidZoneRrsIdentityV1.MaxFillMovementPerEvent + 1e-12));
-        Assert.InRange(after.CandidateSolveCount, 2, PracticeLiquidZoneRrsIdentityV1.MaximumCandidateSolveCount);
+            PracticeLiquidZoneRrsIdentity.MaxFillMovementPerEvent + 1e-12));
+        Assert.InRange(after.CandidateSolveCount, 2, PracticeLiquidZoneRrsIdentity.MaximumCandidateSolveCount);
         Assert.Equal(before.TargetZonalPowerFractions, after.TargetZonalPowerFractions);
         double frozenPower = frozen.ShapeNodePowerWatts.Sum();
         double frozenShapeError = before.Mapping.NodeIndicesByZone.Select((nodes, zone) =>
@@ -96,21 +96,21 @@ public sealed class PracticeRrsFluxAuditTests(ITestOutputHelper output)
         double[] controlledShares = ZonePowerShares(after.Mapping, session.CurrentEquilibriumProjection.ShapeNodePowerWatts);
         double[] controlledShapeErrors = before.TargetZonalPowerFractions.Zip(controlledShares,
             (target, measured) => target - measured).ToArray();
-        Assert.Equal(PracticeLiquidZoneRrsIdentityV1.LogicalZoneCount, (uint)controlledShares.Length);
+        Assert.Equal(PracticeLiquidZoneRrsIdentity.LogicalZoneCount, (uint)controlledShares.Length);
         Assert.InRange(controlledShapeErrors.Zip(after.ZonalShapeErrors,
                 (measured, reported) => Math.Abs(measured - reported)).Max(),
             0, 1e-12);
         double controlledShapeError = controlledShapeErrors.Max(Math.Abs);
         Assert.All(after.ZoneFills, fill => Assert.InRange(fill, 0, 1));
-        Assert.Equal(Math.Abs(after.CompensatedNetReactivity) <= PracticeLiquidZoneRrsIdentityV1.CriticalityTolerance &&
-            controlledShapeError <= PracticeLiquidZoneRrsIdentityV1.ControllerTolerance,
+        Assert.Equal(Math.Abs(after.CompensatedNetReactivity) <= PracticeLiquidZoneRrsIdentity.CriticalityTolerance &&
+            controlledShapeError <= PracticeLiquidZoneRrsIdentity.ControllerTolerance,
             after.ControllerConverged);
         if (!fullAudit)
         {
-            Assert.True(Math.Abs(frozen.RelativeReactivity) > PracticeLiquidZoneRrsIdentityV1.CriticalityTolerance);
-            Assert.InRange(Math.Abs(after.CompensatedNetReactivity), 0, PracticeLiquidZoneRrsIdentityV1.CriticalityTolerance);
+            Assert.True(Math.Abs(frozen.RelativeReactivity) > PracticeLiquidZoneRrsIdentity.CriticalityTolerance);
+            Assert.InRange(Math.Abs(after.CompensatedNetReactivity), 0, PracticeLiquidZoneRrsIdentity.CriticalityTolerance);
             Assert.True(controlledShapeError < frozenShapeError);
-            Assert.InRange(controlledShapeError, 0, PracticeLiquidZoneRrsIdentityV1.ControllerTolerance);
+            Assert.InRange(controlledShapeError, 0, PracticeLiquidZoneRrsIdentity.ControllerTolerance);
             Assert.True(after.ControllerConverged);
             Assert.True(command.Max() - command.Min() > 1e-6);
         }
@@ -139,10 +139,10 @@ public sealed class PracticeRrsFluxAuditTests(ITestOutputHelper output)
         };
     }
 
-    private static double[] ZoneMeans(PracticeLiquidZoneRrsMappingV1 mapping, IReadOnlyList<double> flux) =>
+    private static double[] ZoneMeans(PracticeLiquidZoneRrsMapping mapping, IReadOnlyList<double> flux) =>
         mapping.NodeIndicesByZone.Select(indices => indices.Average(i => flux[i])).ToArray();
 
-    private static double[] ZonePowerShares(PracticeLiquidZoneRrsMappingV1 mapping, IReadOnlyList<double> power)
+    private static double[] ZonePowerShares(PracticeLiquidZoneRrsMapping mapping, IReadOnlyList<double> power)
     {
         double total = power.Sum();
         return mapping.NodeIndicesByZone.Select(indices => indices.Sum(i => power[i]) / total).ToArray();

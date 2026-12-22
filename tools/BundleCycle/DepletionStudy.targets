@@ -1,0 +1,19 @@
+<Project>
+  <!-- Import explicitly into a separate offline build. The regular browser
+       and game builds must keep their complete, calibrated library. -->
+  <PropertyGroup>
+    <StudyLibrary Condition="'$(StudyLibrary)' == ''">depletion-study</StudyLibrary>
+    <DefineConstants>$(DefineConstants);OFFLINE_DEPLETION</DefineConstants>
+    <DefineConstants Condition="'$(StudyLibrary)' == 'iaea-study'">$(DefineConstants);IAEA69_STUDY</DefineConstants>
+    <DefineConstants Condition="'$(StudyLibrary)' == 'iaea-study' and '$(KeepE6Reflector)' != 'true'">$(DefineConstants);IAEA69_REFLECTOR</DefineConstants>
+  </PropertyGroup>
+  <Target Name="CheckStudyLibrary" BeforeTargets="PrepareForBuild">
+    <Error Condition="'$(StudyLibrary)' != 'iaea-study' and '$(StudyLibrary)' != 'independent-lattice' and '$(StudyLibrary)' != 'depletion-study'" Text="Unknown depletion study library." />
+    <Message Condition="'$(StudyLibrary)' == 'independent-lattice'" Importance="high" Text="Fixed-state IAEA69 comparison with E6MLIB reflector. Use iaea-study for matched feedback and reflector." />
+  </Target>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'ReactorSim.Core'">
+    <EmbeddedResource Remove="../../data/comparisons/bundle37.json" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../data/comparisons/$(StudyLibrary).json"
+                      LogicalName="ReactorSim.Core.Bundle37" />
+  </ItemGroup>
+</Project>

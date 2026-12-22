@@ -1,0 +1,16 @@
+{
+  "format": "crs-physics-profile",
+  "version": 1,
+  "model": "candu6-two-group-full-core-diffusion-v1",
+  "basePack": "candu6-two-group-diffusion-v1-xenon-v11-bundle-mass-v12",
+  "units": "SI-v1",
+  "parameters": {
+    "practice": {
+      "fuel_temperature_feedback": 1,
+      "moderator_density_feedback": 1,
+      "moderator_poison_per_m": 0.00001,
+      "left_rod_fraction": 0.25,
+      "right_rod_fraction": 0.125
+    }
+  }
+}

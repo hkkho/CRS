@@ -9,15 +9,30 @@ namespace ReactorSim.Core
     /// half-filled liquid zones, and pack-bound nominal adjusters. Not a converged plant model.</summary>
     public sealed class PracticeChannelPowerReference
     {
-        public const string ModelId = "cycle190-time-average-21-adjusters-diffusion-half-zones-v7";
-        private PracticeChannelPowerReference(FullCoreDiffusionSolveResultV1 solve)
+        public const string ModelId = "cycle190-time-average-21-adjusters-diffusion-half-zones-v8";
+        internal PracticeChannelPowerReference(FullCoreDiffusionSolveResult solve, bool designTarget = true)
+            : this(solve.NodePowerWatts.ToArray(), solve.DataPack.Descriptor.DataPackVersion,
+                solve.CoefficientBindingDigest, designTarget && solve.DataPack.UsesBundleLibrary) { }
+
+        internal PracticeChannelPowerReference(double[] nodes, string version, Digest32 digest, bool flatten = false)
         {
-            NodePowerWatts = Array.AsReadOnly(solve.NodePowerWatts.ToArray());
+            if (flatten)
+            {
+                // Redistribute within each axial plane so total power and the axial profile are preserved.
+                const double flattening = 0.15;
+                for (int k = 0; k < 12; k++)
+                {
+                    double mean = Enumerable.Range(0, 380).Average(channel => nodes[channel * 12 + k]);
+                    for (int i = k; i < nodes.Length; i += 12)
+                        nodes[i] += flattening * (mean - nodes[i]);
+                }
+            }
+            NodePowerWatts = Array.AsReadOnly(nodes);
             ChannelPowerWatts = Array.AsReadOnly(Enumerable.Range(0, 380)
-                .Select(c => solve.NodePowerWatts.Skip(c * 12).Take(12).Sum()).ToArray());
+                .Select(c => NodePowerWatts.Skip(c * 12).Take(12).Sum()).ToArray());
             ThermalPowerWatts = ChannelPowerWatts.Sum();
-            DataPackVersion = solve.DataPack.Descriptor.DataPackVersion;
-            CoefficientBindingDigest = solve.CoefficientBindingDigest;
+            DataPackVersion = version;
+            CoefficientBindingDigest = digest;
         }
         public IReadOnlyList<double> ChannelPowerWatts { get; }
         public IReadOnlyList<double> NodePowerWatts { get; }
@@ -25,16 +40,24 @@ namespace ReactorSim.Core
         public string DataPackVersion { get; }
         public Digest32 CoefficientBindingDigest { get; }
 
-        public static PracticeChannelPowerReference Create(FullCoreDiffusionDataPackV1 pack, double powerWatts)
+        public static PracticeChannelPowerReference Create(FullCoreDiffusionDataPack pack, double powerWatts)
         {
-            var model = FullCoreDiffusionModelV1.TryCreateCandu6(pack);
+            if (!pack.UsesReferenceLattice) return CreateDesignTarget(pack, powerWatts);
+            var model = FullCoreDiffusionModel.TryCreateCandu6(pack);
+            if (!model.IsValid) throw new InvalidOperationException(model.FirstDiagnostic.ToString());
+            return PracticeBurnupCalibration.ForProfile(model.Value, powerWatts).Reference;
+        }
+
+        public static PracticeChannelPowerReference CreateDesignTarget(FullCoreDiffusionDataPack pack, double powerWatts)
+        {
+            var model = FullCoreDiffusionModel.TryCreateCandu6(pack);
             if (!model.IsValid) throw new InvalidOperationException(model.FirstDiagnostic.ToString());
             var solve = model.Value.TrySolvePracticeTimeAverage(powerWatts);
             if (!solve.IsValid) throw new InvalidOperationException(solve.FirstDiagnostic.ToString());
             return new PracticeChannelPowerReference(solve.Value);
         }
 
-        public static BurnupCoefficientValuesV1 AverageCoefficients(BurnupCoefficientTableV1 table,
+        public static BurnupCoefficientValues AverageCoefficients(BurnupCoefficientTable table,
             double beginningJPerKg, double endJPerKg)
         {
             if (!ContractValidation.IsFinite(beginningJPerKg) || !ContractValidation.IsFinite(endJPerKg) ||
@@ -58,55 +81,82 @@ namespace ReactorSim.Core
                 double weight = (knots[k] - knots[k - 1]) / (endJPerKg - beginningJPerKg);
                 for (int i = 0; i < sums.Length; i++) sums[i] += 0.5 * (a[i] + b[i]) * weight;
             }
-            var result = BurnupCoefficientValuesV1.TryCreate(sums[0], sums[1], sums[2], sums[3],
+            var result = BurnupCoefficientValues.TryCreate(sums[0], sums[1], sums[2], sums[3],
                 sums[4], sums[5], sums[6], Math.Max(0, Math.Min(1, sums[7])), sums[8]);
             if (!result.IsValid) throw new InvalidOperationException(result.FirstDiagnostic.ToString());
             return result.Value;
         }
     }
 
-    public sealed partial class FullCoreDiffusionModelV1
+    public sealed partial class FullCoreDiffusionModel
     {
-        internal ContractValidationResult<FullCoreDiffusionSolveResultV1> TrySolvePracticeTimeAverage(double powerWatts)
+        internal ContractValidationResult<FullCoreDiffusionSolveResult> TrySolvePracticeTimeAverage(double powerWatts,
+            PracticeExposureCycle? exposure = null, double zoneFill = 0.5, int maximumPasses = 16,
+            DeviceSupercell? devices = null, bool adjustersInserted = true, FullCoreDiffusionSolveResult? frozen = null,
+            CircularBoundary? circular = null)
         {
-            var state = SyntheticGameCoreStateV1.CreateAgedPractice();
+            if ((circular != null && (!_dataPack.UsesReferenceLattice || _dataPack.PracticePhysics.Local.Reflector != null)) ||
+                (frozen != null && frozen.Coefficients.Circular != circular))
+                return InvalidSolve("PracticeReference.Reflector.Invalid", "reflector", "Expected a single matching reflector on the reference lattice.");
+            if (!ContractValidation.IsFinite(zoneFill) || zoneFill < 0 || zoneFill > 1 ||
+                (devices != null && !_dataPack.UsesReferenceLattice) ||
+                (devices == null && (!adjustersInserted || frozen != null)))
+                return InvalidSolve("PracticeReference.Device.Invalid", "devices", "Expected valid fill and reference lattice device inputs.");
+            if (frozen != null && (frozen.DataPack != _dataPack ||
+                frozen.StaticAbsorptionOverlay?.SourceIdentity != devices!.Identity))
+                return InvalidSolve("PracticeReference.Device.Mismatch", "frozen", "Expected a converged solve with the same pack and device file.");
+            var deviceField = devices?.Map(_stencil, zoneFill, adjustersInserted);
+            // Inventory supplies identities and material labels. The solve uses interval averages.
+            var state = exposure == null ? SyntheticGameCoreState.CreateAgedPractice() :
+                SyntheticGameCoreState.CreateAgedPractice(Enumerable.Repeat(0.5, (int)SyntheticGameCoreState.ChannelCount).ToArray(), exposure);
             var table = _dataPack.CoefficientTables.Single(t => t.MaterialVariantId.Value == "NAT-U-SYNTHETIC");
-            var axial = new BurnupCoefficientValuesV1[12];
-            for (int k = 0; k < axial.Length; k++)
-                axial[k] = PracticeChannelPowerReference.AverageCoefficients(table,
-                    AgedCoreSnapshotGeneratorV1.BundleBurnupMwDayPerKg(k, 0) * 8.64e10,
-                    AgedCoreSnapshotGeneratorV1.BundleBurnupMwDayPerKg(k, 1) * 8.64e10);
-            var values = new BurnupCoefficientValuesV1[_stencil.NodeCount];
+            var library = _dataPack.PracticePhysics.Local.Library;
+            var cycle = library == null ? null : new BundleLibrary.Cell[_stencil.NodeCount][][];
+            var referenceXe = new double[_stencil.NodeCount];
+            var values = new BurnupCoefficientValues[_stencil.NodeCount];
+            var intervals = new Dictionary<(double, double), int>();
             foreach (var node in _stencil.Nodes)
             {
-                bool reverse = Candu6CoreTopologyFactoryV1.GetFlowDirection(
-                    Candu6CoreTopologyFactoryV1.GetPosition(node.Node.ChannelId.Value)) == FlowDirection.EndBtoEndA;
+                int n = node.FlatIndex;
+                bool reverse = Candu6CoreTopologyFactory.GetFlowDirection(
+                    Candu6CoreTopologyFactory.GetPosition(node.Node.ChannelId.Value)) == FlowDirection.EndBtoEndA;
                 int k = (int)node.Node.Position.Value;
-                values[node.FlatIndex] = axial[reverse ? 11 - k : k];
+                if (reverse) k = 11 - k;
+                double lo = (exposure?.Start[n] ?? AgedCoreSnapshotGenerator.BundleBurnupMwDayPerKg(k, 0)) * 8.64e10;
+                double hi = (exposure?.End[n] ?? AgedCoreSnapshotGenerator.BundleBurnupMwDayPerKg(k, 1)) * 8.64e10;
+                if (intervals.TryGetValue((lo, hi), out int prior))
+                {
+                    values[n] = values[prior];
+                    referenceXe[n] = referenceXe[prior];
+                    if (cycle != null) cycle[n] = cycle[prior];
+                    continue;
+                }
+                intervals.Add((lo, hi), n);
+                values[n] = PracticeChannelPowerReference.AverageCoefficients(table, lo, hi);
+                referenceXe[n] = _dataPack.XenonReference?.Average(lo, hi) ?? 0;
+                if (cycle != null) cycle[n] = library!.Average(lo, hi);
             }
             var inventory = BundleInventory.TryCreate(_topology, state.EnumerateBundles());
             if (!inventory.IsValid) return InvalidSolve(inventory.FirstDiagnostic.Code, inventory.FirstDiagnostic.Path, inventory.FirstDiagnostic.Message);
-            var coefficients = BuildCoefficientSet(inventory.Value, values);
+            var coefficients = BuildCoefficientSet(inventory.Value, values, frozen, cycle, deviceField, circular);
             if (!coefficients.IsValid) return InvalidSolve(coefficients.FirstDiagnostic.Code, coefficients.FirstDiagnostic.Path, coefficients.FirstDiagnostic.Message);
-            var mapping = _dataPack.CreatePracticeZoneMapping();
-            var overlay = mapping.TryBuildOverlay(Enumerable.Repeat(0.5, 14).ToArray());
+            // Supercell liquid water is already in the group constants. The static
+            // overlay then contains only the live-minus-tabulated xenon correction.
+            var overlay = frozen != null ? ContractValidationResult<StaticAbsorptionOverlay>.Valid(frozen.StaticAbsorptionOverlay!)
+                : _dataPack.CreatePracticeZoneMapping().TryBuildOverlay(Enumerable.Repeat(devices == null ? zoneFill : 0.0, 14).ToArray());
             if (!overlay.IsValid) return InvalidSolve(overlay.FirstDiagnostic.Code, overlay.FirstDiagnostic.Path, overlay.FirstDiagnostic.Message);
             var effective = ApplyStaticAbsorptionOverlay(coefficients.Value, overlay.Value);
             if (!effective.IsValid) return InvalidSolve(effective.FirstDiagnostic.Code, effective.FirstDiagnostic.Path, effective.FirstDiagnostic.Message);
             var solved = TrySolveWithCoefficients(inventory.Value, effective.Value, powerWatts,
-                1.0, null, null, null, overlay.Value, null);
-            if (!solved.IsValid || _dataPack.XenonReference == null) return solved;
-            var referenceAxial = new double[12];
-            for (int k = 0; k < 12; k++)
-                referenceAxial[k] = _dataPack.XenonReference.Average(
-                    AgedCoreSnapshotGeneratorV1.BundleBurnupMwDayPerKg(k, 0) * 8.64e10,
-                    AgedCoreSnapshotGeneratorV1.BundleBurnupMwDayPerKg(k, 1) * 8.64e10);
+                frozen?.EffectiveK ?? 1.0, frozen?.Group1Flux, frozen?.Group2Flux, null, overlay.Value, null);
+            if (!solved.IsValid || frozen != null || _dataPack.XenonReference == null) return solved;
             var physics = _dataPack.PracticePhysics;
             var previousFast = new double[_stencil.NodeCount];
             var previousThermal = new double[_stencil.NodeCount];
-            for (int pass = 0; pass < 16; pass++)
+            IReadOnlyList<double>? previousPower = null;
+            for (int pass = 0; pass < maximumPasses; pass++)
             {
-                var entries = new List<StaticAbsorptionOverlayEntryV1>(_stencil.NodeCount);
+                var entries = new List<StaticAbsorptionOverlayEntry>(_stencil.NodeCount);
                 double error = 0, maximumXeAbsorption = 0;
                 foreach (var node in _stencil.Nodes)
                 {
@@ -117,23 +167,30 @@ namespace ReactorSim.Core
                     double xe = (physics.GammaI + physics.GammaXe) * f /
                         (physics.LambdaXe + physics.SigmaFast * solved.Value.Group1Flux[n] +
                          physics.SigmaThermalCapture * solved.Value.Group2Flux[n]);
-                    bool reverse = Candu6CoreTopologyFactoryV1.GetFlowDirection(
-                        Candu6CoreTopologyFactoryV1.GetPosition(node.Node.ChannelId.Value)) == FlowDirection.EndBtoEndA;
-                    int k = (int)node.Node.Position.Value;
                     maximumXeAbsorption = Math.Max(maximumXeAbsorption, Math.Max(physics.SigmaFast, physics.SigmaThermal) * xe);
-                    double difference = xe - referenceAxial[reverse ? 11 - k : k];
+                    double difference = xe - referenceXe[n];
                     double fast = physics.SigmaFast * difference, thermal = physics.SigmaThermal * difference;
                     error = Math.Max(error, Math.Max(Math.Abs(fast - previousFast[n]), Math.Abs(thermal - previousThermal[n])));
                     previousFast[n] = fast;
                     previousThermal[n] = thermal;
-                    entries.Add(new StaticAbsorptionOverlayEntryV1(node.Node,
+                    entries.Add(new StaticAbsorptionOverlayEntry(node.Node,
                         overlay.Value.GetDeltaAbsorptionGroup1PerM(node.Node) + fast,
                         overlay.Value.GetDeltaAbsorptionGroup2PerM(node.Node) + thermal));
                 }
                 double tolerance = Math.Max(1e-10, 4 * _dataPack.ConvergencePolicy.SourceShapeTolerance * maximumXeAbsorption);
-                if (pass > 0 && error <= tolerance) return solved;
-                var combined = StaticAbsorptionOverlayV1.TryCreate("time-average-equilibrium-xenon-replacement", entries);
+                bool shapeSettled = !physics.Local.HasFeedback || (previousPower != null &&
+                    solved.Value.NodePowerWatts.Select((w, i) => Math.Abs(w - previousPower[i])).Max()
+                        <= 4 * _dataPack.ConvergencePolicy.SourceShapeTolerance * powerWatts / _stencil.NodeCount);
+                if (pass > 0 && error <= tolerance && shapeSettled) return solved;
+                previousPower = solved.Value.NodePowerWatts;
+                var combined = StaticAbsorptionOverlay.TryCreate(devices?.Identity ?? "time-average-equilibrium-xenon-replacement", entries);
                 if (!combined.IsValid) return InvalidSolve(combined.FirstDiagnostic.Code, combined.FirstDiagnostic.Path, combined.FirstDiagnostic.Message);
+                if (_dataPack.PracticePhysics.Local.HasFeedback)
+                {
+                    coefficients = BuildCoefficientSet(inventory.Value, values, solved.Value, cycle, deviceField, circular);
+                    if (!coefficients.IsValid) return InvalidSolve(coefficients.FirstDiagnostic.Code,
+                        coefficients.FirstDiagnostic.Path, coefficients.FirstDiagnostic.Message);
+                }
                 effective = ApplyStaticAbsorptionOverlay(coefficients.Value, combined.Value);
                 if (!effective.IsValid) return InvalidSolve(effective.FirstDiagnostic.Code, effective.FirstDiagnostic.Path, effective.FirstDiagnostic.Message);
                 solved = TrySolveWithCoefficients(inventory.Value, effective.Value, powerWatts,

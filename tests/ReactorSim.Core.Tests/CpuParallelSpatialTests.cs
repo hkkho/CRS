@@ -12,8 +12,8 @@ public sealed class CpuParallelSpatialTests
     [InlineData(4)]
     public void ParallelRowsAndCoupledSolveMatchSerialExactly(int workers)
     {
-        var model = Require(FullCoreDiffusionModelV1.TryCreateCandu6(Require(FullCoreDiffusionDataPackV1.TryLoadEmbeddedCandu6())));
-        var bundles = SyntheticGameCoreStateV1.CreatePractice().EnumerateBundles().ToArray();
+        var model = Require(FullCoreDiffusionModel.TryCreateCandu6(Require(FullCoreDiffusionDataPack.TryLoadEmbeddedCandu6())));
+        var bundles = SyntheticGameCoreState.CreatePractice().EnumerateBundles().ToArray();
         var reference = Require(model.TrySolve(bundles, 1e9));
         var coefficients = reference.Coefficients;
         var serial = Require(SpatialOperator.TryCreate(model.Stencil, coefficients, 1));
@@ -53,8 +53,8 @@ public sealed class CpuParallelSpatialTests
     [Fact]
     public void ParallelFailuresChooseCanonicalDiagnosticAndClearAfterWritersFinish()
     {
-        var model = Require(FullCoreDiffusionModelV1.TryCreateCandu6(Require(FullCoreDiffusionDataPackV1.TryLoadEmbeddedCandu6())));
-        var reference = Require(model.TrySolve(SyntheticGameCoreStateV1.CreatePractice().EnumerateBundles(), 1e9));
+        var model = Require(FullCoreDiffusionModel.TryCreateCandu6(Require(FullCoreDiffusionDataPack.TryLoadEmbeddedCandu6())));
+        var reference = Require(model.TrySolve(SyntheticGameCoreState.CreatePractice().EnumerateBundles(), 1e9));
         var serial = Require(SpatialOperator.TryCreate(model.Stencil, reference.Coefficients, 1));
         var parallel = Require(SpatialOperator.TryCreate(model.Stencil, reference.Coefficients, 2));
         var invalid = Enumerable.Range(0, model.NodeCount).Select(n => n % 2 == 0 ? double.MaxValue : 0.0).ToArray();

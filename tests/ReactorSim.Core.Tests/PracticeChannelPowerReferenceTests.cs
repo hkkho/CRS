@@ -9,7 +9,7 @@ public sealed class PracticeChannelPowerReferenceTests
     [Fact]
     public void CircularReferenceHasLowerRimAndHigherMiddleAtUnchangedTotalPower()
     {
-        var pack = FullCoreDiffusionDataPackV1.TryLoadEmbeddedCandu6().Value;
+        var pack = FullCoreDiffusionDataPack.TryLoadEmbeddedCandu6().Value;
         var reference = PracticeChannelPowerReference.Create(pack, 2_064_000_000);
         Assert.NotNull(pack.RadialBoundary);
         Assert.InRange(reference.ChannelPowerWatts.Min() / 1000, 4200, 4500);
@@ -17,7 +17,7 @@ public sealed class PracticeChannelPowerReferenceTests
         Assert.InRange(Math.Abs(reference.ChannelPowerWatts.Sum() - 2_064_000_000), 0, .001);
         var middle = reference.ChannelPowerWatts.Where((p, i) =>
         {
-            var position = Candu6CoreTopologyFactoryV1.GetPosition((uint)i);
+            var position = Candu6CoreTopologyFactory.GetPosition((uint)i);
             return Math.Pow(position.Column - 10.5, 2) + Math.Pow(position.CartesianY - 10.5, 2) < 16;
         });
         Assert.InRange(middle.Average() / 1000, 5500, 5900);
@@ -26,7 +26,7 @@ public sealed class PracticeChannelPowerReferenceTests
     [Fact]
     public void CycleAverageIntegratesAcrossKnotsRatherThanLookingUpMeanBurnup()
     {
-        var table = FullCoreDiffusionDataPackV1.TryLoadEmbeddedCandu6().Value.CoefficientTables[0];
+        var table = FullCoreDiffusionDataPack.TryLoadEmbeddedCandu6().Value.CoefficientTables[0];
         double beginning = table.Rows[0].BurnupJPerKgHm, end = table.Rows[4].BurnupJPerKgHm;
         var average = PracticeChannelPowerReference.AverageCoefficients(table, beginning, end);
         double integral = 0;

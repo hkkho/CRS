@@ -8,7 +8,7 @@ namespace ReactorSim.Core
     /// <summary>
     /// Closed movement status used by the approved refuelling mapping body.
     /// </summary>
-    public enum MovementStatusV1 : byte
+    public enum MovementStatus : byte
     {
         Present = 0,
         Inserted = 1,
@@ -21,29 +21,29 @@ namespace ReactorSim.Core
     /// Explicit applicability wrapper for a channel identity in a position
     /// binding. Null is not used as a schema-level NotApplicable sentinel.
     /// </summary>
-    public sealed class OptionalChannelIdV1 : IEquatable<OptionalChannelIdV1>
+    public sealed class OptionalChannelId : IEquatable<OptionalChannelId>
     {
-        private OptionalChannelIdV1(bool isApplicable, ChannelId value)
+        private OptionalChannelId(bool isApplicable, ChannelId value)
         {
             IsApplicable = isApplicable;
             Value = value;
         }
 
-        public static OptionalChannelIdV1 NotApplicable
+        public static OptionalChannelId NotApplicable
         {
-            get { return new OptionalChannelIdV1(false, new ChannelId(0)); }
+            get { return new OptionalChannelId(false, new ChannelId(0)); }
         }
 
         public bool IsApplicable { get; }
 
         public ChannelId Value { get; }
 
-        public static OptionalChannelIdV1 Applicable(ChannelId value)
+        public static OptionalChannelId Applicable(ChannelId value)
         {
-            return new OptionalChannelIdV1(true, value);
+            return new OptionalChannelId(true, value);
         }
 
-        public bool Equals(OptionalChannelIdV1? other)
+        public bool Equals(OptionalChannelId? other)
         {
             return other != null && IsApplicable == other.IsApplicable &&
                    (!IsApplicable || Value == other.Value);
@@ -51,7 +51,7 @@ namespace ReactorSim.Core
 
         public override bool Equals(object? obj)
         {
-            return Equals(obj as OptionalChannelIdV1);
+            return Equals(obj as OptionalChannelId);
         }
 
         public override int GetHashCode()
@@ -64,29 +64,29 @@ namespace ReactorSim.Core
     /// Explicit applicability wrapper for a physical bundle position in a
     /// position binding.
     /// </summary>
-    public sealed class OptionalBundlePositionV1 : IEquatable<OptionalBundlePositionV1>
+    public sealed class OptionalBundlePosition : IEquatable<OptionalBundlePosition>
     {
-        private OptionalBundlePositionV1(bool isApplicable, BundlePosition value)
+        private OptionalBundlePosition(bool isApplicable, BundlePosition value)
         {
             IsApplicable = isApplicable;
             Value = value;
         }
 
-        public static OptionalBundlePositionV1 NotApplicable
+        public static OptionalBundlePosition NotApplicable
         {
-            get { return new OptionalBundlePositionV1(false, new BundlePosition(0)); }
+            get { return new OptionalBundlePosition(false, new BundlePosition(0)); }
         }
 
         public bool IsApplicable { get; }
 
         public BundlePosition Value { get; }
 
-        public static OptionalBundlePositionV1 Applicable(BundlePosition value)
+        public static OptionalBundlePosition Applicable(BundlePosition value)
         {
-            return new OptionalBundlePositionV1(true, value);
+            return new OptionalBundlePosition(true, value);
         }
 
-        public bool Equals(OptionalBundlePositionV1? other)
+        public bool Equals(OptionalBundlePosition? other)
         {
             return other != null && IsApplicable == other.IsApplicable &&
                    (!IsApplicable || Value == other.Value);
@@ -94,7 +94,7 @@ namespace ReactorSim.Core
 
         public override bool Equals(object? obj)
         {
-            return Equals(obj as OptionalBundlePositionV1);
+            return Equals(obj as OptionalBundlePosition);
         }
 
         public override int GetHashCode()
@@ -107,34 +107,34 @@ namespace ReactorSim.Core
     /// Explicit applicability wrapper for the optional UTF-8 rollback reason
     /// in the approved atomicity event body.
     /// </summary>
-    public sealed class OptionalTextV1 : IEquatable<OptionalTextV1>
+    public sealed class OptionalText : IEquatable<OptionalText>
     {
-        private OptionalTextV1(bool isApplicable, string? value)
+        private OptionalText(bool isApplicable, string? value)
         {
             IsApplicable = isApplicable;
             Value = value;
         }
 
-        public static OptionalTextV1 NotApplicable
+        public static OptionalText NotApplicable
         {
-            get { return new OptionalTextV1(false, null); }
+            get { return new OptionalText(false, null); }
         }
 
         public bool IsApplicable { get; }
 
         public string? Value { get; }
 
-        public static OptionalTextV1 Applicable(string value)
+        public static OptionalText Applicable(string value)
         {
             if (string.IsNullOrWhiteSpace(value))
             {
                 throw new ArgumentException("An applicable text value may not be empty.", nameof(value));
             }
 
-            return new OptionalTextV1(true, value);
+            return new OptionalText(true, value);
         }
 
-        public bool Equals(OptionalTextV1? other)
+        public bool Equals(OptionalText? other)
         {
             return other != null && IsApplicable == other.IsApplicable &&
                    (!IsApplicable || string.Equals(Value, other.Value, StringComparison.Ordinal));
@@ -142,7 +142,7 @@ namespace ReactorSim.Core
 
         public override bool Equals(object? obj)
         {
-            return Equals(obj as OptionalTextV1);
+            return Equals(obj as OptionalText);
         }
 
         public override int GetHashCode()
@@ -154,15 +154,15 @@ namespace ReactorSim.Core
     /// <summary>
     /// One deterministic old/new location binding for a refuelling mapping.
     /// </summary>
-    public sealed class PositionBindingV1
+    public sealed class PositionBinding
     {
-        private PositionBindingV1(
+        private PositionBinding(
             StableId bundleId,
-            OptionalChannelIdV1 oldChannelIdOrNA,
-            OptionalBundlePositionV1 oldBundlePositionOrNA,
-            OptionalChannelIdV1 newChannelIdOrNA,
-            OptionalBundlePositionV1 newBundlePositionOrNA,
-            MovementStatusV1 movementStatus)
+            OptionalChannelId oldChannelIdOrNA,
+            OptionalBundlePosition oldBundlePositionOrNA,
+            OptionalChannelId newChannelIdOrNA,
+            OptionalBundlePosition newBundlePositionOrNA,
+            MovementStatus movementStatus)
         {
             BundleId = bundleId;
             OldChannelIdOrNA = oldChannelIdOrNA;
@@ -174,23 +174,23 @@ namespace ReactorSim.Core
 
         public StableId BundleId { get; }
 
-        public OptionalChannelIdV1 OldChannelIdOrNA { get; }
+        public OptionalChannelId OldChannelIdOrNA { get; }
 
-        public OptionalBundlePositionV1 OldBundlePositionOrNA { get; }
+        public OptionalBundlePosition OldBundlePositionOrNA { get; }
 
-        public OptionalChannelIdV1 NewChannelIdOrNA { get; }
+        public OptionalChannelId NewChannelIdOrNA { get; }
 
-        public OptionalBundlePositionV1 NewBundlePositionOrNA { get; }
+        public OptionalBundlePosition NewBundlePositionOrNA { get; }
 
-        public MovementStatusV1 MovementStatus { get; }
+        public MovementStatus MovementStatus { get; }
 
-        public static ContractValidationResult<PositionBindingV1> TryCreate(
+        public static ContractValidationResult<PositionBinding> TryCreate(
             StableId bundleId,
-            OptionalChannelIdV1 oldChannelIdOrNA,
-            OptionalBundlePositionV1 oldBundlePositionOrNA,
-            OptionalChannelIdV1 newChannelIdOrNA,
-            OptionalBundlePositionV1 newBundlePositionOrNA,
-            MovementStatusV1 movementStatus)
+            OptionalChannelId oldChannelIdOrNA,
+            OptionalBundlePosition oldBundlePositionOrNA,
+            OptionalChannelId newChannelIdOrNA,
+            OptionalBundlePosition newBundlePositionOrNA,
+            MovementStatus movementStatus)
         {
             if (bundleId.IsEmpty)
             {
@@ -209,7 +209,7 @@ namespace ReactorSim.Core
                     "Every position field requires an explicit applicability wrapper.");
             }
 
-            if (!Enum.IsDefined(typeof(MovementStatusV1), movementStatus))
+            if (!Enum.IsDefined(typeof(MovementStatus), movementStatus))
             {
                 return Invalid(
                     "PositionBinding.MovementStatus.Invalid",
@@ -229,10 +229,10 @@ namespace ReactorSim.Core
                     "Channel and position applicability must be paired.");
             }
 
-            bool expectedOld = movementStatus == MovementStatusV1.Moved ||
-                               movementStatus == MovementStatusV1.Discharged;
-            bool expectedNew = movementStatus == MovementStatusV1.Moved ||
-                               movementStatus == MovementStatusV1.Inserted;
+            bool expectedOld = movementStatus == MovementStatus.Moved ||
+                               movementStatus == MovementStatus.Discharged;
+            bool expectedNew = movementStatus == MovementStatus.Moved ||
+                               movementStatus == MovementStatus.Inserted;
             if (oldApplicable != expectedOld || newApplicable != expectedNew)
             {
                 return Invalid(
@@ -241,8 +241,8 @@ namespace ReactorSim.Core
                     "Movement status and old/new position applicability disagree.");
             }
 
-            return ContractValidationResult<PositionBindingV1>.Valid(
-                new PositionBindingV1(
+            return ContractValidationResult<PositionBinding>.Valid(
+                new PositionBinding(
                     bundleId,
                     oldChannelIdOrNA,
                     oldBundlePositionOrNA,
@@ -251,29 +251,29 @@ namespace ReactorSim.Core
                     movementStatus));
         }
 
-        private static ContractValidationResult<PositionBindingV1> Invalid(
+        private static ContractValidationResult<PositionBinding> Invalid(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<PositionBindingV1>.Invalid(code, path, message);
+            return ContractValidationResult<PositionBinding>.Invalid(code, path, message);
         }
     }
 
     /// <summary>
-    /// The approved P2-T05 mapping body for one committed refuelling command.
+    /// The approved mapping body for one committed refuelling command.
     /// Arrays are immutable and already supplied in canonical physical order.
     /// </summary>
-    public sealed class RefuelMappingBodyV1
+    public sealed class RefuelMappingBody
     {
-        private RefuelMappingBodyV1(
+        private RefuelMappingBody(
             string schemeId,
             double effectiveTimeSeconds,
             ushort shiftCount,
             IEnumerable<StableId> movedBundleIds,
             IEnumerable<StableId> insertedBundleIds,
             IEnumerable<StableId> dischargedBundleIds,
-            IEnumerable<PositionBindingV1> positionBindings)
+            IEnumerable<PositionBinding> positionBindings)
         {
             SchemeId = schemeId;
             EffectiveTimeSeconds = effectiveTimeSeconds;
@@ -281,7 +281,7 @@ namespace ReactorSim.Core
             MovedBundleIds = new ReadOnlyCollection<StableId>(movedBundleIds.ToArray());
             InsertedBundleIds = new ReadOnlyCollection<StableId>(insertedBundleIds.ToArray());
             DischargedBundleIds = new ReadOnlyCollection<StableId>(dischargedBundleIds.ToArray());
-            PositionBindings = new ReadOnlyCollection<PositionBindingV1>(positionBindings.ToArray());
+            PositionBindings = new ReadOnlyCollection<PositionBinding>(positionBindings.ToArray());
         }
 
         public string SchemeId { get; }
@@ -296,16 +296,16 @@ namespace ReactorSim.Core
 
         public IReadOnlyList<StableId> DischargedBundleIds { get; }
 
-        public IReadOnlyList<PositionBindingV1> PositionBindings { get; }
+        public IReadOnlyList<PositionBinding> PositionBindings { get; }
 
-        public static ContractValidationResult<RefuelMappingBodyV1> TryCreate(
+        public static ContractValidationResult<RefuelMappingBody> TryCreate(
             string? schemeId,
             double effectiveTimeSeconds,
             ushort shiftCount,
             IEnumerable<StableId>? movedBundleIds,
             IEnumerable<StableId>? insertedBundleIds,
             IEnumerable<StableId>? dischargedBundleIds,
-            IEnumerable<PositionBindingV1>? positionBindings)
+            IEnumerable<PositionBinding>? positionBindings)
         {
             if (string.IsNullOrWhiteSpace(schemeId))
             {
@@ -328,7 +328,7 @@ namespace ReactorSim.Core
                 return Invalid(
                     "RefuelMapping.ShiftCount.Unsupported",
                     "shift_count",
-                    "A v1 mapping body requires a four- or eight-bundle shift.");
+                    "A refuelling mapping body requires a four- or eight-bundle shift.");
             }
 
             if (movedBundleIds == null || insertedBundleIds == null ||
@@ -343,7 +343,7 @@ namespace ReactorSim.Core
             StableId[] moved = movedBundleIds.ToArray();
             StableId[] inserted = insertedBundleIds.ToArray();
             StableId[] discharged = dischargedBundleIds.ToArray();
-            PositionBindingV1[] bindings = positionBindings.ToArray();
+            PositionBinding[] bindings = positionBindings.ToArray();
             if (inserted.Length != shiftCount || discharged.Length != shiftCount)
             {
                 return Invalid(
@@ -371,7 +371,7 @@ namespace ReactorSim.Core
                 }
 
                 ContractValidationResult<bool> binding = ValidateBinding(
-                    bindings[i], moved[i], MovementStatusV1.Moved, "position_bindings[" + i.ToString(System.Globalization.CultureInfo.InvariantCulture) + "]");
+                    bindings[i], moved[i], MovementStatus.Moved, "position_bindings[" + i.ToString(System.Globalization.CultureInfo.InvariantCulture) + "]");
                 if (!binding.IsValid)
                 {
                     return Invalid(binding.FirstDiagnostic.Code, binding.FirstDiagnostic.Path, binding.FirstDiagnostic.Message);
@@ -389,7 +389,7 @@ namespace ReactorSim.Core
                 }
 
                 ContractValidationResult<bool> binding = ValidateBinding(
-                    bindings[bindingIndex], inserted[i], MovementStatusV1.Inserted, "position_bindings[" + bindingIndex.ToString(System.Globalization.CultureInfo.InvariantCulture) + "]");
+                    bindings[bindingIndex], inserted[i], MovementStatus.Inserted, "position_bindings[" + bindingIndex.ToString(System.Globalization.CultureInfo.InvariantCulture) + "]");
                 if (!binding.IsValid)
                 {
                     return Invalid(binding.FirstDiagnostic.Code, binding.FirstDiagnostic.Path, binding.FirstDiagnostic.Message);
@@ -406,7 +406,7 @@ namespace ReactorSim.Core
                 }
 
                 ContractValidationResult<bool> binding = ValidateBinding(
-                    bindings[bindingIndex], discharged[i], MovementStatusV1.Discharged, "position_bindings[" + bindingIndex.ToString(System.Globalization.CultureInfo.InvariantCulture) + "]");
+                    bindings[bindingIndex], discharged[i], MovementStatus.Discharged, "position_bindings[" + bindingIndex.ToString(System.Globalization.CultureInfo.InvariantCulture) + "]");
                 if (!binding.IsValid)
                 {
                     return Invalid(binding.FirstDiagnostic.Code, binding.FirstDiagnostic.Path, binding.FirstDiagnostic.Message);
@@ -426,8 +426,8 @@ namespace ReactorSim.Core
                     canonicalPositions.FirstDiagnostic.Message);
             }
 
-            return ContractValidationResult<RefuelMappingBodyV1>.Valid(
-                new RefuelMappingBodyV1(
+            return ContractValidationResult<RefuelMappingBody>.Valid(
+                new RefuelMappingBody(
                     schemeId,
                     effectiveTimeSeconds,
                     shiftCount,
@@ -441,7 +441,7 @@ namespace ReactorSim.Core
             StableId[] moved,
             StableId[] inserted,
             StableId[] discharged,
-            PositionBindingV1[] bindings)
+            PositionBinding[] bindings)
         {
             var oldPositions = new HashSet<uint>();
             var newPositions = new HashSet<uint>();
@@ -451,7 +451,7 @@ namespace ReactorSim.Core
 
             for (int i = 0; i < moved.Length; i++, bindingIndex++)
             {
-                PositionBindingV1 binding = bindings[bindingIndex];
+                PositionBinding binding = bindings[bindingIndex];
                 ContractValidationResult<bool> oldPosition = AddPosition(
                     binding.OldChannelIdOrNA,
                     binding.OldBundlePositionOrNA,
@@ -487,7 +487,7 @@ namespace ReactorSim.Core
 
             for (int i = 0; i < inserted.Length; i++, bindingIndex++)
             {
-                PositionBindingV1 binding = bindings[bindingIndex];
+                PositionBinding binding = bindings[bindingIndex];
                 ContractValidationResult<bool> newPosition = AddPosition(
                     binding.NewChannelIdOrNA,
                     binding.NewBundlePositionOrNA,
@@ -511,7 +511,7 @@ namespace ReactorSim.Core
 
             for (int i = 0; i < discharged.Length; i++, bindingIndex++)
             {
-                PositionBindingV1 binding = bindings[bindingIndex];
+                PositionBinding binding = bindings[bindingIndex];
                 ContractValidationResult<bool> oldPosition = AddPosition(
                     binding.OldChannelIdOrNA,
                     binding.OldBundlePositionOrNA,
@@ -571,8 +571,8 @@ namespace ReactorSim.Core
         }
 
         private static ContractValidationResult<bool> AddPosition(
-            OptionalChannelIdV1 channel,
-            OptionalBundlePositionV1 position,
+            OptionalChannelId channel,
+            OptionalBundlePosition position,
             HashSet<uint> positions,
             ref ChannelId? expectedChannel,
             string path)
@@ -638,9 +638,9 @@ namespace ReactorSim.Core
         }
 
         private static ContractValidationResult<bool> ValidateBinding(
-            PositionBindingV1? binding,
+            PositionBinding? binding,
             StableId expectedIdentity,
-            MovementStatusV1 expectedStatus,
+            MovementStatus expectedStatus,
             string path)
         {
             if (binding == null)
@@ -662,12 +662,12 @@ namespace ReactorSim.Core
             return ContractValidationResult<bool>.Valid(true);
         }
 
-        private static ContractValidationResult<RefuelMappingBodyV1> Invalid(
+        private static ContractValidationResult<RefuelMappingBody> Invalid(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<RefuelMappingBodyV1>.Invalid(code, path, message);
+            return ContractValidationResult<RefuelMappingBody>.Invalid(code, path, message);
         }
     }
 
@@ -675,14 +675,14 @@ namespace ReactorSim.Core
     /// The approved atomicity body. The digest values are supplied by the
     /// complete state/digest owner; this bounded task never invents a digest.
     /// </summary>
-    public sealed class RefuelAtomicityBodyV1
+    public sealed class RefuelAtomicityBody
     {
-        private RefuelAtomicityBodyV1(
+        private RefuelAtomicityBody(
             StableId commandId,
             Digest32 beforeDigest,
             Digest32 proposedDigest,
-            CommitStatusV1 commitStatus,
-            OptionalTextV1 rollbackReasonOrNA,
+            CommitStatus commitStatus,
+            OptionalText rollbackReasonOrNA,
             OptionalDigest32 unchangedDigestOrNA)
         {
             CommandId = commandId;
@@ -699,18 +699,18 @@ namespace ReactorSim.Core
 
         public Digest32 ProposedDigest { get; }
 
-        public CommitStatusV1 CommitStatus { get; }
+        public CommitStatus CommitStatus { get; }
 
-        public OptionalTextV1 RollbackReasonOrNA { get; }
+        public OptionalText RollbackReasonOrNA { get; }
 
         public OptionalDigest32 UnchangedDigestOrNA { get; }
 
-        public static ContractValidationResult<RefuelAtomicityBodyV1> TryCreate(
+        public static ContractValidationResult<RefuelAtomicityBody> TryCreate(
             StableId commandId,
             Digest32? beforeDigest,
             Digest32? proposedDigest,
-            CommitStatusV1 commitStatus,
-            OptionalTextV1? rollbackReasonOrNA,
+            CommitStatus commitStatus,
+            OptionalText? rollbackReasonOrNA,
             OptionalDigest32? unchangedDigestOrNA)
         {
             if (commandId.IsEmpty)
@@ -729,7 +729,7 @@ namespace ReactorSim.Core
                     "Before and proposed digests are required even for a rejected projection.");
             }
 
-            if (!Enum.IsDefined(typeof(CommitStatusV1), commitStatus))
+            if (!Enum.IsDefined(typeof(CommitStatus), commitStatus))
             {
                 return Invalid(
                     "RefuelAtomicity.CommitStatus.Invalid",
@@ -745,7 +745,7 @@ namespace ReactorSim.Core
                     "Rollback reason and unchanged digest require explicit applicability wrappers.");
             }
 
-            bool committed = commitStatus == CommitStatusV1.Committed;
+            bool committed = commitStatus == CommitStatus.Committed;
             if (committed && (rollbackReasonOrNA.IsApplicable || unchangedDigestOrNA.IsApplicable))
             {
                 return Invalid(
@@ -762,8 +762,8 @@ namespace ReactorSim.Core
                     "A rejected or rolled-back body must carry a reason and unchanged digest.");
             }
 
-            return ContractValidationResult<RefuelAtomicityBodyV1>.Valid(
-                new RefuelAtomicityBodyV1(
+            return ContractValidationResult<RefuelAtomicityBody>.Valid(
+                new RefuelAtomicityBody(
                     commandId,
                     beforeDigest,
                     proposedDigest,
@@ -772,12 +772,12 @@ namespace ReactorSim.Core
                     unchangedDigestOrNA));
         }
 
-        private static ContractValidationResult<RefuelAtomicityBodyV1> Invalid(
+        private static ContractValidationResult<RefuelAtomicityBody> Invalid(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<RefuelAtomicityBodyV1>.Invalid(code, path, message);
+            return ContractValidationResult<RefuelAtomicityBody>.Invalid(code, path, message);
         }
     }
 
@@ -785,7 +785,7 @@ namespace ReactorSim.Core
     /// Explicit discharge-end identity for the bounded basic discharge audit
     /// record. EndA is ordinal zero and EndB is ordinal one.
     /// </summary>
-    public enum RefuelDischargeEndV1 : byte
+    public enum RefuelDischargeEnd : byte
     {
         EndA = 0,
         EndB = 1
@@ -793,13 +793,13 @@ namespace ReactorSim.Core
 
     /// <summary>
     /// Immutable discharge evidence over the fields currently represented by
-    /// BundleState. It is deliberately not the complete P2-T03
-    /// DischargeRecordV1 envelope; I/Xe, power history, coefficient binding,
-    /// and canonical record digests remain later state-contract work.
+    /// BundleState. It omits fields from the full
+    /// DischargeRecord envelope; I/Xe, power history, coefficient binding,
+    /// and canonical record digests are tracked separately.
     /// </summary>
-    public sealed class RefuelDischargeRecordV1
+    public sealed class RefuelDischargeRecord
     {
-        private RefuelDischargeRecordV1(
+        private RefuelDischargeRecord(
             StableId bundleId,
             ChannelId channelId,
             BundlePosition position,
@@ -809,7 +809,7 @@ namespace ReactorSim.Core
             double heavyMetalMassKg,
             double insertedAtSeconds,
             double dischargedAtSeconds,
-            RefuelDischargeEndV1 dischargeEnd,
+            RefuelDischargeEnd dischargeEnd,
             StableId commandId,
             ulong coreStateVersionAtDischarge)
         {
@@ -845,16 +845,16 @@ namespace ReactorSim.Core
 
         public double DischargedAtSeconds { get; }
 
-        public RefuelDischargeEndV1 DischargeEnd { get; }
+        public RefuelDischargeEnd DischargeEnd { get; }
 
         public StableId CommandId { get; }
 
         public ulong CoreStateVersionAtDischarge { get; }
 
-        internal static ContractValidationResult<RefuelDischargeRecordV1> TryCreate(
+        internal static ContractValidationResult<RefuelDischargeRecord> TryCreate(
             BundleState bundle,
             double dischargedAtSeconds,
-            RefuelDischargeEndV1 dischargeEnd,
+            RefuelDischargeEnd dischargeEnd,
             StableId commandId,
             ulong coreStateVersionAtDischarge)
         {
@@ -874,7 +874,7 @@ namespace ReactorSim.Core
                     "A discharge record requires non-empty bundle and command identities.");
             }
 
-            if (!Enum.IsDefined(typeof(RefuelDischargeEndV1), dischargeEnd))
+            if (!Enum.IsDefined(typeof(RefuelDischargeEnd), dischargeEnd))
             {
                 return Invalid(
                     "RefuelDischarge.End.Invalid",
@@ -902,8 +902,8 @@ namespace ReactorSim.Core
                     "The discharge record may contain only finite valid basic bundle state.");
             }
 
-            return ContractValidationResult<RefuelDischargeRecordV1>.Valid(
-                new RefuelDischargeRecordV1(
+            return ContractValidationResult<RefuelDischargeRecord>.Valid(
+                new RefuelDischargeRecord(
                     bundle.BundleId,
                     bundle.ChannelId,
                     bundle.Position,
@@ -918,58 +918,58 @@ namespace ReactorSim.Core
                     coreStateVersionAtDischarge));
         }
 
-        private static ContractValidationResult<RefuelDischargeRecordV1> Invalid(
+        private static ContractValidationResult<RefuelDischargeRecord> Invalid(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<RefuelDischargeRecordV1>.Invalid(code, path, message);
+            return ContractValidationResult<RefuelDischargeRecord>.Invalid(code, path, message);
         }
     }
 
     /// <summary>
     /// Immutable result of appending the paired mapping and atomicity events
-    /// for one successful P5-T02 shift.
+    /// for one successful shift.
     /// </summary>
-    public sealed class RefuelAuditResultV1
+    public sealed class RefuelAuditResult
     {
-        internal RefuelAuditResultV1(
-            EventLogV1 finalEventLog,
-            EventRecordV1 mappingEvent,
-            EventRecordV1 atomicityEvent,
-            IEnumerable<RefuelDischargeRecordV1> dischargeRecords)
+        internal RefuelAuditResult(
+            EventLog finalEventLog,
+            EventRecord mappingEvent,
+            EventRecord atomicityEvent,
+            IEnumerable<RefuelDischargeRecord> dischargeRecords)
         {
             FinalEventLog = finalEventLog;
             MappingEvent = mappingEvent;
             AtomicityEvent = atomicityEvent;
-            DischargeRecords = new ReadOnlyCollection<RefuelDischargeRecordV1>(dischargeRecords.ToArray());
+            DischargeRecords = new ReadOnlyCollection<RefuelDischargeRecord>(dischargeRecords.ToArray());
         }
 
-        public EventLogV1 FinalEventLog { get; }
+        public EventLog FinalEventLog { get; }
 
-        public EventRecordV1 MappingEvent { get; }
+        public EventRecord MappingEvent { get; }
 
-        public EventRecordV1 AtomicityEvent { get; }
+        public EventRecord AtomicityEvent { get; }
 
-        public IReadOnlyList<RefuelDischargeRecordV1> DischargeRecords { get; }
+        public IReadOnlyList<RefuelDischargeRecord> DischargeRecords { get; }
     }
 
     /// <summary>
     /// Builds deterministic named refuelling bodies and appends their paired
     /// committed events as one immutable event-log operation.
     /// </summary>
-    public static class RefuelAuditTransitionV1
+    public static class RefuelAuditTransition
     {
-        public static ContractValidationResult<RefuelAuditResultV1> TryAppendCommitted(
+        public static ContractValidationResult<RefuelAuditResult> TryAppendCommitted(
             RefuelShiftResult shift,
-            EventLogV1 eventLog,
+            EventLog eventLog,
             StableId commandId,
             StableId atomicityEventId,
             ulong sequence,
             Digest32 beforeDigest,
             Digest32 proposedDigest,
             ulong coreStateVersion,
-            StateBindingV1 stateBinding)
+            StateBinding stateBinding)
         {
             if (shift == null)
             {
@@ -1036,7 +1036,7 @@ namespace ReactorSim.Core
                     "The shift effective time must be finite and nonnegative.");
             }
 
-            ContractValidationResult<EventOwnerV1> ownerResult = EventOwnerV1.TryForChannel(
+            ContractValidationResult<EventOwner> ownerResult = EventOwner.TryForChannel(
                 shift.SourceInventory.Topology,
                 shift.ChannelId);
             if (!ownerResult.IsValid)
@@ -1047,7 +1047,7 @@ namespace ReactorSim.Core
                     ownerResult.FirstDiagnostic.Message);
             }
 
-            ContractValidationResult<RefuelMappingBodyV1> mappingResult = CreateMappingBody(shift);
+            ContractValidationResult<RefuelMappingBody> mappingResult = CreateMappingBody(shift);
             if (!mappingResult.IsValid)
             {
                 return Invalid(
@@ -1056,13 +1056,13 @@ namespace ReactorSim.Core
                     mappingResult.FirstDiagnostic.Message);
             }
 
-            ContractValidationResult<RefuelAtomicityBodyV1> atomicityResult =
-                RefuelAtomicityBodyV1.TryCreate(
+            ContractValidationResult<RefuelAtomicityBody> atomicityResult =
+                RefuelAtomicityBody.TryCreate(
                     commandId,
                     beforeDigest,
                     proposedDigest,
-                    CommitStatusV1.Committed,
-                    OptionalTextV1.NotApplicable,
+                    CommitStatus.Committed,
+                    OptionalText.NotApplicable,
                     OptionalDigest32.NotApplicable);
             if (!atomicityResult.IsValid)
             {
@@ -1072,7 +1072,7 @@ namespace ReactorSim.Core
                     atomicityResult.FirstDiagnostic.Message);
             }
 
-            ContractValidationResult<RefuelDischargeRecordV1[]> dischargeResult = CreateDischargeRecords(
+            ContractValidationResult<RefuelDischargeRecord[]> dischargeResult = CreateDischargeRecords(
                 shift,
                 commandId,
                 coreStateVersion);
@@ -1084,17 +1084,17 @@ namespace ReactorSim.Core
                     dischargeResult.FirstDiagnostic.Message);
             }
 
-            EventBodyV1 mappingBody = EventBodyV1.FromRefuelMapping(mappingResult.Value);
-            EventBodyV1 atomicityBody = EventBodyV1.FromRefuelAtomicity(atomicityResult.Value);
-            ContractValidationResult<EventRecordV1> mappingEvent = EventRecordV1.TryCreate(
-                EventRankV1.Refuelling,
+            EventBody mappingBody = EventBody.FromRefuelMapping(mappingResult.Value);
+            EventBody atomicityBody = EventBody.FromRefuelAtomicity(atomicityResult.Value);
+            ContractValidationResult<EventRecord> mappingEvent = EventRecord.TryCreate(
+                EventRank.Refuelling,
                 sequence,
                 commandId,
                 ownerResult.Value,
                 mappingBody,
                 shift.EffectiveTimeSeconds,
                 stateBinding,
-                CommitStatusV1.Committed,
+                CommitStatus.Committed,
                 null);
             if (!mappingEvent.IsValid)
             {
@@ -1104,15 +1104,15 @@ namespace ReactorSim.Core
                     mappingEvent.FirstDiagnostic.Message);
             }
 
-            ContractValidationResult<EventRecordV1> atomicityEvent = EventRecordV1.TryCreate(
-                EventRankV1.Refuelling,
+            ContractValidationResult<EventRecord> atomicityEvent = EventRecord.TryCreate(
+                EventRank.Refuelling,
                 sequence + 1,
                 atomicityEventId,
                 ownerResult.Value,
                 atomicityBody,
                 shift.EffectiveTimeSeconds,
                 stateBinding,
-                CommitStatusV1.Committed,
+                CommitStatus.Committed,
                 null);
             if (!atomicityEvent.IsValid)
             {
@@ -1123,7 +1123,7 @@ namespace ReactorSim.Core
             }
 
             if (eventLog.Records.Any(record =>
-                    record.EventRank == EventRankV1.Refuelling &&
+                    record.EventRank == EventRank.Refuelling &&
                     record.SimulationTimeSeconds == shift.EffectiveTimeSeconds &&
                     (record.Sequence == sequence || record.Sequence == sequence + 1)))
             {
@@ -1133,7 +1133,7 @@ namespace ReactorSim.Core
                     "The paired refuelling event sequence is already present at this time and rank.");
             }
 
-            ContractValidationResult<EventLogV1> withMapping = eventLog.TryAppend(mappingEvent.Value);
+            ContractValidationResult<EventLog> withMapping = eventLog.TryAppend(mappingEvent.Value);
             if (!withMapping.IsValid)
             {
                 return Invalid(
@@ -1142,7 +1142,7 @@ namespace ReactorSim.Core
                     withMapping.FirstDiagnostic.Message);
             }
 
-            ContractValidationResult<EventLogV1> withAtomicity = withMapping.Value.TryAppend(atomicityEvent.Value);
+            ContractValidationResult<EventLog> withAtomicity = withMapping.Value.TryAppend(atomicityEvent.Value);
             if (!withAtomicity.IsValid)
             {
                 return Invalid(
@@ -1151,15 +1151,15 @@ namespace ReactorSim.Core
                     withAtomicity.FirstDiagnostic.Message);
             }
 
-            return ContractValidationResult<RefuelAuditResultV1>.Valid(
-                new RefuelAuditResultV1(
+            return ContractValidationResult<RefuelAuditResult>.Valid(
+                new RefuelAuditResult(
                     withAtomicity.Value,
                     mappingEvent.Value,
                     atomicityEvent.Value,
                     dischargeResult.Value));
         }
 
-        private static ContractValidationResult<RefuelMappingBodyV1> CreateMappingBody(
+        private static ContractValidationResult<RefuelMappingBody> CreateMappingBody(
             RefuelShiftResult shift)
         {
             int positionCount = checked((int)shift.PositionPlan.BundlePositionCount);
@@ -1171,7 +1171,7 @@ namespace ReactorSim.Core
                     new NodeKey(shift.ChannelId, new BundlePosition((uint)position)));
                 if (bundle == null)
                 {
-                    return ContractValidationResult<RefuelMappingBodyV1>.Invalid(
+                    return ContractValidationResult<RefuelMappingBody>.Invalid(
                         "RefuelAudit.Mapping.SourceGap",
                         "source_inventory",
                         "The source channel must remain fully occupied for audit generation.");
@@ -1183,7 +1183,7 @@ namespace ReactorSim.Core
             var movedIds = new List<StableId>(positionCount - shiftCount);
             var insertedIds = new List<StableId>(shiftCount);
             var dischargedIds = new List<StableId>(shiftCount);
-            var bindings = new List<PositionBindingV1>(positionCount + shiftCount);
+            var bindings = new List<PositionBinding>(positionCount + shiftCount);
 
             if (shift.PositionPlan.ShiftDirection == RefuelShiftDirection.TowardEndB)
             {
@@ -1199,16 +1199,16 @@ namespace ReactorSim.Core
                     }
 
                     movedIds.Add(oldBundle.BundleId);
-                    ContractValidationResult<PositionBindingV1> binding = PositionBindingV1.TryCreate(
+                    ContractValidationResult<PositionBinding> binding = PositionBinding.TryCreate(
                         oldBundle.BundleId,
-                        OptionalChannelIdV1.Applicable(shift.ChannelId),
-                        OptionalBundlePositionV1.Applicable(oldBundle.Position),
-                        OptionalChannelIdV1.Applicable(shift.ChannelId),
-                        OptionalBundlePositionV1.Applicable(destination),
-                        MovementStatusV1.Moved);
+                        OptionalChannelId.Applicable(shift.ChannelId),
+                        OptionalBundlePosition.Applicable(oldBundle.Position),
+                        OptionalChannelId.Applicable(shift.ChannelId),
+                        OptionalBundlePosition.Applicable(destination),
+                        MovementStatus.Moved);
                     if (!binding.IsValid)
                     {
-                        return ContractValidationResult<RefuelMappingBodyV1>.Invalid(
+                        return ContractValidationResult<RefuelMappingBody>.Invalid(
                             binding.FirstDiagnostic.Code,
                             binding.FirstDiagnostic.Path,
                             binding.FirstDiagnostic.Message);
@@ -1231,16 +1231,16 @@ namespace ReactorSim.Core
                     }
 
                     movedIds.Add(oldBundle.BundleId);
-                    ContractValidationResult<PositionBindingV1> binding = PositionBindingV1.TryCreate(
+                    ContractValidationResult<PositionBinding> binding = PositionBinding.TryCreate(
                         oldBundle.BundleId,
-                        OptionalChannelIdV1.Applicable(shift.ChannelId),
-                        OptionalBundlePositionV1.Applicable(oldBundle.Position),
-                        OptionalChannelIdV1.Applicable(shift.ChannelId),
-                        OptionalBundlePositionV1.Applicable(destination),
-                        MovementStatusV1.Moved);
+                        OptionalChannelId.Applicable(shift.ChannelId),
+                        OptionalBundlePosition.Applicable(oldBundle.Position),
+                        OptionalChannelId.Applicable(shift.ChannelId),
+                        OptionalBundlePosition.Applicable(destination),
+                        MovementStatus.Moved);
                     if (!binding.IsValid)
                     {
-                        return ContractValidationResult<RefuelMappingBodyV1>.Invalid(
+                        return ContractValidationResult<RefuelMappingBody>.Invalid(
                             binding.FirstDiagnostic.Code,
                             binding.FirstDiagnostic.Path,
                             binding.FirstDiagnostic.Message);
@@ -1261,16 +1261,16 @@ namespace ReactorSim.Core
                 }
 
                 insertedIds.Add(inserted.BundleId);
-                ContractValidationResult<PositionBindingV1> binding = PositionBindingV1.TryCreate(
+                ContractValidationResult<PositionBinding> binding = PositionBinding.TryCreate(
                     inserted.BundleId,
-                    OptionalChannelIdV1.NotApplicable,
-                    OptionalBundlePositionV1.NotApplicable,
-                    OptionalChannelIdV1.Applicable(shift.ChannelId),
-                    OptionalBundlePositionV1.Applicable(destination),
-                    MovementStatusV1.Inserted);
+                    OptionalChannelId.NotApplicable,
+                    OptionalBundlePosition.NotApplicable,
+                    OptionalChannelId.Applicable(shift.ChannelId),
+                    OptionalBundlePosition.Applicable(destination),
+                    MovementStatus.Inserted);
                 if (!binding.IsValid)
                 {
-                    return ContractValidationResult<RefuelMappingBodyV1>.Invalid(
+                    return ContractValidationResult<RefuelMappingBody>.Invalid(
                         binding.FirstDiagnostic.Code,
                         binding.FirstDiagnostic.Path,
                         binding.FirstDiagnostic.Message);
@@ -1290,16 +1290,16 @@ namespace ReactorSim.Core
                 }
 
                 dischargedIds.Add(discharged.BundleId);
-                ContractValidationResult<PositionBindingV1> binding = PositionBindingV1.TryCreate(
+                ContractValidationResult<PositionBinding> binding = PositionBinding.TryCreate(
                     discharged.BundleId,
-                    OptionalChannelIdV1.Applicable(shift.ChannelId),
-                    OptionalBundlePositionV1.Applicable(expected),
-                    OptionalChannelIdV1.NotApplicable,
-                    OptionalBundlePositionV1.NotApplicable,
-                    MovementStatusV1.Discharged);
+                    OptionalChannelId.Applicable(shift.ChannelId),
+                    OptionalBundlePosition.Applicable(expected),
+                    OptionalChannelId.NotApplicable,
+                    OptionalBundlePosition.NotApplicable,
+                    MovementStatus.Discharged);
                 if (!binding.IsValid)
                 {
-                    return ContractValidationResult<RefuelMappingBodyV1>.Invalid(
+                    return ContractValidationResult<RefuelMappingBody>.Invalid(
                         binding.FirstDiagnostic.Code,
                         binding.FirstDiagnostic.Path,
                         binding.FirstDiagnostic.Message);
@@ -1308,7 +1308,7 @@ namespace ReactorSim.Core
                 bindings.Add(binding.Value);
             }
 
-            return RefuelMappingBodyV1.TryCreate(
+            return RefuelMappingBody.TryCreate(
                 shift.PositionPlan.SchemeId,
                 shift.EffectiveTimeSeconds,
                 shift.PositionPlan.ShiftCount,
@@ -1318,18 +1318,18 @@ namespace ReactorSim.Core
                 bindings);
         }
 
-        private static ContractValidationResult<RefuelDischargeRecordV1[]> CreateDischargeRecords(
+        private static ContractValidationResult<RefuelDischargeRecord[]> CreateDischargeRecords(
             RefuelShiftResult shift,
             StableId commandId,
             ulong coreStateVersion)
         {
-            RefuelDischargeEndV1 end = shift.PositionPlan.ShiftDirection == RefuelShiftDirection.TowardEndB
-                ? RefuelDischargeEndV1.EndB
-                : RefuelDischargeEndV1.EndA;
-            var records = new RefuelDischargeRecordV1[shift.DischargedBundles.Count];
+            RefuelDischargeEnd end = shift.PositionPlan.ShiftDirection == RefuelShiftDirection.TowardEndB
+                ? RefuelDischargeEnd.EndB
+                : RefuelDischargeEnd.EndA;
+            var records = new RefuelDischargeRecord[shift.DischargedBundles.Count];
             for (int index = 0; index < records.Length; index++)
             {
-                ContractValidationResult<RefuelDischargeRecordV1> record = RefuelDischargeRecordV1.TryCreate(
+                ContractValidationResult<RefuelDischargeRecord> record = RefuelDischargeRecord.TryCreate(
                     shift.DischargedBundles[index],
                     shift.EffectiveTimeSeconds,
                     end,
@@ -1337,7 +1337,7 @@ namespace ReactorSim.Core
                     coreStateVersion);
                 if (!record.IsValid)
                 {
-                    return ContractValidationResult<RefuelDischargeRecordV1[]>.Invalid(
+                    return ContractValidationResult<RefuelDischargeRecord[]>.Invalid(
                         record.FirstDiagnostic.Code,
                         record.FirstDiagnostic.Path,
                         record.FirstDiagnostic.Message);
@@ -1346,23 +1346,23 @@ namespace ReactorSim.Core
                 records[index] = record.Value;
             }
 
-            return ContractValidationResult<RefuelDischargeRecordV1[]>.Valid(records);
+            return ContractValidationResult<RefuelDischargeRecord[]>.Valid(records);
         }
 
-        private static ContractValidationResult<RefuelMappingBodyV1> MappingMismatch()
+        private static ContractValidationResult<RefuelMappingBody> MappingMismatch()
         {
-            return ContractValidationResult<RefuelMappingBodyV1>.Invalid(
+            return ContractValidationResult<RefuelMappingBody>.Invalid(
                 "RefuelAudit.Mapping.PostconditionMismatch",
                 "mapping",
                 "The shift result does not match the canonical auditable mapping.");
         }
 
-        private static ContractValidationResult<RefuelAuditResultV1> Invalid(
+        private static ContractValidationResult<RefuelAuditResult> Invalid(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<RefuelAuditResultV1>.Invalid(code, path, message);
+            return ContractValidationResult<RefuelAuditResult>.Invalid(code, path, message);
         }
     }
 }

@@ -7,10 +7,10 @@ using System.Linq;
 namespace ReactorSim.Core
 {
     /// <summary>
-    /// Explicit marker for the xenon basis of a P2-T02 coefficient set.
-    /// Phase 7A accepts only an explicitly xenon-free base table.
+    /// Explicit marker for the xenon basis of a coefficient set.
+    /// Xenon coupling accepts only an explicitly xenon-free base table.
     /// </summary>
-    public enum XenonBasisV1 : byte
+    public enum XenonBasis : byte
     {
         Excluded = 0,
         Included = 1,
@@ -22,9 +22,9 @@ namespace ReactorSim.Core
     /// One explicit node-to-nuclide-state-version binding carried by a
     /// kinetics/spatial acceptance tuple.
     /// </summary>
-    public sealed class XenonSpatialNuclideVersionV1
+    public sealed class XenonSpatialNuclideVersion
     {
-        private XenonSpatialNuclideVersionV1(NodeKey node, ulong stateVersion)
+        private XenonSpatialNuclideVersion(NodeKey node, ulong stateVersion)
         {
             Node = node;
             StateVersion = stateVersion;
@@ -34,12 +34,12 @@ namespace ReactorSim.Core
 
         public ulong StateVersion { get; }
 
-        public static ContractValidationResult<XenonSpatialNuclideVersionV1> TryCreate(
+        public static ContractValidationResult<XenonSpatialNuclideVersion> TryCreate(
             NodeKey node,
             ulong stateVersion)
         {
-            return ContractValidationResult<XenonSpatialNuclideVersionV1>.Valid(
-                new XenonSpatialNuclideVersionV1(node, stateVersion));
+            return ContractValidationResult<XenonSpatialNuclideVersion>.Valid(
+                new XenonSpatialNuclideVersion(node, stateVersion));
         }
     }
 
@@ -48,18 +48,18 @@ namespace ReactorSim.Core
     /// It is caller-supplied and contains no hidden simulation-clock or
     /// lifecycle defaults.
     /// </summary>
-    public sealed class XenonSpatialStateBindingV1
+    public sealed class XenonSpatialStateBinding
     {
-        private readonly ReadOnlyCollection<XenonSpatialNuclideVersionV1> _nodeVersions;
+        private readonly ReadOnlyCollection<XenonSpatialNuclideVersion> _nodeVersions;
 
-        private XenonSpatialStateBindingV1(
+        private XenonSpatialStateBinding(
             double simulationTimeSeconds,
             double kineticAmplitude,
             ulong coreStateVersion,
             Digest32 stateDigest,
             Digest32 topologyDigest,
             Digest32 dataPackDigest,
-            IEnumerable<XenonSpatialNuclideVersionV1> nodeVersions)
+            IEnumerable<XenonSpatialNuclideVersion> nodeVersions)
         {
             SimulationTimeSeconds = simulationTimeSeconds;
             KineticAmplitude = kineticAmplitude;
@@ -67,7 +67,7 @@ namespace ReactorSim.Core
             StateDigest = stateDigest;
             TopologyDigest = topologyDigest;
             DataPackDigest = dataPackDigest;
-            _nodeVersions = new ReadOnlyCollection<XenonSpatialNuclideVersionV1>(
+            _nodeVersions = new ReadOnlyCollection<XenonSpatialNuclideVersion>(
                 nodeVersions.OrderBy(version => version.Node).ToArray());
         }
 
@@ -83,19 +83,19 @@ namespace ReactorSim.Core
 
         public Digest32 DataPackDigest { get; }
 
-        public IReadOnlyList<XenonSpatialNuclideVersionV1> NodeVersions
+        public IReadOnlyList<XenonSpatialNuclideVersion> NodeVersions
         {
             get { return _nodeVersions; }
         }
 
-        public static ContractValidationResult<XenonSpatialStateBindingV1> TryCreate(
+        public static ContractValidationResult<XenonSpatialStateBinding> TryCreate(
             double simulationTimeSeconds,
             double kineticAmplitude,
             ulong coreStateVersion,
             Digest32 stateDigest,
             Digest32 topologyDigest,
             Digest32 dataPackDigest,
-            IEnumerable<XenonSpatialNuclideVersionV1> nodeVersions)
+            IEnumerable<XenonSpatialNuclideVersion> nodeVersions)
         {
             if (!KineticContractValidation.IsCanonicalNonnegativeFinite(simulationTimeSeconds))
             {
@@ -129,7 +129,7 @@ namespace ReactorSim.Core
                     "A spatial binding requires every current node's nuclide-state version.");
             }
 
-            XenonSpatialNuclideVersionV1[] versions = nodeVersions.ToArray();
+            XenonSpatialNuclideVersion[] versions = nodeVersions.ToArray();
             if (versions.Any(version => version == null))
             {
                 return Invalid(
@@ -139,7 +139,7 @@ namespace ReactorSim.Core
             }
 
             var seen = new HashSet<NodeKey>();
-            foreach (XenonSpatialNuclideVersionV1 version in versions)
+            foreach (XenonSpatialNuclideVersion version in versions)
             {
                 if (!seen.Add(version.Node))
                 {
@@ -150,8 +150,8 @@ namespace ReactorSim.Core
                 }
             }
 
-            return ContractValidationResult<XenonSpatialStateBindingV1>.Valid(
-                new XenonSpatialStateBindingV1(
+            return ContractValidationResult<XenonSpatialStateBinding>.Valid(
+                new XenonSpatialStateBinding(
                     simulationTimeSeconds,
                     kineticAmplitude,
                     coreStateVersion,
@@ -162,7 +162,7 @@ namespace ReactorSim.Core
         }
 
         public ContractValidationResult<bool> TryValidateExact(
-            XenonSpatialStateBindingV1 current)
+            XenonSpatialStateBinding current)
         {
             if (current == null)
             {
@@ -231,12 +231,12 @@ namespace ReactorSim.Core
             return ContractValidationResult<bool>.Valid(true);
         }
 
-        private static ContractValidationResult<XenonSpatialStateBindingV1> Invalid(
+        private static ContractValidationResult<XenonSpatialStateBinding> Invalid(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<XenonSpatialStateBindingV1>.Invalid(code, path, message);
+            return ContractValidationResult<XenonSpatialStateBinding>.Invalid(code, path, message);
         }
 
         private static ContractValidationResult<bool> InvalidExact(
@@ -250,11 +250,11 @@ namespace ReactorSim.Core
 
     /// <summary>
     /// One node-keyed I/Xe state supplied to the controlled spatial overlay.
-    /// The state remains owned by the validated Phase 5 envelope.
+    /// The state remains owned by the validated nuclide state envelope.
     /// </summary>
-    public sealed class XenonSpatialNodeInputV1
+    public sealed class XenonSpatialNodeInput
     {
-        private XenonSpatialNodeInputV1(NodeKey node, NuclideStateEnvelopeV1 state)
+        private XenonSpatialNodeInput(NodeKey node, NuclideStateEnvelope state)
         {
             Node = node;
             State = state;
@@ -262,22 +262,22 @@ namespace ReactorSim.Core
 
         public NodeKey Node { get; }
 
-        public NuclideStateEnvelopeV1 State { get; }
+        public NuclideStateEnvelope State { get; }
 
-        public static ContractValidationResult<XenonSpatialNodeInputV1> TryCreate(
+        public static ContractValidationResult<XenonSpatialNodeInput> TryCreate(
             NodeKey node,
-            NuclideStateEnvelopeV1 state)
+            NuclideStateEnvelope state)
         {
             if (state == null)
             {
-                return ContractValidationResult<XenonSpatialNodeInputV1>.Invalid(
+                return ContractValidationResult<XenonSpatialNodeInput>.Invalid(
                     "XenonSpatialInput.State.Missing",
                     ContractValidation.NodePath(node, ".nuclide_state"),
                     "Every spatial node requires a validated I-135/Xe-135 state.");
             }
 
-            return ContractValidationResult<XenonSpatialNodeInputV1>.Valid(
-                new XenonSpatialNodeInputV1(node, state));
+            return ContractValidationResult<XenonSpatialNodeInput>.Valid(
+                new XenonSpatialNodeInput(node, state));
         }
     }
 
@@ -286,9 +286,9 @@ namespace ReactorSim.Core
     /// derived from the validated atom inventory and material-keyed data; no
     /// production constants are selected here.
     /// </summary>
-    public sealed class XenonSpatialOverlayValueV1
+    public sealed class XenonSpatialOverlayValue
     {
-        internal XenonSpatialOverlayValueV1(
+        internal XenonSpatialOverlayValue(
             NodeKey node,
             StableId bundleId,
             string nuclideDataId,
@@ -337,19 +337,19 @@ namespace ReactorSim.Core
     /// <summary>
     /// Effective coefficient set and digest identities produced by one
     /// controlled dynamic-Xe coupling. It is immutable and contains no
-    /// accepted spatial state until the caller runs the P2-T02 solve.
+    /// accepted spatial state until the caller runs the solve.
     /// </summary>
-    public sealed class XenonSpatialCouplingResultV1
+    public sealed class XenonSpatialCouplingResult
     {
-        internal XenonSpatialCouplingResultV1(
+        internal XenonSpatialCouplingResult(
             SpatialCoefficientSet coefficients,
-            XenonBasisV1 xenonBasis,
+            XenonBasis xenonBasis,
             double referenceXeNumberDensityM3,
             Digest32 baseCoefficientDigest,
             Digest32 dynamicXenonDigest,
             Digest32 effectiveCoefficientDigest,
-            XenonSpatialStateBindingV1 stateBinding,
-            IEnumerable<XenonSpatialOverlayValueV1> overlays)
+            XenonSpatialStateBinding stateBinding,
+            IEnumerable<XenonSpatialOverlayValue> overlays)
         {
             Coefficients = coefficients;
             XenonBasis = xenonBasis;
@@ -358,12 +358,12 @@ namespace ReactorSim.Core
             DynamicXenonDigest = dynamicXenonDigest;
             EffectiveCoefficientDigest = effectiveCoefficientDigest;
             StateBinding = stateBinding;
-            Overlays = new ReadOnlyCollection<XenonSpatialOverlayValueV1>(overlays.ToArray());
+            Overlays = new ReadOnlyCollection<XenonSpatialOverlayValue>(overlays.ToArray());
         }
 
         public SpatialCoefficientSet Coefficients { get; }
 
-        public XenonBasisV1 XenonBasis { get; }
+        public XenonBasis XenonBasis { get; }
 
         public double ReferenceXeNumberDensityM3 { get; }
 
@@ -373,9 +373,9 @@ namespace ReactorSim.Core
 
         public Digest32 EffectiveCoefficientDigest { get; }
 
-        public XenonSpatialStateBindingV1 StateBinding { get; }
+        public XenonSpatialStateBinding StateBinding { get; }
 
-        public IReadOnlyList<XenonSpatialOverlayValueV1> Overlays { get; }
+        public IReadOnlyList<XenonSpatialOverlayValue> Overlays { get; }
 
         /// <summary>
         /// Verifies that the coefficient identities accepted by a spatial solve
@@ -417,20 +417,20 @@ namespace ReactorSim.Core
 
     /// <summary>
     /// Applies the approved dynamic Xe absorption overlay and revalidates the
-    /// complete effective P2-T02 coefficient set. The caller supplies the
+    /// complete effective coefficient set. The caller supplies the
     /// already validated xenon-free base coefficients and the exact current
     /// node states.
     /// </summary>
-    public static class XenonSpatialCouplingV1
+    public static class XenonSpatialCoupling
     {
         public const uint CurrentSchemaVersion = 1;
         public const string Identity = "xenon-spatial-coupling-v1";
 
-        public static ContractValidationResult<XenonSpatialCouplingResultV1> TryApply(
+        public static ContractValidationResult<XenonSpatialCouplingResult> TryApply(
             SpatialCoefficientSet baseCoefficients,
             Digest32 baseCoefficientDigest,
-            XenonSpatialStateBindingV1 stateBinding,
-            IEnumerable<XenonSpatialNodeInputV1> nodeInputs)
+            XenonSpatialStateBinding stateBinding,
+            IEnumerable<XenonSpatialNodeInput> nodeInputs)
         {
             if (baseCoefficients == null)
             {
@@ -440,7 +440,7 @@ namespace ReactorSim.Core
                     "Dynamic Xe coupling requires a validated base coefficient set.");
             }
 
-            if (baseCoefficients.XenonBasis != XenonBasisV1.Excluded)
+            if (baseCoefficients.XenonBasis != XenonBasis.Excluded)
             {
                 return Invalid(
                     "XenonSpatial.Basis.Invalid",
@@ -490,7 +490,7 @@ namespace ReactorSim.Core
                     "Dynamic Xe coupling requires one current I/Xe state for every spatial node.");
             }
 
-            XenonSpatialNodeInputV1[] inputs = nodeInputs.ToArray();
+            XenonSpatialNodeInput[] inputs = nodeInputs.ToArray();
             if (inputs.Any(input => input == null))
             {
                 return Invalid(
@@ -507,8 +507,8 @@ namespace ReactorSim.Core
                     "Dynamic Xe coupling requires exactly one node input per coefficient-set node.");
             }
 
-            var inputMap = new Dictionary<NodeKey, XenonSpatialNodeInputV1>();
-            foreach (XenonSpatialNodeInputV1 input in inputs)
+            var inputMap = new Dictionary<NodeKey, XenonSpatialNodeInput>();
+            foreach (XenonSpatialNodeInput input in inputs)
             {
                 if (!baseCoefficients.Nodes.Any(node => node.Node == input.Node))
                 {
@@ -549,7 +549,7 @@ namespace ReactorSim.Core
                         "The state binding must contain the current nuclide-state version for every node.");
                 }
 
-                if (!inputMap.TryGetValue(baseNode.Node, out XenonSpatialNodeInputV1 boundInput) ||
+                if (!inputMap.TryGetValue(baseNode.Node, out XenonSpatialNodeInput boundInput) ||
                     boundInput.State.NuclideStateVersion != stateVersion)
                 {
                     return Invalid(
@@ -559,11 +559,11 @@ namespace ReactorSim.Core
                 }
             }
 
-            var overlays = new List<XenonSpatialOverlayValueV1>(baseCoefficients.NodeCount);
+            var overlays = new List<XenonSpatialOverlayValue>(baseCoefficients.NodeCount);
             var effectiveNodes = new List<SpatialNodeCoefficients>(baseCoefficients.NodeCount);
             foreach (SpatialNodeCoefficients baseNode in baseCoefficients.Nodes)
             {
-                XenonSpatialNodeInputV1 input;
+                XenonSpatialNodeInput input;
                 if (!inputMap.TryGetValue(baseNode.Node, out input!))
                 {
                     return Invalid(
@@ -585,7 +585,7 @@ namespace ReactorSim.Core
                     return Invalid(
                         "XenonSpatial.NodeVolume.Mismatch",
                         ContractValidation.NodePath(baseNode.Node, ".node_volume_m3"),
-                        "The nuclide control volume must equal the exact P2-T02 spatial node volume.");
+                        "The nuclide control volume must equal the exact spatial node volume.");
                 }
 
                 double dynamicGroup1 = input.State.Data.SigmaXeGroup1M2 *
@@ -612,7 +612,7 @@ namespace ReactorSim.Core
                         "The effective absorption contribution must remain finite, canonical, and nonnegative without clamping.");
                 }
 
-                overlays.Add(new XenonSpatialOverlayValueV1(
+                overlays.Add(new XenonSpatialOverlayValue(
                     baseNode.Node,
                     input.State.BundleId,
                     input.State.NuclideDataId,
@@ -634,7 +634,8 @@ namespace ReactorSim.Core
                     baseNode.NuFissionGroup2PerM,
                     baseNode.ChiGroup1,
                     baseNode.ChiGroup2,
-                    baseNode.EnergyPerFissionJ));
+                    baseNode.EnergyPerFissionJ, baseNode.PowerResponse, baseNode.HasFissionCrossSections,
+                    baseNode.UpscatterGroup2To1PerM));
             }
 
             ContractValidationResult<SpatialCoefficientSet> effectiveResult =
@@ -661,8 +662,8 @@ namespace ReactorSim.Core
                     stateBinding,
                     effectiveResult.Value.Nodes);
 
-            return ContractValidationResult<XenonSpatialCouplingResultV1>.Valid(
-                new XenonSpatialCouplingResultV1(
+            return ContractValidationResult<XenonSpatialCouplingResult>.Valid(
+                new XenonSpatialCouplingResult(
                     effectiveResult.Value,
                     baseCoefficients.XenonBasis,
                     0.0,
@@ -687,36 +688,36 @@ namespace ReactorSim.Core
                 throw new ArgumentNullException(nameof(baseCoefficients));
             }
 
-            byte[] digest = Phase5CanonicalBytesV1.HashBody(
+            byte[] digest = CanonicalStateEncoding.HashBody(
                 "CANDU-XENON-BASE-COEFFICIENT-V1",
                 writer =>
                 {
-                    Phase5CanonicalBytesV1.WriteUInt32(writer, CurrentSchemaVersion);
+                    CanonicalStateEncoding.WriteUInt32(writer, CurrentSchemaVersion);
                     writer.Write((byte)baseCoefficients.XenonBasis);
-                    Phase5CanonicalBytesV1.WriteDouble(
+                    CanonicalStateEncoding.WriteDouble(
                         writer,
                         baseCoefficients.ReferenceXeNumberDensityM3);
                     SpatialStencil stencil = baseCoefficients.Stencil;
-                    Phase5CanonicalBytesV1.WriteUInt32(writer, stencil.ChannelCount);
-                    Phase5CanonicalBytesV1.WriteUInt32(writer, stencil.BundlePositionCount);
-                    Phase5CanonicalBytesV1.WriteUInt32(writer, checked((uint)stencil.Nodes.Count));
+                    CanonicalStateEncoding.WriteUInt32(writer, stencil.ChannelCount);
+                    CanonicalStateEncoding.WriteUInt32(writer, stencil.BundlePositionCount);
+                    CanonicalStateEncoding.WriteUInt32(writer, checked((uint)stencil.Nodes.Count));
                     foreach (SpatialNodeStencil node in stencil.Nodes)
                     {
                         WriteNodeKey(writer, node.Node);
-                        Phase5CanonicalBytesV1.WriteUInt32(writer, checked((uint)node.FlatIndex));
-                        Phase5CanonicalBytesV1.WriteUInt32(
+                        CanonicalStateEncoding.WriteUInt32(writer, checked((uint)node.FlatIndex));
+                        CanonicalStateEncoding.WriteUInt32(
                             writer,
                             checked((uint)node.NeighborTerms.Count));
                         foreach (SpatialNeighborTerm neighbor in node.NeighborTerms)
                         {
                             writer.Write((byte)neighbor.Direction);
                             WriteNodeKey(writer, neighbor.TargetNode);
-                            Phase5CanonicalBytesV1.WriteUInt32(
+                            CanonicalStateEncoding.WriteUInt32(
                                 writer,
                                 checked((uint)neighbor.TargetFlatIndex));
                         }
 
-                        Phase5CanonicalBytesV1.WriteUInt32(
+                        CanonicalStateEncoding.WriteUInt32(
                             writer,
                             checked((uint)node.BoundaryTerms.Count));
                         foreach (SpatialBoundaryTerm boundary in node.BoundaryTerms)
@@ -726,7 +727,7 @@ namespace ReactorSim.Core
                         }
                     }
 
-                    Phase5CanonicalBytesV1.WriteUInt32(writer, checked((uint)baseCoefficients.NodeCount));
+                    CanonicalStateEncoding.WriteUInt32(writer, checked((uint)baseCoefficients.NodeCount));
                     foreach (SpatialNodeCoefficients node in baseCoefficients.Nodes)
                     {
                         WriteSpatialNode(writer, node);
@@ -738,7 +739,7 @@ namespace ReactorSim.Core
                         .Distinct()
                         .OrderBy(key => key)
                         .ToArray();
-                    Phase5CanonicalBytesV1.WriteUInt32(writer, checked((uint)edgeKeys.Length));
+                    CanonicalStateEncoding.WriteUInt32(writer, checked((uint)edgeKeys.Length));
                     foreach (SpatialEdgeKey key in edgeKeys)
                     {
                         SpatialConductancePair conductance;
@@ -750,8 +751,8 @@ namespace ReactorSim.Core
 
                         WriteNodeKey(writer, key.First);
                         WriteNodeKey(writer, key.Second);
-                        Phase5CanonicalBytesV1.WriteDouble(writer, conductance.Group1);
-                        Phase5CanonicalBytesV1.WriteDouble(writer, conductance.Group2);
+                        CanonicalStateEncoding.WriteDouble(writer, conductance.Group1);
+                        CanonicalStateEncoding.WriteDouble(writer, conductance.Group2);
                     }
 
                     SpatialBoundaryKey[] boundaryKeys = stencil.Nodes
@@ -760,7 +761,7 @@ namespace ReactorSim.Core
                         .Distinct()
                         .OrderBy(key => key)
                         .ToArray();
-                    Phase5CanonicalBytesV1.WriteUInt32(writer, checked((uint)boundaryKeys.Length));
+                    CanonicalStateEncoding.WriteUInt32(writer, checked((uint)boundaryKeys.Length));
                     foreach (SpatialBoundaryKey key in boundaryKeys)
                     {
                         SpatialConductancePair conductance;
@@ -772,42 +773,42 @@ namespace ReactorSim.Core
 
                         WriteNodeKey(writer, key.Node);
                         writer.Write((byte)key.Face);
-                        Phase5CanonicalBytesV1.WriteDouble(writer, conductance.Group1);
-                        Phase5CanonicalBytesV1.WriteDouble(writer, conductance.Group2);
+                        CanonicalStateEncoding.WriteDouble(writer, conductance.Group1);
+                        CanonicalStateEncoding.WriteDouble(writer, conductance.Group2);
                     }
                 });
             return new Digest32(digest);
         }
 
         private static Digest32 ComputeDynamicDigest(
-            XenonBasisV1 xenonBasis,
+            XenonBasis xenonBasis,
             double referenceXeNumberDensityM3,
             Digest32 baseCoefficientDigest,
-            XenonSpatialStateBindingV1 stateBinding,
-            List<XenonSpatialOverlayValueV1> overlays)
+            XenonSpatialStateBinding stateBinding,
+            List<XenonSpatialOverlayValue> overlays)
         {
-            byte[] digest = Phase5CanonicalBytesV1.HashBody(
+            byte[] digest = CanonicalStateEncoding.HashBody(
                 "CANDU-XENON-DYNAMIC-OVERLAY-V1",
                 writer =>
                 {
-                    Phase5CanonicalBytesV1.WriteUInt32(writer, CurrentSchemaVersion);
+                    CanonicalStateEncoding.WriteUInt32(writer, CurrentSchemaVersion);
                     writer.Write((byte)xenonBasis);
-                    Phase5CanonicalBytesV1.WriteDouble(writer, referenceXeNumberDensityM3);
-                    Phase5CanonicalBytesV1.WriteDigest(writer, baseCoefficientDigest);
+                    CanonicalStateEncoding.WriteDouble(writer, referenceXeNumberDensityM3);
+                    CanonicalStateEncoding.WriteDigest(writer, baseCoefficientDigest);
                     WriteStateBinding(writer, stateBinding);
-                    Phase5CanonicalBytesV1.WriteUInt32(writer, checked((uint)overlays.Count));
-                    foreach (XenonSpatialOverlayValueV1 overlay in overlays)
+                    CanonicalStateEncoding.WriteUInt32(writer, checked((uint)overlays.Count));
+                    foreach (XenonSpatialOverlayValue overlay in overlays)
                     {
-                        Phase5CanonicalBytesV1.WriteUInt32(writer, overlay.Node.ChannelId.Value);
-                        Phase5CanonicalBytesV1.WriteUInt32(writer, overlay.Node.Position.Value);
-                        Phase5CanonicalBytesV1.WriteStableId(writer, overlay.BundleId);
-                        Phase5CanonicalBytesV1.WriteString(writer, overlay.NuclideDataId);
-                        Phase5CanonicalBytesV1.WriteDigest(writer, overlay.NuclideDataDigest);
-                        Phase5CanonicalBytesV1.WriteDouble(writer, overlay.Xe135AtomInventory);
-                        Phase5CanonicalBytesV1.WriteDouble(writer, overlay.Xe135NumberDensity);
-                        Phase5CanonicalBytesV1.WriteDouble(writer, overlay.DynamicAbsorptionGroup1PerM);
-                        Phase5CanonicalBytesV1.WriteDouble(writer, overlay.DynamicAbsorptionGroup2PerM);
-                        Phase5CanonicalBytesV1.WriteUInt64(writer, overlay.StateVersion);
+                        CanonicalStateEncoding.WriteUInt32(writer, overlay.Node.ChannelId.Value);
+                        CanonicalStateEncoding.WriteUInt32(writer, overlay.Node.Position.Value);
+                        CanonicalStateEncoding.WriteStableId(writer, overlay.BundleId);
+                        CanonicalStateEncoding.WriteString(writer, overlay.NuclideDataId);
+                        CanonicalStateEncoding.WriteDigest(writer, overlay.NuclideDataDigest);
+                        CanonicalStateEncoding.WriteDouble(writer, overlay.Xe135AtomInventory);
+                        CanonicalStateEncoding.WriteDouble(writer, overlay.Xe135NumberDensity);
+                        CanonicalStateEncoding.WriteDouble(writer, overlay.DynamicAbsorptionGroup1PerM);
+                        CanonicalStateEncoding.WriteDouble(writer, overlay.DynamicAbsorptionGroup2PerM);
+                        CanonicalStateEncoding.WriteUInt64(writer, overlay.StateVersion);
                     }
                 });
             return new Digest32(digest);
@@ -818,59 +819,61 @@ namespace ReactorSim.Core
             SpatialNodeCoefficients node)
         {
             WriteNodeKey(writer, node.Node);
-            Phase5CanonicalBytesV1.WriteDouble(writer, node.VolumeM3);
-            Phase5CanonicalBytesV1.WriteDouble(writer, node.AbsorptionGroup1PerM);
-            Phase5CanonicalBytesV1.WriteDouble(writer, node.AbsorptionGroup2PerM);
-            Phase5CanonicalBytesV1.WriteDouble(writer, node.DownscatterGroup1To2PerM);
-            Phase5CanonicalBytesV1.WriteDouble(writer, node.FissionGroup1PerM);
-            Phase5CanonicalBytesV1.WriteDouble(writer, node.FissionGroup2PerM);
-            Phase5CanonicalBytesV1.WriteDouble(writer, node.NuFissionGroup1PerM);
-            Phase5CanonicalBytesV1.WriteDouble(writer, node.NuFissionGroup2PerM);
-            Phase5CanonicalBytesV1.WriteDouble(writer, node.ChiGroup1);
-            Phase5CanonicalBytesV1.WriteDouble(writer, node.ChiGroup2);
-            Phase5CanonicalBytesV1.WriteDouble(writer, node.EnergyPerFissionJ);
+            CanonicalStateEncoding.WriteDouble(writer, node.VolumeM3);
+            CanonicalStateEncoding.WriteDouble(writer, node.AbsorptionGroup1PerM);
+            CanonicalStateEncoding.WriteDouble(writer, node.AbsorptionGroup2PerM);
+            CanonicalStateEncoding.WriteDouble(writer, node.DownscatterGroup1To2PerM);
+            if (node.UpscatterGroup2To1PerM != 0) CanonicalStateEncoding.WriteDouble(writer, node.UpscatterGroup2To1PerM);
+            CanonicalStateEncoding.WriteDouble(writer, node.FissionGroup1PerM);
+            CanonicalStateEncoding.WriteDouble(writer, node.FissionGroup2PerM);
+            CanonicalStateEncoding.WriteDouble(writer, node.NuFissionGroup1PerM);
+            CanonicalStateEncoding.WriteDouble(writer, node.NuFissionGroup2PerM);
+            CanonicalStateEncoding.WriteDouble(writer, node.ChiGroup1);
+            CanonicalStateEncoding.WriteDouble(writer, node.ChiGroup2);
+            CanonicalStateEncoding.WriteDouble(writer, node.EnergyPerFissionJ);
         }
 
         private static void WriteNodeKey(BinaryWriter writer, NodeKey node)
         {
-            Phase5CanonicalBytesV1.WriteUInt32(writer, node.ChannelId.Value);
-            Phase5CanonicalBytesV1.WriteUInt32(writer, node.Position.Value);
+            CanonicalStateEncoding.WriteUInt32(writer, node.ChannelId.Value);
+            CanonicalStateEncoding.WriteUInt32(writer, node.Position.Value);
         }
 
         private static Digest32 ComputeEffectiveDigest(
-            XenonBasisV1 xenonBasis,
+            XenonBasis xenonBasis,
             double referenceXeNumberDensityM3,
             Digest32 baseCoefficientDigest,
             Digest32 dynamicDigest,
-            XenonSpatialStateBindingV1 stateBinding,
+            XenonSpatialStateBinding stateBinding,
             IReadOnlyList<SpatialNodeCoefficients> nodes)
         {
-            byte[] digest = Phase5CanonicalBytesV1.HashBody(
+            byte[] digest = CanonicalStateEncoding.HashBody(
                 "CANDU-XENON-EFFECTIVE-COEFFICIENT-V1",
                 writer =>
                 {
-                    Phase5CanonicalBytesV1.WriteUInt32(writer, CurrentSchemaVersion);
+                    CanonicalStateEncoding.WriteUInt32(writer, CurrentSchemaVersion);
                     writer.Write((byte)xenonBasis);
-                    Phase5CanonicalBytesV1.WriteDouble(writer, referenceXeNumberDensityM3);
-                    Phase5CanonicalBytesV1.WriteDigest(writer, baseCoefficientDigest);
-                    Phase5CanonicalBytesV1.WriteDigest(writer, dynamicDigest);
+                    CanonicalStateEncoding.WriteDouble(writer, referenceXeNumberDensityM3);
+                    CanonicalStateEncoding.WriteDigest(writer, baseCoefficientDigest);
+                    CanonicalStateEncoding.WriteDigest(writer, dynamicDigest);
                     WriteStateBinding(writer, stateBinding);
-                    Phase5CanonicalBytesV1.WriteUInt32(writer, checked((uint)nodes.Count));
+                    CanonicalStateEncoding.WriteUInt32(writer, checked((uint)nodes.Count));
                     foreach (SpatialNodeCoefficients node in nodes)
                     {
-                        Phase5CanonicalBytesV1.WriteUInt32(writer, node.Node.ChannelId.Value);
-                        Phase5CanonicalBytesV1.WriteUInt32(writer, node.Node.Position.Value);
-                        Phase5CanonicalBytesV1.WriteDouble(writer, node.VolumeM3);
-                        Phase5CanonicalBytesV1.WriteDouble(writer, node.AbsorptionGroup1PerM);
-                        Phase5CanonicalBytesV1.WriteDouble(writer, node.AbsorptionGroup2PerM);
-                        Phase5CanonicalBytesV1.WriteDouble(writer, node.DownscatterGroup1To2PerM);
-                        Phase5CanonicalBytesV1.WriteDouble(writer, node.FissionGroup1PerM);
-                        Phase5CanonicalBytesV1.WriteDouble(writer, node.FissionGroup2PerM);
-                        Phase5CanonicalBytesV1.WriteDouble(writer, node.NuFissionGroup1PerM);
-                        Phase5CanonicalBytesV1.WriteDouble(writer, node.NuFissionGroup2PerM);
-                        Phase5CanonicalBytesV1.WriteDouble(writer, node.ChiGroup1);
-                        Phase5CanonicalBytesV1.WriteDouble(writer, node.ChiGroup2);
-                        Phase5CanonicalBytesV1.WriteDouble(writer, node.EnergyPerFissionJ);
+                        CanonicalStateEncoding.WriteUInt32(writer, node.Node.ChannelId.Value);
+                        CanonicalStateEncoding.WriteUInt32(writer, node.Node.Position.Value);
+                        CanonicalStateEncoding.WriteDouble(writer, node.VolumeM3);
+                        CanonicalStateEncoding.WriteDouble(writer, node.AbsorptionGroup1PerM);
+                        CanonicalStateEncoding.WriteDouble(writer, node.AbsorptionGroup2PerM);
+                        CanonicalStateEncoding.WriteDouble(writer, node.DownscatterGroup1To2PerM);
+                        if (node.UpscatterGroup2To1PerM != 0) CanonicalStateEncoding.WriteDouble(writer, node.UpscatterGroup2To1PerM);
+                        CanonicalStateEncoding.WriteDouble(writer, node.FissionGroup1PerM);
+                        CanonicalStateEncoding.WriteDouble(writer, node.FissionGroup2PerM);
+                        CanonicalStateEncoding.WriteDouble(writer, node.NuFissionGroup1PerM);
+                        CanonicalStateEncoding.WriteDouble(writer, node.NuFissionGroup2PerM);
+                        CanonicalStateEncoding.WriteDouble(writer, node.ChiGroup1);
+                        CanonicalStateEncoding.WriteDouble(writer, node.ChiGroup2);
+                        CanonicalStateEncoding.WriteDouble(writer, node.EnergyPerFissionJ);
                     }
                 });
             return new Digest32(digest);
@@ -878,21 +881,21 @@ namespace ReactorSim.Core
 
         private static void WriteStateBinding(
             BinaryWriter writer,
-            XenonSpatialStateBindingV1 stateBinding)
+            XenonSpatialStateBinding stateBinding)
         {
-            Phase5CanonicalBytesV1.WriteDouble(writer, stateBinding.SimulationTimeSeconds);
-            Phase5CanonicalBytesV1.WriteDouble(writer, stateBinding.KineticAmplitude);
-            Phase5CanonicalBytesV1.WriteUInt64(writer, stateBinding.CoreStateVersion);
-            Phase5CanonicalBytesV1.WriteDigest(writer, stateBinding.StateDigest);
-            Phase5CanonicalBytesV1.WriteDigest(writer, stateBinding.TopologyDigest);
-            Phase5CanonicalBytesV1.WriteDigest(writer, stateBinding.DataPackDigest);
-            Phase5CanonicalBytesV1.WriteUInt32(
+            CanonicalStateEncoding.WriteDouble(writer, stateBinding.SimulationTimeSeconds);
+            CanonicalStateEncoding.WriteDouble(writer, stateBinding.KineticAmplitude);
+            CanonicalStateEncoding.WriteUInt64(writer, stateBinding.CoreStateVersion);
+            CanonicalStateEncoding.WriteDigest(writer, stateBinding.StateDigest);
+            CanonicalStateEncoding.WriteDigest(writer, stateBinding.TopologyDigest);
+            CanonicalStateEncoding.WriteDigest(writer, stateBinding.DataPackDigest);
+            CanonicalStateEncoding.WriteUInt32(
                 writer,
                 checked((uint)stateBinding.NodeVersions.Count));
-            foreach (XenonSpatialNuclideVersionV1 version in stateBinding.NodeVersions)
+            foreach (XenonSpatialNuclideVersion version in stateBinding.NodeVersions)
             {
                 WriteNodeKey(writer, version.Node);
-                Phase5CanonicalBytesV1.WriteUInt64(writer, version.StateVersion);
+                CanonicalStateEncoding.WriteUInt64(writer, version.StateVersion);
             }
         }
 
@@ -907,27 +910,27 @@ namespace ReactorSim.Core
             return value == 0.0 ? 0.0 : value;
         }
 
-        private static ContractValidationResult<XenonSpatialCouplingResultV1> Invalid(
+        private static ContractValidationResult<XenonSpatialCouplingResult> Invalid(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<XenonSpatialCouplingResultV1>.Invalid(code, path, message);
+            return ContractValidationResult<XenonSpatialCouplingResult>.Invalid(code, path, message);
         }
     }
 
     /// <summary>
-    /// Runs the existing P2-T02 spatial iteration/outer solve using one
+    /// Runs the existing spatial iteration/outer solve using one
     /// dynamic-Xe effective coefficient set at an explicit caller-scheduled
     /// spatial cadence. No cadence interval or convergence tolerance is chosen
     /// by this adapter.
     /// </summary>
-    public sealed class XenonSpatialSolveResultV1
+    public sealed class XenonSpatialSolveResult
     {
-        internal XenonSpatialSolveResultV1(
-            XenonSpatialCouplingResultV1 coupling,
+        internal XenonSpatialSolveResult(
+            XenonSpatialCouplingResult coupling,
             SpatialSolveResult spatialSolve,
-            SpatialRecomputeCadenceV1 nextCadence,
+            SpatialRecomputeCadence nextCadence,
             double simulationTimeSeconds)
         {
             Coupling = coupling;
@@ -939,11 +942,11 @@ namespace ReactorSim.Core
             AcceptedStateBinding = coupling.StateBinding;
         }
 
-        public XenonSpatialCouplingResultV1 Coupling { get; }
+        public XenonSpatialCouplingResult Coupling { get; }
 
         public SpatialSolveResult SpatialSolve { get; }
 
-        public SpatialRecomputeCadenceV1 NextCadence { get; }
+        public SpatialRecomputeCadence NextCadence { get; }
 
         public double SimulationTimeSeconds { get; }
 
@@ -951,7 +954,7 @@ namespace ReactorSim.Core
 
         public Digest32 AcceptedEffectiveCoefficientDigest { get; }
 
-        public XenonSpatialStateBindingV1 AcceptedStateBinding { get; }
+        public XenonSpatialStateBinding AcceptedStateBinding { get; }
 
         public bool IsConverged
         {
@@ -959,8 +962,8 @@ namespace ReactorSim.Core
         }
 
         public ContractValidationResult<bool> TryValidateForPositiveDuration(
-            XenonSpatialStateBindingV1 currentStateBinding,
-            XenonSpatialCouplingResultV1 currentCoupling)
+            XenonSpatialStateBinding currentStateBinding,
+            XenonSpatialCouplingResult currentCoupling)
         {
             if (currentStateBinding == null)
             {
@@ -1021,12 +1024,12 @@ namespace ReactorSim.Core
         }
     }
 
-    public static class XenonSpatialSolveV1
+    public static class XenonSpatialSolve
     {
-        public static ContractValidationResult<XenonSpatialSolveResultV1> TryApply(
-            XenonSpatialCouplingResultV1 coupling,
+        public static ContractValidationResult<XenonSpatialSolveResult> TryApply(
+            XenonSpatialCouplingResult coupling,
             SpatialStencil stencil,
-            SpatialRecomputeCadenceV1 cadence,
+            SpatialRecomputeCadence cadence,
             double exactSimulationTimeSeconds,
             SpatialLinearSolvePolicy linearSolvePolicy,
             SpatialConvergencePolicy convergencePolicy,
@@ -1145,7 +1148,7 @@ namespace ReactorSim.Core
                     "A dynamic-Xe spatial solve must converge before its cadence or result can be accepted.");
             }
 
-            ContractValidationResult<SpatialRecomputeCadenceV1> advanced = cadence.TryAdvance();
+            ContractValidationResult<SpatialRecomputeCadence> advanced = cadence.TryAdvance();
             if (!advanced.IsValid)
             {
                 return Invalid(
@@ -1154,8 +1157,8 @@ namespace ReactorSim.Core
                     advanced.FirstDiagnostic.Message);
             }
 
-            return ContractValidationResult<XenonSpatialSolveResultV1>.Valid(
-                new XenonSpatialSolveResultV1(
+            return ContractValidationResult<XenonSpatialSolveResult>.Valid(
+                new XenonSpatialSolveResult(
                     coupling,
                     spatialResult.Value,
                     advanced.Value,
@@ -1168,12 +1171,12 @@ namespace ReactorSim.Core
                    BitConverter.DoubleToInt64Bits(value) >= 0;
         }
 
-        private static ContractValidationResult<XenonSpatialSolveResultV1> Invalid(
+        private static ContractValidationResult<XenonSpatialSolveResult> Invalid(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<XenonSpatialSolveResultV1>.Invalid(code, path, message);
+            return ContractValidationResult<XenonSpatialSolveResult>.Invalid(code, path, message);
         }
     }
 }

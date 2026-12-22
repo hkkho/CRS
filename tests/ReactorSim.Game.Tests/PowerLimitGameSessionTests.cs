@@ -84,11 +84,11 @@ public sealed class PowerLimitGameSessionTests
 
     private static void SetTestReferencePower(GameSession session, double scale)
     {
-        var model = FullCoreDiffusionModelV1.TryCreateCandu6(
-            FullCoreDiffusionDataPackV1.TryLoadEmbeddedCandu6().Value).Value;
-        var solver = EquilibriumCoreSolverV1.TryCreate(model, session.CoreState.EnumerateBundles(),
+        var model = FullCoreDiffusionModel.TryCreateCandu6(
+            FullCoreDiffusionDataPack.TryLoadEmbeddedCandu6().Value).Value;
+        var solver = EquilibriumCoreSolver.TryCreate(model, session.CoreState.EnumerateBundles(),
             PracticeGameSessionFactory.PracticeReferencePowerWatts * scale).Value;
-        var overlay = PracticeLiquidZoneRrsMappingV1.TryCreateCandu6().Value
+        var overlay = PracticeLiquidZoneRrsMapping.TryCreateCandu6().Value
             .TryBuildOverlay(session.CurrentLiquidZoneRrs.ZoneFills).Value;
         var projection = solver.TrySolveCandidate(session.CoreState.EnumerateBundles(), overlay);
         Assert.True(projection.IsValid);

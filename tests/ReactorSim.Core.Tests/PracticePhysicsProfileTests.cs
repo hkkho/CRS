@@ -10,19 +10,19 @@ public sealed class PracticePhysicsProfileTests
     private const string Header = """
         {"format":"crs-physics-profile","version":1,
          "model":"candu6-two-group-full-core-diffusion-v1",
-         "basePack":"candu6-two-group-diffusion-v1-xenon-v11","units":"SI-v1","parameters":
+         "basePack":"candu6-two-group-diffusion-v1-xenon-v11-bundle-mass-v12","units":"SI-v1","parameters":
         """;
 
     [Fact]
     public void ProfileAndLegacyEditsProduceTheSamePackAndLinkedXenonKnot()
     {
-        var profile = FullCoreDiffusionDataPackV1.TryLoadPracticeProfile(Header + """
+        var profile = FullCoreDiffusionDataPack.TryLoadPracticeProfile(Header + """
             {"xenon_rows":{"1":{"xe135_number_density_m3":2e20}},
              "practice":{"thermal_power_multiplier":0.98},
              "fuel_rows":{"1":{"burnup_j_per_kg_hm":14000000000,"energy_per_fission_j":3.2e-11}},
              "geometry":{"axial_boundary":{"cell_length_m":0.49}}}}
             """);
-        var legacy = FullCoreDiffusionDataPackV1.TryLoadPracticeOverrides(new Dictionary<string, double>
+        var legacy = FullCoreDiffusionDataPack.TryLoadPracticeOverrides(new Dictionary<string, double>
         {
             ["geometry.axial_boundary.cell_length_m"] = 0.49,
             ["coefficient_tables[0].rows[1].burnup_j_per_kg_hm"] = 14e9,
@@ -36,7 +36,7 @@ public sealed class PracticePhysicsProfileTests
     }
 
     [Theory]
-    [InlineData("{}", "xenon-v11", "unknown-revision", "Profile.BasePack")]
+    [InlineData("{}", "bundle-mass-v12", "unknown-revision", "Profile.BasePack")]
     [InlineData("{}", "SI-v1", "other-units", "Profile.Model")]
     [InlineData("{}", "\"version\":1", "\"version\":2", "Profile.Version")]
     [InlineData("""{"future":{}}""", "", "", "Profile.Section")]
@@ -47,7 +47,7 @@ public sealed class PracticePhysicsProfileTests
     public void UnsupportedProfilesFailClosed(string parameters, string oldValue, string newValue, string errorCode)
     {
         var header = oldValue.Length == 0 ? Header : Header.Replace(oldValue, newValue, StringComparison.Ordinal);
-        var result = FullCoreDiffusionDataPackV1.TryLoadPracticeProfile(header + parameters + "}");
+        var result = FullCoreDiffusionDataPack.TryLoadPracticeProfile(header + parameters + "}");
         Assert.False(result.IsValid);
         Assert.EndsWith(errorCode, result.FirstDiagnostic.Code);
     }

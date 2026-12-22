@@ -203,16 +203,16 @@ void Save()
         format = "aged-core-three-day-benchmark-v1",
         createdUtc = DateTime.UtcNow,
         dataPack = PracticeGameSessionFactory.DiffusionDataPackVersion,
-        controllerModel = PracticeLiquidZoneRrsIdentityV1.ControllerIdentity,
-        criticalityToleranceMk = 1000 * PracticeLiquidZoneRrsIdentityV1.CriticalityTolerance,
+        controllerModel = PracticeLiquidZoneRrsIdentity.ControllerIdentity,
+        criticalityToleranceMk = 1000 * PracticeLiquidZoneRrsIdentity.CriticalityTolerance,
         zoneModel = new
         {
-            mappingIdentity = PracticeLiquidZoneRrsIdentityV1.MappingIdentity,
-            referenceFill = PracticeLiquidZoneRrsIdentityV1.AbsorptionReferenceFillFraction,
-            initialFill = PracticeLiquidZoneRrsIdentityV1.InitialFillFraction,
-            calibratedTotalWorthMk = PracticeLiquidZoneRrsIdentityV1.CalibratedTotalZoneWorthMk,
-            fastAbsorptionPerMPerUnitFill = PracticeLiquidZoneRrsIdentityV1.Group1AbsorptionPerMPerFillFraction,
-            thermalAbsorptionPerMPerUnitFill = PracticeLiquidZoneRrsIdentityV1.Group2AbsorptionPerMPerFillFraction,
+            mappingIdentity = PracticeLiquidZoneRrsIdentity.MappingIdentity,
+            referenceFill = PracticeLiquidZoneRrsIdentity.AbsorptionReferenceFillFraction,
+            initialFill = PracticeLiquidZoneRrsIdentity.InitialFillFraction,
+            calibratedTotalWorthMk = PracticeLiquidZoneRrsIdentity.CalibratedTotalZoneWorthMk,
+            fastAbsorptionPerMPerUnitFill = PracticeLiquidZoneRrsIdentity.Group1AbsorptionPerMPerFillFraction,
+            thermalAbsorptionPerMPerUnitFill = PracticeLiquidZoneRrsIdentity.Group2AbsorptionPerMPerFillFraction,
             configuration = "Factory practice mapping; measurement regions and water absorber geometry are represented separately. See the active pack and mapping identity for the configured model."
         },
         referencePowerWatts = PracticeGameSessionFactory.PracticeReferencePowerWatts,
@@ -234,7 +234,7 @@ void Save()
 
 static ReactivityProbe Probe(BundleState[] bundles)
 {
-    var solution = EquilibriumCoreSolverV1.TryCreate(TightModel(), bundles, PracticeGameSessionFactory.PracticeReferencePowerWatts);
+    var solution = EquilibriumCoreSolver.TryCreate(TightModel(), bundles, PracticeGameSessionFactory.PracticeReferencePowerWatts);
     if (!solution.IsValid) throw new InvalidOperationException(solution.FirstDiagnostic.ToString());
     var spatial = solution.Value.CurrentProjection.SpatialSolve;
     return new ReactivityProbe(solution.Value.CurrentProjection.RelativeReactivity, spatial.IterationCount, spatial.ResidualRelativeInfinity);
@@ -242,26 +242,26 @@ static ReactivityProbe Probe(BundleState[] bundles)
 
 static void AuditReactivityScale(string outputPath)
 {
-    var initial = SyntheticGameCoreStateV1.CreateAgedPractice(1001);
-    var solver = Require(EquilibriumCoreSolverV1.TryCreate(TightModel(), initial.EnumerateBundles(),
+    var initial = SyntheticGameCoreState.CreateAgedPractice(1001);
+    var solver = Require(EquilibriumCoreSolver.TryCreate(TightModel(), initial.EnumerateBundles(),
         PracticeGameSessionFactory.PracticeReferenceThermalPowerWatts));
-    var mapping = Require(PracticeLiquidZoneRrsMappingV1.TryCreateCandu6());
+    var mapping = Require(PracticeLiquidZoneRrsMapping.TryCreateCandu6());
     var fills = new double[14];
-    PracticeXenonStateV1? frozenPoison = null;
-    EquilibriumCoreProjectionV1 Solve(SyntheticGameCoreStateV1 state, double fill)
+    PracticeXenonState? frozenPoison = null;
+    EquilibriumCoreProjection Solve(SyntheticGameCoreState state, double fill)
     {
         Array.Fill(fills, fill);
         var zone = Require(mapping.TryBuildOverlay(fills));
         var xe = frozenPoison?.BindBurnupReference(state).Overlay;
-        var overlay = xe == null ? zone : Require(StaticAbsorptionOverlayV1.TryCreate("frozen-actual-xenon-audit",
-            zone.Entries.Select(e => new StaticAbsorptionOverlayEntryV1(e.Node, e.DeltaAbsorptionGroup1PerM,
+        var overlay = xe == null ? zone : Require(StaticAbsorptionOverlay.TryCreate("frozen-actual-xenon-audit",
+            zone.Entries.Select(e => new StaticAbsorptionOverlayEntry(e.Node, e.DeltaAbsorptionGroup1PerM,
                 e.DeltaAbsorptionGroup2PerM + xe.GetDeltaAbsorptionGroup2PerM(e.Node)))));
         return Require(solver.TrySolveCandidate(state.EnumerateBundles(), overlay));
     }
     var half = Solve(initial, .5);
     if (half.DataPack.XenonReference != null)
     {
-        var settled = Require(PracticeXenonEquilibriumV1.TryCreate(solver, initial, Enumerable.Repeat(.5, 14).ToArray()));
+        var settled = Require(PracticeXenonEquilibrium.TryCreate(solver, initial, Enumerable.Repeat(.5, 14).ToArray()));
         half = settled.Projection;
         frozenPoison = settled.Poison;
     }
@@ -287,9 +287,9 @@ static void AuditReactivityScale(string outputPath)
     Console.WriteLine(File.ReadAllText(outputPath));
 }
 
-static FullCoreDiffusionModelV1 TightModel(string? sourcePackPath = null)
+static FullCoreDiffusionModel TightModel(string? sourcePackPath = null)
 {
-    using var stream = typeof(FullCoreDiffusionDataPackV1).Assembly.GetManifestResourceStream(
+    using var stream = typeof(FullCoreDiffusionDataPack).Assembly.GetManifestResourceStream(
         "ReactorSim.Core.Data.candu6-two-group-diffusion-pack-v1.json")!;
     using var reader = new StreamReader(stream);
     var json = JsonNode.Parse(sourcePackPath is null ? reader.ReadToEnd() : File.ReadAllText(sourcePackPath))!;
@@ -302,9 +302,9 @@ static FullCoreDiffusionModelV1 TightModel(string? sourcePackPath = null)
     solver["residual_tolerance"] = 2e-6;
     solver["source_shape_tolerance"] = 1e-6;
     solver["maximum_iterations"] = 4000;
-    var pack = FullCoreDiffusionDataPackV1.TryLoadJson(json.ToJsonString());
+    var pack = FullCoreDiffusionDataPack.TryLoadJson(json.ToJsonString());
     if (!pack.IsValid) throw new InvalidOperationException(pack.FirstDiagnostic.ToString());
-    var model = FullCoreDiffusionModelV1.TryCreateCandu6(pack.Value);
+    var model = FullCoreDiffusionModel.TryCreateCandu6(pack.Value);
     if (!model.IsValid) throw new InvalidOperationException(model.FirstDiagnostic.ToString());
     return model.Value;
 }
@@ -326,7 +326,7 @@ static void AuditZones(string outputPath)
             completedSeeds.Add(row.GetProperty("Seed").GetUInt64());
         }
     }
-    var mapping = Require(PracticeLiquidZoneRrsMappingV1.TryCreateCandu6());
+    var mapping = Require(PracticeLiquidZoneRrsMapping.TryCreateCandu6());
     foreach (ulong seed in new ulong[] { 0, 1001, 1002, 1003, 1004, uint.MaxValue })
     {
         if (completedSeeds.Contains(seed)) continue;
@@ -342,16 +342,16 @@ static void AuditZones(string outputPath)
         if (session.Snapshot.SimulationTimeSeconds != 3 * 86400) throw new InvalidOperationException("Audit requires a completed 72-hour trajectory.");
         BundleState[] finalBundles = session.CoreState.EnumerateBundles().ToArray();
         double[] finalFills = session.CurrentLiquidZoneRrs.ZoneFills.ToArray();
-        var initialSolver = Require(EquilibriumCoreSolverV1.TryCreate(TightModel(), initialBundles, 1e9));
-        var finalSolver = Require(EquilibriumCoreSolverV1.TryCreate(TightModel(), finalBundles, 1e9));
-        EquilibriumCoreProjectionV1 Solve(EquilibriumCoreSolverV1 solver, BundleState[] inventory, double[] fills) =>
+        var initialSolver = Require(EquilibriumCoreSolver.TryCreate(TightModel(), initialBundles, 1e9));
+        var finalSolver = Require(EquilibriumCoreSolver.TryCreate(TightModel(), finalBundles, 1e9));
+        EquilibriumCoreProjection Solve(EquilibriumCoreSolver solver, BundleState[] inventory, double[] fills) =>
             Require(solver.TrySolveCandidate(inventory, Require(mapping.TryBuildOverlay(fills))));
         var initialControlled = Solve(initialSolver, initialBundles, initialFills);
         Require(initialSolver.TryCommitCandidate(initialControlled));
         var finalAtInitialFills = Solve(finalSolver, finalBundles, initialFills);
         var finalControlled = Solve(finalSolver, finalBundles, finalFills);
         Require(finalSolver.TryCommitCandidate(finalControlled));
-        double UniformCoefficient(EquilibriumCoreSolverV1 solver, BundleState[] inventory, double[] fills)
+        double UniformCoefficient(EquilibriumCoreSolver solver, BundleState[] inventory, double[] fills)
         {
             double plus = Math.Min(0.01, 1 - fills.Max()), minus = Math.Min(0.01, fills.Min());
             if (plus + minus <= 0) throw new InvalidOperationException("No feasible uniform perturbation at opposing fill limits.");
@@ -400,10 +400,10 @@ static void AuditZones(string outputPath)
             dataPack = PracticeGameSessionFactory.DiffusionDataPackVersion,
             absorptionPerMPerUnitFill = new
             {
-                Fast = PracticeLiquidZoneRrsIdentityV1.Group1AbsorptionPerMPerFillFraction,
-                Thermal = PracticeLiquidZoneRrsIdentityV1.Group2AbsorptionPerMPerFillFraction
+                Fast = PracticeLiquidZoneRrsIdentity.Group1AbsorptionPerMPerFillFraction,
+                Thermal = PracticeLiquidZoneRrsIdentity.Group2AbsorptionPerMPerFillFraction
             },
-            referenceFill = PracticeLiquidZoneRrsIdentityV1.AbsorptionReferenceFillFraction,
+            referenceFill = PracticeLiquidZoneRrsIdentity.AbsorptionReferenceFillFraction,
             method = "Native 72-hour trajectories; independent tighter endpoint solves use the initial/final fuel inventories and zone patterns without a live-xenon overlay. +/-1 percentage-point central differences are clipped to physical bounds with actual perturbation denominator (one-sided at a fill limit). Uniform coefficient changes all 14 fills together. Individual coefficients change one zone. Positive drain means fill falls. The frozen-inventory decomposition applies to these independent probes.",
             results
         }, new JsonSerializerOptions { WriteIndented = true }));
@@ -414,21 +414,21 @@ static void AuditZones(string outputPath)
 static void AuditZoneGeometry(string outputPath)
 {
     Directory.CreateDirectory(outputPath);
-    var mapping = Require(PracticeLiquidZoneRrsMappingV1.TryCreateCandu6());
+    var mapping = Require(PracticeLiquidZoneRrsMapping.TryCreateCandu6());
     var results = new List<object>();
     foreach (ulong seed in new ulong[] { 0, 1001, 1002, 1003, 1004, uint.MaxValue })
     {
         var session = PracticeGameSessionFactory.CreateBrowserPlaytest(seed, dailyTurns: false);
         var bundles = session.CoreState.EnumerateBundles().ToArray();
-        var solver = Require(EquilibriumCoreSolverV1.TryCreate(TightModel(), bundles, 1e9));
-        ContractValidationResult<EquilibriumCoreProjectionV1> Solve(double fill, double scale, bool emptyReference = false)
+        var solver = Require(EquilibriumCoreSolver.TryCreate(TightModel(), bundles, 1e9));
+        ContractValidationResult<EquilibriumCoreProjection> Solve(double fill, double scale, bool emptyReference = false)
         {
-            var scaled = Require(PracticeLiquidZoneRrsMappingV1.TryCreate(mapping.Nodes.Select(n =>
-                new PracticeLiquidZoneRrsNodeBindingV1(n.Node, n.LogicalZoneId,
+            var scaled = Require(PracticeLiquidZoneRrsMapping.TryCreate(mapping.Nodes.Select(n =>
+                new PracticeLiquidZoneRrsNodeBinding(n.Node, n.LogicalZoneId,
                     n.Group1AbsorptionPerMPerFillFraction * scale, n.Group2AbsorptionPerMPerFillFraction * scale))));
             var overlay = emptyReference
-                ? Require(StaticAbsorptionOverlayV1.TryCreate("exploratory-empty-reference-zone-overlay",
-                    scaled.Nodes.Select(n => new StaticAbsorptionOverlayEntryV1(n.Node,
+                ? Require(StaticAbsorptionOverlay.TryCreate("exploratory-empty-reference-zone-overlay",
+                    scaled.Nodes.Select(n => new StaticAbsorptionOverlayEntry(n.Node,
                         n.Group1AbsorptionPerMPerFillFraction * fill, n.Group2AbsorptionPerMPerFillFraction * fill))))
                 : Require(scaled.TryBuildOverlay(Enumerable.Repeat(fill, 14).ToArray()));
             return solver.TrySolveCandidate(bundles, overlay);
@@ -458,7 +458,7 @@ static void AuditZoneGeometry(string outputPath)
     }
     var nodes = mapping.Nodes.Select(n =>
     {
-        var p = Candu6CoreTopologyFactoryV1.GetPosition(n.Node.ChannelId.Value);
+        var p = Candu6CoreTopologyFactory.GetPosition(n.Node.ChannelId.Value);
         return new
         {
             channelIndex = n.Node.ChannelId.Value,
@@ -487,13 +487,13 @@ static void CalibrateZones(string outputPath, string? sourcePackPath)
 {
     Directory.CreateDirectory(outputPath);
     // Offline only: positive absorption, independent of the runtime's old signed reference.
-    var bundles = SyntheticGameCoreStateV1.CreateAgedPractice(1001).EnumerateBundles().ToArray();
-    var solver = Require(EquilibriumCoreSolverV1.TryCreate(TightModel(sourcePackPath), bundles, 1e9));
-    var mapping = Require(PracticeLiquidZoneRrsMappingV1.TryCreateCandu6());
+    var bundles = SyntheticGameCoreState.CreateAgedPractice(1001).EnumerateBundles().ToArray();
+    var solver = Require(EquilibriumCoreSolver.TryCreate(TightModel(sourcePackPath), bundles, 1e9));
+    var mapping = Require(PracticeLiquidZoneRrsMapping.TryCreateCandu6());
     double SolveK(double fill, double scale)
     {
-        var overlay = Require(StaticAbsorptionOverlayV1.TryCreate("offline-positive-zone-calibration",
-            mapping.Nodes.Select(n => new StaticAbsorptionOverlayEntryV1(n.Node,
+        var overlay = Require(StaticAbsorptionOverlay.TryCreate("offline-positive-zone-calibration",
+            mapping.Nodes.Select(n => new StaticAbsorptionOverlayEntry(n.Node,
                 0.02 * scale * fill,
                 0.008 * scale * fill))));
         return Require(solver.TrySolveCandidate(bundles, overlay)).SpatialSolve.EffectiveK;
@@ -562,7 +562,7 @@ static void AuditRefuelWorth(string outputPath)
     void Capture(uint? channel, string phase)
     {
         var bundles = session.CoreState.EnumerateBundles().ToArray();
-        var solver = Require(EquilibriumCoreSolverV1.TryCreate(TightModel(), bundles, PracticeGameSessionFactory.PracticeReferenceThermalPowerWatts));
+        var solver = Require(EquilibriumCoreSolver.TryCreate(TightModel(), bundles, PracticeGameSessionFactory.PracticeReferenceThermalPowerWatts));
         double bare = solver.CurrentProjection.RelativeReactivity * 1000;
         double frozen = Require(solver.TrySolveCandidate(bundles, frozenOverlay)).RelativeReactivity * 1000;
         double live = Require(solver.TrySolveCandidate(bundles, Require(session.CurrentLiquidZoneRrs.TryBuildOverlay()))).RelativeReactivity * 1000;
@@ -614,7 +614,7 @@ static void BenchmarkRefuelResponse(string outputPath, ulong seed)
     Directory.CreateDirectory(outputPath);
     var rows = new List<ZoneResponseSample>();
     var events = new List<object>();
-    var mapping = Require(PracticeLiquidZoneRrsMappingV1.TryCreateCandu6());
+    var mapping = Require(PracticeLiquidZoneRrsMapping.TryCreateCandu6());
     var timer = Stopwatch.StartNew();
     foreach (string scenario in new[] { "no-refuelling", "two-channels-at-14h" })
     {
@@ -684,8 +684,8 @@ static void BenchmarkRefuelResponse(string outputPath, ulong seed)
         format = "two-channel-refuel-zone-response-v1",
         seed,
         dataPack = PracticeGameSessionFactory.DiffusionDataPackVersion,
-        controllerModel = PracticeLiquidZoneRrsIdentityV1.ControllerIdentity,
-        criticalityToleranceMk = 1000 * PracticeLiquidZoneRrsIdentityV1.CriticalityTolerance,
+        controllerModel = PracticeLiquidZoneRrsIdentity.ControllerIdentity,
+        criticalityToleranceMk = 1000 * PracticeLiquidZoneRrsIdentity.CriticalityTolerance,
         referencePowerWatts = PracticeGameSessionFactory.PracticeReferencePowerWatts,
         referenceElectricalPowerWatts = PracticeGameSessionFactory.PracticeReferenceElectricalPowerWatts,
         method = "Two authoritative browser-factory GameSession runs to 72h, identical seed and normal RRS. One no-refuel control; one selects the highest-average-burnup channel in each group defined by the higher-burnup eight-bundle end window (ties to End B) and refuels at exactly 14h along actual channel flow, eight fresh bundles each. Event direction labels record the grouping heuristic. Two sequential accepted transactions at the same clock time; sampled before and after each. Half-hour equilibrium sampling, no extra user power commands. Iodine and xenon evolve.",

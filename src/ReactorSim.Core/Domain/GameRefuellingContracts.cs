@@ -6,22 +6,22 @@ using System.Linq;
 
 namespace ReactorSim.Core
 {
-    public enum GameRefuellingDirectionV1 : byte
+    public enum GameRefuellingDirection : byte
     {
         TowardEndA = 0,
         TowardEndB = 1
     }
 
     /// <summary>Authoritative position mapping, shared by execution and presentation. Positions are zero based.</summary>
-    public sealed class GameRefuellingPlanV1
+    public sealed class GameRefuellingPlan
     {
-        public GameRefuellingPlanV1(GameRefuellingDirectionV1 direction, ushort shiftCount)
+        public GameRefuellingPlan(GameRefuellingDirection direction, ushort shiftCount)
         {
-            if (!Enum.IsDefined(typeof(GameRefuellingDirectionV1), direction) || (shiftCount != 4 && shiftCount != 8))
+            if (!Enum.IsDefined(typeof(GameRefuellingDirection), direction) || (shiftCount != 4 && shiftCount != 8))
                 throw new ArgumentOutOfRangeException(nameof(shiftCount));
-            DirectionId = direction == GameRefuellingDirectionV1.TowardEndB ? "toward-end-b" : "toward-end-a";
+            DirectionId = direction == GameRefuellingDirection.TowardEndB ? "toward-end-b" : "toward-end-a";
             ShiftCount = shiftCount;
-            bool towardB = direction == GameRefuellingDirectionV1.TowardEndB;
+            bool towardB = direction == GameRefuellingDirection.TowardEndB;
             IncomingEnd = towardB ? "A" : "B";
             OutgoingEnd = towardB ? "B" : "A";
             InsertedPositions = Array.AsReadOnly(Enumerable.Range(towardB ? 0 : 12 - shiftCount, shiftCount).Select(i => (uint)i).ToArray());
@@ -39,12 +39,12 @@ namespace ReactorSim.Core
         public IReadOnlyList<uint> RetainedToPositions { get; }
     }
 
-    public sealed class GameRefuellingResultV1
+    public sealed class GameRefuellingResult
     {
-        internal GameRefuellingResultV1(
-            SyntheticGameCoreStateV1 resultingState,
+        internal GameRefuellingResult(
+            SyntheticGameCoreState resultingState,
             uint channelIndex,
-            GameRefuellingDirectionV1 direction,
+            GameRefuellingDirection direction,
             ushort shiftCount,
             string fuelTypeId,
             IEnumerable<BundleState> insertedBundles,
@@ -59,11 +59,11 @@ namespace ReactorSim.Core
             DischargedBundles = new ReadOnlyCollection<BundleState>(dischargedBundles.ToArray());
         }
 
-        public SyntheticGameCoreStateV1 ResultingState { get; }
+        public SyntheticGameCoreState ResultingState { get; }
 
         public uint ChannelIndex { get; }
 
-        public GameRefuellingDirectionV1 Direction { get; }
+        public GameRefuellingDirection Direction { get; }
 
         public ushort ShiftCount { get; }
 
@@ -79,25 +79,25 @@ namespace ReactorSim.Core
     /// bundle movement and identities; the shared full-core model consumes its
     /// live records for spatial coefficient binding and power projection.
     /// </summary>
-    public sealed class SyntheticGameCoreStateV1
+    public sealed class SyntheticGameCoreState
     {
         public const uint ChannelCount = 380;
         public const uint BundlePositionCount = 12;
         public const uint DefaultFreshBundleCount = 128;
-        public const double DefaultHeavyMetalMassKg = 20.6;
+        public const double DefaultHeavyMetalMassKg = 19.1;
 
         private const ulong FirstFreshBundleSequence = 100000;
         private const double JoulesPerMegaWattDayPerKilogram = 8.64e10;
 
         private readonly BundleState[][] _channels;
 
-        private SyntheticGameCoreStateV1(
+        private SyntheticGameCoreState(
             BundleState[][] channels,
             uint freshBundlesAvailable,
             uint refuellingOperationCount,
             ulong nextFreshBundleSequence,
             int lastRefuelledChannel,
-            GameRefuellingDirectionV1 lastDirection,
+            GameRefuellingDirection lastDirection,
             ushort lastShiftCount,
             bool unlimitedFreshFuel = false)
         {
@@ -122,25 +122,25 @@ namespace ReactorSim.Core
 
         public int LastRefuelledChannel { get; }
 
-        public GameRefuellingDirectionV1 LastDirection { get; }
+        public GameRefuellingDirection LastDirection { get; }
 
         public ushort LastShiftCount { get; }
 
-        public SyntheticGameCoreStateV1 WithUnlimitedFreshFuel()
+        public SyntheticGameCoreState WithUnlimitedFreshFuel()
         {
-            return new SyntheticGameCoreStateV1(_channels, 0, RefuellingOperationCount,
+            return new SyntheticGameCoreState(_channels, 0, RefuellingOperationCount,
                 NextFreshBundleSequence, LastRefuelledChannel, LastDirection, LastShiftCount, true);
         }
 
-        public static SyntheticGameCoreStateV1 CreatePractice()
+        public static SyntheticGameCoreState CreatePractice()
         {
             var channels = new BundleState[ChannelCount][];
             ulong bundleSequence = 1;
             for (uint channel = 0; channel < ChannelCount; channel++)
             {
                 channels[channel] = new BundleState[BundlePositionCount];
-                Candu6GridPositionV1 gridPosition =
-                    Candu6CoreTopologyFactoryV1.GetPosition(channel);
+                Candu6GridPosition gridPosition =
+                    Candu6CoreTopologyFactory.GetPosition(channel);
                 double centeredX = (gridPosition.Column - 10.5) / 11.5;
                 double centeredY = (gridPosition.CartesianY - 10.5) / 11.5;
                 double radialDistance = Math.Sqrt(
@@ -165,33 +165,39 @@ namespace ReactorSim.Core
                 }
             }
 
-            return new SyntheticGameCoreStateV1(
+            return new SyntheticGameCoreState(
                 channels,
                 DefaultFreshBundleCount,
                 0,
                 FirstFreshBundleSequence,
                 -1,
-                default(GameRefuellingDirectionV1),
+                default(GameRefuellingDirection),
                 0);
         }
 
-        public static SyntheticGameCoreStateV1 CreateAgedPractice(ulong seed = 1001,
-            double targetDischargeBurnupMwDayPerKg = AgedCoreSnapshotGeneratorV1.TargetDischargeBurnupMwDayPerKg)
+        public static SyntheticGameCoreState CreateAgedPractice(ulong seed = 1001,
+            double targetDischargeBurnupMwDayPerKg = AgedCoreSnapshotGenerator.TargetDischargeBurnupMwDayPerKg)
         {
-            double[] ages = AgedCoreSnapshotGeneratorV1.CreateChannelAges(seed);
+            return CreateAgedPractice(AgedCoreSnapshotGenerator.CreateChannelAges(seed), null, targetDischargeBurnupMwDayPerKg);
+        }
+
+        internal static SyntheticGameCoreState CreateAgedPractice(double[] ages, PracticeExposureCycle? cycle, double discharge = 0)
+        {
             var channels = new BundleState[ChannelCount][];
             ulong bundleSequence = 1;
             for (uint channel = 0; channel < ChannelCount; channel++)
             {
                 channels[channel] = new BundleState[BundlePositionCount];
-                Candu6GridPositionV1 gridPosition =
-                    Candu6CoreTopologyFactoryV1.GetPosition(channel);
-                bool reverse = Candu6CoreTopologyFactoryV1.GetFlowDirection(gridPosition) == FlowDirection.EndBtoEndA;
+                Candu6GridPosition gridPosition =
+                    Candu6CoreTopologyFactory.GetPosition(channel);
+                bool reverse = Candu6CoreTopologyFactory.GetFlowDirection(gridPosition) == FlowDirection.EndBtoEndA;
                 for (uint position = 0; position < BundlePositionCount; position++)
                 {
                     int fromInlet = reverse ? 11 - (int)position : (int)position;
-                    double burnupMwDayPerKg = AgedCoreSnapshotGeneratorV1.BundleBurnupMwDayPerKg(
-                        fromInlet, ages[channel], targetDischargeBurnupMwDayPerKg);
+                    int index = (int)(channel * BundlePositionCount + position);
+                    double burnupMwDayPerKg = cycle == null
+                        ? AgedCoreSnapshotGenerator.BundleBurnupMwDayPerKg(fromInlet, ages[channel], discharge)
+                        : cycle.Start[index] + ages[channel] * (cycle.End[index] - cycle.Start[index]);
                     channels[channel][position] = new BundleState(
                         StableIdFor(bundleSequence++),
                         new ChannelId(channel),
@@ -204,13 +210,13 @@ namespace ReactorSim.Core
                 }
             }
 
-            return new SyntheticGameCoreStateV1(
+            return new SyntheticGameCoreState(
                 channels,
                 DefaultFreshBundleCount,
                 0,
                 FirstFreshBundleSequence,
                 -1,
-                default(GameRefuellingDirectionV1),
+                default(GameRefuellingDirection),
                 0);
         }
 
@@ -260,14 +266,14 @@ namespace ReactorSim.Core
         /// Returns an immutable debug inventory adjustment. The channel
         /// contents and refuelling history remain unchanged.
         /// </summary>
-        public SyntheticGameCoreStateV1 WithFreshBundles(uint additionalBundles)
+        public SyntheticGameCoreState WithFreshBundles(uint additionalBundles)
         {
             if (additionalBundles == 0)
             {
                 return this;
             }
 
-            return new SyntheticGameCoreStateV1(
+            return new SyntheticGameCoreState(
                 _channels,
                 UnlimitedFreshFuel ? 0 : checked(FreshBundlesAvailable + additionalBundles),
                 RefuellingOperationCount,
@@ -284,7 +290,7 @@ namespace ReactorSim.Core
         /// the immutable inventory and invalidates any accepted power binding
         /// through BundleState.WithEnergy.
         /// </summary>
-        public ContractValidationResult<SyntheticGameCoreStateV1> TryAddFissionEnergy(
+        public ContractValidationResult<SyntheticGameCoreState> TryAddFissionEnergy(
             IReadOnlyList<double> deltaFissionEnergyJ)
         {
 #if RUNTIME_PROFILE
@@ -292,7 +298,7 @@ namespace ReactorSim.Core
 #endif
             if (deltaFissionEnergyJ == null)
             {
-                return ContractValidationResult<SyntheticGameCoreStateV1>.Invalid(
+                return ContractValidationResult<SyntheticGameCoreState>.Invalid(
                     "SyntheticCore.Burnup.Energy.Missing",
                     "delta_fission_energy_j",
                     "A burnup integration requires one energy increment for every bundle position.");
@@ -301,7 +307,7 @@ namespace ReactorSim.Core
             int expectedCount = checked((int)(ChannelCount * BundlePositionCount));
             if (deltaFissionEnergyJ.Count != expectedCount)
             {
-                return ContractValidationResult<SyntheticGameCoreStateV1>.Invalid(
+                return ContractValidationResult<SyntheticGameCoreState>.Invalid(
                     "SyntheticCore.Burnup.Energy.CountMismatch",
                     "delta_fission_energy_j",
                     "Burnup integration requires exactly 4560 channel-major bundle energy increments.");
@@ -316,18 +322,18 @@ namespace ReactorSim.Core
                 for (uint position = 0; position < BundlePositionCount; position++)
                 {
                     double delta = deltaFissionEnergyJ[index++];
-                    if (!PowerHistoryRecordV1.IsCanonicalNonnegative(delta))
+                    if (!PowerHistoryRecord.IsCanonicalNonnegative(delta))
                     {
-                        return ContractValidationResult<SyntheticGameCoreStateV1>.Invalid(
+                        return ContractValidationResult<SyntheticGameCoreState>.Invalid(
                             "SyntheticCore.Burnup.Energy.Invalid",
                             "delta_fission_energy_j[" + (index - 1).ToString(CultureInfo.InvariantCulture) + "]",
                             "Burnup energy increments must be finite, canonical, and nonnegative SI joules.");
                     }
 
                     double cumulative = source[position].CumulativeFissionEnergyJ + delta;
-                    if (!PowerHistoryRecordV1.IsCanonicalNonnegative(cumulative))
+                    if (!PowerHistoryRecord.IsCanonicalNonnegative(cumulative))
                     {
-                        return ContractValidationResult<SyntheticGameCoreStateV1>.Invalid(
+                        return ContractValidationResult<SyntheticGameCoreState>.Invalid(
                             "SyntheticCore.Burnup.Energy.Overflow",
                             "delta_fission_energy_j[" + (index - 1).ToString(CultureInfo.InvariantCulture) + "]",
                             "Burnup integration would make cumulative fission energy non-finite.");
@@ -341,8 +347,8 @@ namespace ReactorSim.Core
                 nextChannels[channelIndex] = target;
             }
 
-            return ContractValidationResult<SyntheticGameCoreStateV1>.Valid(
-                new SyntheticGameCoreStateV1(
+            return ContractValidationResult<SyntheticGameCoreState>.Valid(
+                new SyntheticGameCoreState(
                     nextChannels,
                     FreshBundlesAvailable,
                     RefuellingOperationCount,
@@ -352,9 +358,9 @@ namespace ReactorSim.Core
                     LastShiftCount, UnlimitedFreshFuel));
         }
 
-        public ContractValidationResult<GameRefuellingResultV1> TryRefuel(
+        public ContractValidationResult<GameRefuellingResult> TryRefuel(
             uint channelIndex,
-            GameRefuellingDirectionV1 direction,
+            GameRefuellingDirection direction,
             ushort shiftCount,
             string fuelTypeId,
             double simulationTimeSeconds)
@@ -367,8 +373,8 @@ namespace ReactorSim.Core
                     "Choose a channel from 0 through 379.");
             }
 
-            if (direction != GameRefuellingDirectionV1.TowardEndA &&
-                direction != GameRefuellingDirectionV1.TowardEndB)
+            if (direction != GameRefuellingDirection.TowardEndA &&
+                direction != GameRefuellingDirection.TowardEndB)
             {
                 return Invalid(
                     "GameRefuelling.Direction.Invalid",
@@ -416,7 +422,7 @@ namespace ReactorSim.Core
             var inserted = new BundleState[shiftCount];
             var discharged = new BundleState[shiftCount];
 
-            var plan = new GameRefuellingPlanV1(direction, shiftCount);
+            var plan = new GameRefuellingPlan(direction, shiftCount);
             for (uint index = 0; index < shiftCount; index++)
             {
                 uint position = plan.InsertedPositions[(int)index];
@@ -427,7 +433,7 @@ namespace ReactorSim.Core
                     new MaterialVariantId(fuelTypeId.Trim()),
                     0.0,
                     0.0,
-                    DefaultHeavyMetalMassKg,
+                    source[position].HeavyMetalMassKg,
                     simulationTimeSeconds);
                 target[position] = fresh;
                 inserted[index] = fresh;
@@ -443,7 +449,7 @@ namespace ReactorSim.Core
                 discharged[index] = source[plan.DischargedPositions[index]];
 
             nextChannels[channelIndex] = target;
-            var nextState = new SyntheticGameCoreStateV1(
+            var nextState = new SyntheticGameCoreState(
                 nextChannels,
                 UnlimitedFreshFuel ? FreshBundlesAvailable : FreshBundlesAvailable - shiftCount,
                 checked(RefuellingOperationCount + 1),
@@ -452,8 +458,8 @@ namespace ReactorSim.Core
                 direction,
                 shiftCount, UnlimitedFreshFuel);
 
-            return ContractValidationResult<GameRefuellingResultV1>.Valid(
-                new GameRefuellingResultV1(
+            return ContractValidationResult<GameRefuellingResult>.Valid(
+                new GameRefuellingResult(
                     nextState,
                     channelIndex,
                     direction,
@@ -489,12 +495,12 @@ namespace ReactorSim.Core
                 sequence.ToString("D12", CultureInfo.InvariantCulture));
         }
 
-        private static ContractValidationResult<GameRefuellingResultV1> Invalid(
+        private static ContractValidationResult<GameRefuellingResult> Invalid(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<GameRefuellingResultV1>.Invalid(code, path, message);
+            return ContractValidationResult<GameRefuellingResult>.Invalid(code, path, message);
         }
     }
 }

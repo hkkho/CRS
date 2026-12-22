@@ -18,19 +18,19 @@ internal static class XenonReferenceCalibration
             throw new ArgumentException("Supply the archived adjusters-v5 pack.", nameof(sourcePath));
         var proposal = source.DeepClone();
         proposal["data_pack_version"] = "candu6-two-group-diffusion-v1-xenon-reference-v6";
-        proposal["xenon_basis"] = PracticeXenonReferenceV1.BasisId;
+        proposal["xenon_basis"] = PracticeXenonReference.BasisId;
         proposal["xenon_reference"] = BuildReference(source);
         proposal["source_provenance"] = source["source_provenance"]!.GetValue<string>() +
             "; explicit included Xe135 surrogate reference history at 31.9713 kW/kg HM; reference starts at zero, analytic model densities assigned over unchanged fuel knots; dynamic Xe replaces reference at current bundle burnup, no fixed startup rebase; not a measured poison-separated nuclear dataset; fuel curve unchanged";
         proposal["source_toolchain"] = source["source_toolchain"]!.GetValue<string>() + "; tools/AgedCoreBenchmark --fit-xenon-reference";
-        var core = SyntheticGameCoreStateV1.CreateAgedPractice(1001);
-        var mapping = Require(PracticeLiquidZoneRrsMappingV1.TryCreateCandu6());
+        var core = SyntheticGameCoreState.CreateAgedPractice(1001);
+        var mapping = Require(PracticeLiquidZoneRrsMapping.TryCreateCandu6());
         double strength = source["adjusters"]!["inner_absorption_group2_per_m"]!.GetValue<double>();
         double boundary = source["geometry"]!["vacuum_boundary_conductance_m2"]!["group1_m2"]!.GetValue<double>();
         double zoneScale = 1;
-        PracticeXenonStateV1? poison = null;
+        PracticeXenonState? poison = null;
         var trials = new List<object>();
-        FullCoreDiffusionModelV1 Model(bool tight)
+        FullCoreDiffusionModel Model(bool tight)
         {
             var candidate = proposal.DeepClone();
             candidate["adjusters"]!["inner_absorption_group1_per_m"] = strength * .1;
@@ -46,29 +46,29 @@ internal static class XenonReferenceCalibration
                 candidate["solver"]!["residual_tolerance"] = 2e-7;
                 candidate["solver"]!["source_shape_tolerance"] = 1e-7;
             }
-            return Require(FullCoreDiffusionModelV1.TryCreateCandu6(Require(
-                FullCoreDiffusionDataPackV1.TryLoadJson(candidate.ToJsonString()))));
+            return Require(FullCoreDiffusionModel.TryCreateCandu6(Require(
+                FullCoreDiffusionDataPack.TryLoadJson(candidate.ToJsonString()))));
         }
-        StaticAbsorptionOverlayV1 Overlay(SyntheticGameCoreStateV1 inventory, double fill)
+        StaticAbsorptionOverlay Overlay(SyntheticGameCoreState inventory, double fill)
         {
             var xe = poison?.BindBurnupReference(inventory).Overlay;
-            return Require(StaticAbsorptionOverlayV1.TryCreate("xenon-reference-fit-fixed-zones",
-                mapping.Nodes.Select(n => new StaticAbsorptionOverlayEntryV1(n.Node,
+            return Require(StaticAbsorptionOverlay.TryCreate("xenon-reference-fit-fixed-zones",
+                mapping.Nodes.Select(n => new StaticAbsorptionOverlayEntry(n.Node,
                     SourceZone1 * zoneScale * fill,
                     SourceZone2 * zoneScale * fill + (xe?.GetDeltaAbsorptionGroup2PerM(n.Node) ?? 0)))));
         }
-        FullCoreDiffusionSolveResultV1 Solve(double fill, bool tight = false, SyntheticGameCoreStateV1? inventory = null)
+        FullCoreDiffusionSolveResult Solve(double fill, bool tight = false, SyntheticGameCoreState? inventory = null)
         {
             inventory ??= core;
             return Require(Model(tight).TrySolve(inventory.EnumerateBundles(), Overlay(inventory, fill), 2_064_000_000));
         }
-        EquilibriumCoreProjectionV1 Projection(bool tight = false)
+        EquilibriumCoreProjection Projection(bool tight = false)
         {
-            var solver = Require(EquilibriumCoreSolverV1.TryCreate(Model(tight), core.EnumerateBundles(), 2_064_000_000));
+            var solver = Require(EquilibriumCoreSolver.TryCreate(Model(tight), core.EnumerateBundles(), 2_064_000_000));
             return Require(solver.TrySolveCandidate(core.EnumerateBundles(), Overlay(core, .5)));
         }
         static double Worth(double kin, double kout) => 1000 * (1 / kin - 1 / kout);
-        poison = PracticeXenonStateV1.CreateEquilibrium(core, Projection(), 0);
+        poison = PracticeXenonState.CreateEquilibrium(core, Projection(), 0);
         for (int pass = 0; pass < 10; pass++)
         {
             double retained = strength;
@@ -86,7 +86,7 @@ internal static class XenonReferenceCalibration
                 if (Solve(.5).EffectiveK > 1) lo = boundary; else hi = boundary;
             }
             var half = Projection();
-            var next = PracticeXenonStateV1.CreateEquilibrium(core, half, 0);
+            var next = PracticeXenonState.CreateEquilibrium(core, half, 0);
             double poisonError = next.Xenon.Select((x, n) => Math.Abs(x - poison.Xenon[n]) / Math.Max(1, x)).Max();
             poison = next;
             double inK = Solve(.5).EffectiveK;
@@ -102,7 +102,7 @@ internal static class XenonReferenceCalibration
         // Settle equilibrium at fixed half zones before freezing actual Xe for all probes.
         for (int pass = 0; pass < 8; pass++)
         {
-            var next = PracticeXenonStateV1.CreateEquilibrium(core, finalHalf, 0);
+            var next = PracticeXenonState.CreateEquilibrium(core, finalHalf, 0);
             double error = next.Xenon.Select((x, n) => Math.Abs(x - poison.Xenon[n]) / Math.Max(1, x)).Max();
             poison = next; finalHalf = Projection(true);
             if (error < 1e-8) break;
@@ -157,9 +157,9 @@ internal static class XenonReferenceCalibration
         var data = new JsonArray();
         (double Iodine, double Xenon) state = (0, 0);
         double previous = 0;
-        double f = specificPower * SyntheticGameCoreStateV1.DefaultHeavyMetalMassKg /
+        double f = specificPower * SyntheticGameCoreState.DefaultHeavyMetalMassKg /
             (volume * tableRows[0]!["energy_per_fission_j"]!.GetValue<double>());
-        var sourcePack = Require(FullCoreDiffusionDataPackV1.TryLoadJson(source.ToJsonString()));
+        var sourcePack = Require(FullCoreDiffusionDataPack.TryLoadJson(source.ToJsonString()));
         var table = sourcePack.CoefficientTables[0];
         foreach (var row in tableRows)
         {
@@ -173,15 +173,15 @@ internal static class XenonReferenceCalibration
                 var c = Require(table.TryLookup(b)).Coefficients;
                 double ratio = c.DownscatterGroup1To2PerM / c.AbsorptionGroup2PerM;
                 double phi1 = f / (c.FissionGroup1PerM + ratio * c.FissionGroup2PerM);
-                state = PracticeXenonDataV1.Advance(state.Iodine, state.Xenon, f, phi1, ratio * phi1, duration / steps);
+                state = PracticeXenonData.Advance(state.Iodine, state.Xenon, f, phi1, ratio * phi1, duration / steps);
             }
             data.Add(new JsonObject { ["burnup_j_per_kg_hm"] = burnup, ["xe135_number_density_m3"] = state.Xenon });
             previous = burnup;
         }
         return new JsonObject
         {
-            ["model_id"] = PracticeXenonReferenceV1.Identity,
-            ["poison_data_identity"] = PracticeXenonDataV1.Identity,
+            ["model_id"] = PracticeXenonReference.Identity,
+            ["poison_data_identity"] = PracticeXenonData.Identity,
             ["reference_specific_power_w_per_kg_hm"] = specificPower,
             ["source_provenance"] = "Authored analytic Xe135 reference proxy at Naceur/Marleau reference specific power; current game mass, energy and softened cross section; not extracted source isotope concentrations",
             ["rows"] = data

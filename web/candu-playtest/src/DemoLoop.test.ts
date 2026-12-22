@@ -295,7 +295,7 @@ it("checkpoints a fuel order queued before the first time step", async () => {
 });
 
 it.each([
-  ["dataPackId", "v9", "different reactor model"],
+  ["dataPackId", "alternate-model", "different reactor model"],
   ["scorePolicyId", "practice-channel-ripple-v3", "different scoring policy"],
 ] as const)("retains a checkpoint with an incompatible %s", async (key, value, reason) => {
   const h = setup();

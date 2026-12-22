@@ -17,7 +17,7 @@ public sealed class TopologyInventoryRefuellingTests
     [Fact]
     public void CanonicalTopologyHasStableFlatteningAndExplicitAdjacency()
     {
-        CoreTopology topology = Candu6CoreTopologyFactoryV1.Create();
+        CoreTopology topology = Candu6CoreTopologyFactory.Create();
 
         Assert.Equal(380u, topology.ChannelCount);
         Assert.Equal(PositionCount, topology.BundlePositionCount);
@@ -30,22 +30,22 @@ public sealed class TopologyInventoryRefuellingTests
 
         for (uint channelIndex = 0; channelIndex < topology.ChannelCount; channelIndex++)
         {
-            Candu6GridPositionV1 grid = Candu6CoreTopologyFactoryV1.GetPosition(channelIndex);
+            Candu6GridPosition grid = Candu6CoreTopologyFactory.GetPosition(channelIndex);
             ChannelTopology channel = topology.GetChannel(new ChannelId(channelIndex));
 
             Assert.Equal(grid.Column, channel.CoordinateX);
             Assert.Equal(grid.CartesianY, channel.CoordinateY);
-            Assert.InRange(grid.Column, 0, Candu6CoreTopologyFactoryV1.GridWidth - 1);
-            Assert.InRange(grid.DisplayRow, 0, Candu6CoreTopologyFactoryV1.GridHeight - 1);
-            Assert.InRange(grid.CartesianY, 0, Candu6CoreTopologyFactoryV1.GridHeight - 1);
+            Assert.InRange(grid.Column, 0, Candu6CoreTopologyFactory.GridWidth - 1);
+            Assert.InRange(grid.DisplayRow, 0, Candu6CoreTopologyFactory.GridHeight - 1);
+            Assert.InRange(grid.CartesianY, 0, Candu6CoreTopologyFactory.GridHeight - 1);
             Assert.True(
-                Candu6CoreTopologyFactoryV1.TryGetChannelIndex(
+                Candu6CoreTopologyFactory.TryGetChannelIndex(
                     grid.Column,
                     grid.DisplayRow,
                     out uint roundTripChannel));
             Assert.Equal(channelIndex, roundTripChannel);
             Assert.Equal(
-                Candu6CoreTopologyFactoryV1.GetFlowDirection(grid),
+                Candu6CoreTopologyFactory.GetFlowDirection(grid),
                 channel.FlowDirection);
 
             BundlePosition expectedInlet = channel.FlowDirection == FlowDirection.EndAtoEndB
@@ -429,28 +429,28 @@ public sealed class TopologyInventoryRefuellingTests
     [Fact]
     public void PracticeRefuellingRejectsInvalidRequestsAndInsufficientFreshFuelAtomically()
     {
-        SyntheticGameCoreStateV1 state = SyntheticGameCoreStateV1.CreatePractice();
+        SyntheticGameCoreState state = SyntheticGameCoreState.CreatePractice();
         StableId originalBundleId = state.GetBundle(0, 0).BundleId;
 
         AssertInvalid(
-            state.TryRefuel(380, GameRefuellingDirectionV1.TowardEndB, 4, "NAT-U-SYNTHETIC", 0.0),
+            state.TryRefuel(380, GameRefuellingDirection.TowardEndB, 4, "NAT-U-SYNTHETIC", 0.0),
             "GameRefuelling.Channel.OutOfRange");
         AssertInvalid(
-            state.TryRefuel(0, (GameRefuellingDirectionV1)99, 4, "NAT-U-SYNTHETIC", 0.0),
+            state.TryRefuel(0, (GameRefuellingDirection)99, 4, "NAT-U-SYNTHETIC", 0.0),
             "GameRefuelling.Direction.Invalid");
         AssertInvalid(
-            state.TryRefuel(0, GameRefuellingDirectionV1.TowardEndB, 6, "NAT-U-SYNTHETIC", 0.0),
+            state.TryRefuel(0, GameRefuellingDirection.TowardEndB, 6, "NAT-U-SYNTHETIC", 0.0),
             "GameRefuelling.ShiftCount.Unsupported");
         AssertInvalid(
-            state.TryRefuel(0, GameRefuellingDirectionV1.TowardEndB, 4, string.Empty, 0.0),
+            state.TryRefuel(0, GameRefuellingDirection.TowardEndB, 4, string.Empty, 0.0),
             "GameRefuelling.FuelType.Missing");
 
-        SyntheticGameCoreStateV1 depleted = state;
+        SyntheticGameCoreState depleted = state;
         for (int operation = 0; operation < 16; operation++)
         {
-            ContractValidationResult<GameRefuellingResultV1> accepted = depleted.TryRefuel(
+            ContractValidationResult<GameRefuellingResult> accepted = depleted.TryRefuel(
                 (uint)operation,
-                GameRefuellingDirectionV1.TowardEndB,
+                GameRefuellingDirection.TowardEndB,
                 8,
                 "NAT-U-SYNTHETIC",
                 0.0);
@@ -462,7 +462,7 @@ public sealed class TopologyInventoryRefuellingTests
         AssertInvalid(
             depleted.TryRefuel(
                 0,
-                GameRefuellingDirectionV1.TowardEndB,
+                GameRefuellingDirection.TowardEndB,
                 4,
                 "NAT-U-SYNTHETIC",
                 0.0),

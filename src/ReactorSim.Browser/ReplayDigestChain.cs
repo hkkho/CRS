@@ -11,8 +11,8 @@ namespace ReactorSim.Browser
     {
         public ReplayDigestChain(string mode, string initializationJson)
         {
-            Digest = PlaytestProtocolV2.ComputeDigest(
-                PlaytestProtocolV2.ReplayDigestAlgorithm + "|" +
+            Digest = PlaytestProtocol.ComputeDigest(
+                PlaytestProtocol.ReplayDigestAlgorithm + "|" +
                 PracticeScoring.PolicyId + "|" + mode + "|" + initializationJson);
         }
 
@@ -23,7 +23,7 @@ namespace ReactorSim.Browser
 #if RUNTIME_PROFILE
             using var profileScope = ReactorSim.Core.RuntimeProfile.Measure("replay-digest");
 #endif
-            Digest = PlaytestProtocolV2.ComputeDigest(Digest + "|" + canonicalCommand);
+            Digest = PlaytestProtocol.ComputeDigest(Digest + "|" + canonicalCommand);
         }
     }
 }

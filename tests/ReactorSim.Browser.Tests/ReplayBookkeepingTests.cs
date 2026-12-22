@@ -10,22 +10,22 @@ namespace ReactorSim.Browser.Tests
         [Fact]
         public void ReplayChainCommitsToAcceptedAndDispatchedRejectedCommandsOnly()
         {
-            JsonElement initialized = Parse(PlaytestBridgeV2.Initialize(PlayRequest));
+            JsonElement initialized = Parse(PlaytestBridge.Initialize(PlayRequest));
             var chain = new ReplayDigestChain("play", PlayRequest);
-            Assert.Equal("sha256-chained-replay-v2", Parse(PlaytestBridgeV2.GetCapabilities()).GetProperty("metadata")
+            Assert.Equal("sha256-chained-replay-v2", Parse(PlaytestBridge.GetCapabilities()).GetProperty("metadata")
                 .GetProperty("replayDigestAlgorithm").GetString());
             Assert.Equal(chain.Digest, initialized.GetProperty("replayDigest").GetString());
-            Assert.Equal(PlaytestProtocolV2.ReplayDigestAlgorithm,
+            Assert.Equal(PlaytestProtocol.ReplayDigestAlgorithm,
                 initialized.GetProperty("replayDigestAlgorithm").GetString());
 
             foreach (string type in new[] { "pause", "unknown-command" })
             {
                 string command = "{\"protocol\":\"candu-playtest-v2\",\"type\":\"" + type + "\"}";
-                JsonElement response = Parse(PlaytestBridgeV2.Dispatch(command));
+                JsonElement response = Parse(PlaytestBridge.Dispatch(command));
                 chain.Append(Canonical(command));
                 Assert.Equal(type == "pause", response.GetProperty("accepted").GetBoolean());
                 Assert.Equal(chain.Digest, response.GetProperty("replayDigest").GetString());
-                Assert.Equal(PlaytestProtocolV2.ReplayDigestAlgorithm,
+                Assert.Equal(PlaytestProtocol.ReplayDigestAlgorithm,
                     response.GetProperty("replayDigestAlgorithm").GetString());
             }
 
@@ -36,14 +36,14 @@ namespace ReactorSim.Browser.Tests
                 "{\"protocol\":\"candu-playtest-v2\",\"type\":\"pause\",\"responseMode\":\"compact\",\"baseSequence\":0}"
             })
             {
-                JsonElement response = Parse(PlaytestBridgeV2.Dispatch(command));
+                JsonElement response = Parse(PlaytestBridge.Dispatch(command));
                 Assert.False(response.GetProperty("accepted").GetBoolean());
                 Assert.Equal(chain.Digest, response.GetProperty("replayDigest").GetString());
                 Assert.Equal(2UL, response.GetProperty("sequence").GetUInt64());
             }
 
             string reset = "{\"protocol\":\"candu-playtest-v2\",\"type\":\"reset\",\"seed\":42}";
-            JsonElement resetResponse = Parse(PlaytestBridgeV2.Dispatch(reset));
+            JsonElement resetResponse = Parse(PlaytestBridge.Dispatch(reset));
             var resetChain = new ReplayDigestChain("play",
                 "{\"protocol\":\"candu-playtest-v2\",\"mode\":\"play\",\"seed\":42,\"shiftId\":\"free-practice\"}");
             resetChain.Append(Canonical(reset));
@@ -79,7 +79,7 @@ namespace ReactorSim.Browser.Tests
         private static string Canonical(string json)
         {
             using JsonDocument document = JsonDocument.Parse(json);
-            return PlaytestProtocolV2.CanonicalizeJson(document.RootElement);
+            return PlaytestProtocol.CanonicalizeJson(document.RootElement);
         }
     }
 }

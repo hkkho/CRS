@@ -12,13 +12,13 @@ public sealed class CanduTwoGroupLatticeReferenceTests
     [Fact]
     public void UserReferenceRowsRunThroughOneNodeReflectiveEigenSolve()
     {
-        CanduTwoGroupLatticeReferenceV1 reference = Require(
-            CanduTwoGroupLatticeReferenceV1.TryCreateUserSupplied());
+        CanduTwoGroupLatticeReference reference = Require(
+            CanduTwoGroupLatticeReference.TryCreateUserSupplied());
 
-        foreach (CanduTwoGroupLatticeReferenceStateV1 row in reference.States)
+        foreach (CanduTwoGroupLatticeReferenceState row in reference.States)
         {
-            CanduTwoGroupReflectiveLatticeV1 lattice = Require(
-                CanduTwoGroupReflectiveLatticeV1.TryCreate(row));
+            CanduTwoGroupReflectiveLattice lattice = Require(
+                CanduTwoGroupReflectiveLattice.TryCreate(row));
             SpatialLinearSolvePolicy linearPolicy = Require(
                 SpatialLinearSolvePolicy.TryCreate(
                     SpatialLinearSolvePolicy.DeterministicJacobiMethodId,
@@ -66,10 +66,10 @@ public sealed class CanduTwoGroupLatticeReferenceTests
     [Fact]
     public void UserReferenceLatticeHasOneNodeSixReflectiveFacesAndNoEdges()
     {
-        CanduTwoGroupLatticeReferenceV1 reference = Require(
-            CanduTwoGroupLatticeReferenceV1.TryCreateUserSupplied());
-        CanduTwoGroupReflectiveLatticeV1 lattice = Require(
-            CanduTwoGroupReflectiveLatticeV1.TryCreate(reference.States[0]));
+        CanduTwoGroupLatticeReference reference = Require(
+            CanduTwoGroupLatticeReference.TryCreateUserSupplied());
+        CanduTwoGroupReflectiveLattice lattice = Require(
+            CanduTwoGroupReflectiveLattice.TryCreate(reference.States[0]));
 
         Assert.Equal(1, lattice.Stencil.NodeCount);
         Assert.Empty(lattice.Stencil.Nodes[0].NeighborTerms);
@@ -84,10 +84,10 @@ public sealed class CanduTwoGroupLatticeReferenceTests
     [Fact]
     public void UserReferenceLookupInterpolatesAndRejectsExtrapolation()
     {
-        CanduTwoGroupLatticeReferenceV1 reference = Require(
-            CanduTwoGroupLatticeReferenceV1.TryCreateUserSupplied());
+        CanduTwoGroupLatticeReference reference = Require(
+            CanduTwoGroupLatticeReference.TryCreateUserSupplied());
 
-        CanduTwoGroupLatticeLookupResultV1 lookup = Require(reference.TryLookup(0.65));
+        CanduTwoGroupLatticeLookupResult lookup = Require(reference.TryLookup(0.65));
         Assert.Equal(1, lookup.BracketLowerIndex);
         Assert.Equal(2, lookup.BracketUpperIndex);
         Assert.Equal(0.5, lookup.InterpolationFraction, 14);
@@ -99,8 +99,8 @@ public sealed class CanduTwoGroupLatticeReferenceTests
     [Fact]
     public void FourFactorAndBucklingMetricsMatchThePublishedRoundedValues()
     {
-        CanduTwoGroupLatticeReferenceV1 reference = Require(
-            CanduTwoGroupLatticeReferenceV1.TryCreateUserSupplied());
+        CanduTwoGroupLatticeReference reference = Require(
+            CanduTwoGroupLatticeReference.TryCreateUserSupplied());
         double[] expectedEpsilon = { 1.2306, 1.2210, 1.2637, 1.3050 };
         double[] expectedResonanceEscape = { 0.6269, 0.6258, 0.6247, 0.6234 };
         double[] expectedEtaF = { 1.1758, 1.2187, 1.0130, 0.8683 };
@@ -112,11 +112,11 @@ public sealed class CanduTwoGroupLatticeReferenceTests
         Assert.Equal(expectedKInfinite.Length, reference.States.Count);
         for (int index = 0; index < expectedKInfinite.Length; index++)
         {
-            CanduTwoGroupLatticeReferenceStateV1 row = reference.States[index];
-            CanduTwoGroupReflectiveLatticeV1 lattice = Require(
-                CanduTwoGroupReflectiveLatticeV1.TryCreate(row));
-            CanduTwoGroupLeakageResultV1 leakage = lattice.CalculateFourFactorLeakage(
-                CanduTwoGroupLatticeReferenceV1.ReferenceGeometricBucklingInverseCmSquared *
+            CanduTwoGroupLatticeReferenceState row = reference.States[index];
+            CanduTwoGroupReflectiveLattice lattice = Require(
+                CanduTwoGroupReflectiveLattice.TryCreate(row));
+            CanduTwoGroupLeakageResult leakage = lattice.CalculateFourFactorLeakage(
+                CanduTwoGroupLatticeReference.ReferenceGeometricBucklingInverseCmSquared *
                 10000.0);
 
             Assert.Equal(expectedEpsilon[index], row.EpsilonFastFission, 4);
@@ -132,10 +132,10 @@ public sealed class CanduTwoGroupLatticeReferenceTests
     [Fact]
     public void ReferenceDAndTransportRowsAreConsistentWithOneOverThreeSigmaTransport()
     {
-        CanduTwoGroupLatticeReferenceV1 reference = Require(
-            CanduTwoGroupLatticeReferenceV1.TryCreateUserSupplied());
+        CanduTwoGroupLatticeReference reference = Require(
+            CanduTwoGroupLatticeReference.TryCreateUserSupplied());
 
-        foreach (CanduTwoGroupLatticeReferenceStateV1 row in reference.States)
+        foreach (CanduTwoGroupLatticeReferenceState row in reference.States)
         {
             Assert.Equal(
                 1.0,
@@ -151,10 +151,10 @@ public sealed class CanduTwoGroupLatticeReferenceTests
     [Fact]
     public void ReferenceAuditConfirmsUnitsAndNoInventedFissionCrossSection()
     {
-        CanduTwoGroupLatticeReferenceV1 reference = Require(
-            CanduTwoGroupLatticeReferenceV1.TryCreateUserSupplied());
+        CanduTwoGroupLatticeReference reference = Require(
+            CanduTwoGroupLatticeReference.TryCreateUserSupplied());
 
-        CanduTwoGroupLatticeAuditV1 audit = Require(reference.TryAudit());
+        CanduTwoGroupLatticeAudit audit = Require(reference.TryAudit());
 
         Assert.True(
             audit.Passed,

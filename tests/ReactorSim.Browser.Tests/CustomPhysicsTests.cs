@@ -9,6 +9,37 @@ public sealed partial class PlaytestBridgeTests
     private static string CustomPhysicsRequest(string overrides) =>
         """{"protocol":"candu-playtest-v2","mode":"play","seed":1001,"pacingMode":"demo","customPhysics":""" + overrides + "}";
 
+    [Theory]
+    [InlineData("""
+            {"practice.bundle37_branch":1,"practice.bundle37_fuel_zero_k":800,
+             "practice.bundle37_fuel_double_k":1120.3,"practice.bundle37_density_zero":1087,
+             "practice.bundle37_density_double":1078.76}
+            """)]
+    [InlineData("""
+            {"practice.grid_fuel_double_k":965.2,"practice.grid_density_zero":1.004,
+             "practice.grid_density_double":0.996,"practice.moderator_poison_per_m":0.00001,
+             "practice.left_rod_fraction":0.25,"practice.right_rod_fraction":0.125}
+            """)]
+    [InlineData("""
+            {"practice.fuel_temperature_feedback":1,"practice.moderator_density_feedback":1,
+             "practice.moderator_poison_per_m":0.00001,"practice.left_rod_fraction":0.25,
+             "practice.right_rod_fraction":0.125}
+            """)]
+    public void LocalResponseProfileAdvancesAndReplays(string edits)
+    {
+        string Run()
+        {
+            var runtime = new PlaytestRuntime();
+            var initial = Parse(runtime.Initialize(CustomPhysicsRequest(edits)));
+            AssertAccepted(initial);
+            var next = Parse(runtime.Dispatch(CompactCommand(0, "commit-day",
+                "\"expectedCompletedDays\":0,\"channelIndices\":[]")));
+            AssertAccepted(next);
+            return next.GetProperty("stateDigest").GetString()!;
+        }
+        Assert.Equal(Run(), Run());
+    }
+
     [Fact]
     public void CustomPhysicsChangesTheAuthoritativePowerAndReplaysWithTheSameModel()
     {
@@ -18,7 +49,7 @@ public sealed partial class PlaytestBridgeTests
         AssertAccepted(initialized);
         var snapshot = initialized.GetProperty("snapshot");
         string id = snapshot.GetProperty("dataPackId").GetString()!;
-        Assert.StartsWith(FullCoreDiffusionDataPackV1.CustomPracticeVersionPrefix, id);
+        Assert.StartsWith(FullCoreDiffusionDataPack.CustomPracticeVersionPrefix, id);
         Assert.True(snapshot.GetProperty("provenance").GetProperty("isModified").GetBoolean());
         Assert.False(snapshot.GetProperty("provenance").GetProperty("eligibleForStandardChallenge").GetBoolean());
         double expectedPower = 2_064_000_000 * 0.98;
@@ -39,7 +70,7 @@ public sealed partial class PlaytestBridgeTests
         const string profile = """
             {"format":"crs-physics-profile","version":1,
              "model":"candu6-two-group-full-core-diffusion-v1",
-             "basePack":"candu6-two-group-diffusion-v1-xenon-v11","units":"SI-v1",
+             "basePack":"candu6-two-group-diffusion-v1-xenon-v11-bundle-mass-v12","units":"SI-v1",
              "parameters":{"practice":{"iodine_half_life_multiplier":1.05,"thermal_power_multiplier":0.98}}}
             """;
         var reloaded = Parse(replay.Initialize(CustomPhysicsRequest(profile)));

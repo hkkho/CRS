@@ -61,8 +61,8 @@ namespace ReactorSim.Game
     internal sealed class ConfiguredCoreTransaction
     {
         internal ConfiguredCoreTransaction(
-            EquilibriumCoreSolverV1 solver,
-            PracticeLiquidZoneRrsV1 rrs,
+            EquilibriumCoreSolver solver,
+            PracticeLiquidZoneRrs rrs,
             ConfiguredCoreDesign design,
             ulong powerProjectionVersion)
         {
@@ -72,9 +72,9 @@ namespace ReactorSim.Game
             PowerProjectionVersion = powerProjectionVersion;
         }
 
-        internal EquilibriumCoreSolverV1 Solver { get; }
+        internal EquilibriumCoreSolver Solver { get; }
 
-        internal PracticeLiquidZoneRrsV1 Rrs { get; }
+        internal PracticeLiquidZoneRrs Rrs { get; }
 
         internal ConfiguredCoreDesign Design { get; }
 

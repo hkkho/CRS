@@ -1,0 +1,16 @@
+{
+  "format": "crs-physics-profile",
+  "version": 1,
+  "model": "candu6-two-group-full-core-diffusion-v1",
+  "basePack": "candu6-two-group-diffusion-v1-xenon-v11-bundle-mass-v12",
+  "units": "SI-v1",
+  "parameters": {
+    "practice": {
+      "bundle37_branch": 1,
+      "bundle37_fuel_zero_k": 800,
+      "bundle37_fuel_double_k": 1120.3,
+      "bundle37_density_zero": 1087,
+      "bundle37_density_double": 1078.76
+    }
+  }
+}

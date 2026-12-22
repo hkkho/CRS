@@ -18,12 +18,12 @@ namespace ReactorSim.Browser
             BridgeRuntime runtime,
             PlaytestSnapshotDto snapshot)
         {
-            string snapshotJson = PlaytestProtocolV2.Serialize(snapshot);
+            string snapshotJson = PlaytestProtocol.Serialize(snapshot);
             using JsonDocument document = JsonDocument.Parse(snapshotJson);
             // The optional fuel receipt extension is presentation data. Older
             // checkpoints must replay to the same state digest.
-            string canonical = PlaytestProtocolV2.CanonicalizeJson(document.RootElement, omitRefuellingZoneFills: true);
-            return PlaytestProtocolV2.ComputeDigest(canonical);
+            string canonical = PlaytestProtocol.CanonicalizeJson(document.RootElement, omitRefuellingZoneFills: true);
+            return PlaytestProtocol.ComputeDigest(canonical);
         }
 
         private static string ComputeCompactStateDigest(
@@ -34,21 +34,21 @@ namespace ReactorSim.Browser
 #if RUNTIME_PROFILE
             using var profileScope = ReactorSim.Core.RuntimeProfile.Measure("bridge-digest");
 #endif
-            string patchJson = PlaytestProtocolV2.Serialize(patch);
+            string patchJson = PlaytestProtocol.Serialize(patch);
             using JsonDocument document = JsonDocument.Parse(patchJson);
-            string canonical = PlaytestProtocolV2.CompactStateDigestAlgorithm +
+            string canonical = PlaytestProtocol.CompactStateDigestAlgorithm +
                 "|sequence=" + runtime.Sequence.ToString(CultureInfo.InvariantCulture) +
                 "|mode=" + runtime.Mode +
-                "|patch=" + PlaytestProtocolV2.CanonicalizeJson(document.RootElement, omitRefuellingZoneFills: true) +
+                "|patch=" + PlaytestProtocol.CanonicalizeJson(document.RootElement, omitRefuellingZoneFills: true) +
                 "|core=" + ComputeCompactCoreIdentity(runtime, game);
-            return PlaytestProtocolV2.ComputeDigest(canonical);
+            return PlaytestProtocol.ComputeDigest(canonical);
         }
 
         private static string ComputeCompactCoreIdentity(
             BridgeRuntime runtime,
             GameSessionSnapshot game)
         {
-            EquilibriumCoreProjectionV1 candidate = runtime.PlaySession.CurrentSpatialCandidate;
+            EquilibriumCoreProjection candidate = runtime.PlaySession.CurrentSpatialCandidate;
             StringBuilder identity = new StringBuilder();
             identity.Append("binding-version=")
                 .Append(game.Physics.BindingVersion.ToString(CultureInfo.InvariantCulture))

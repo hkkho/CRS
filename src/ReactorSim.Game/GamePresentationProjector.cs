@@ -11,11 +11,11 @@ namespace ReactorSim.Game
     internal static class GamePresentationProjector
     {
         internal static GameCorePresentationSnapshot Build(
-            SyntheticGameCoreStateV1 state,
+            SyntheticGameCoreState state,
             double powerAmplitude,
-            EquilibriumCoreProjectionV1 projection,
-            PracticeLiquidZoneRrsV1 rrs, GameXenonPresentationSnapshot xenon,
-            double targetFraction, ulong version, PracticeXenonStateV1 poison, Func<uint, string> ineligibility, string? cadenceIdentity = null)
+            EquilibriumCoreProjection projection,
+            PracticeLiquidZoneRrs rrs, GameXenonPresentationSnapshot xenon,
+            double targetFraction, ulong version, PracticeXenonState poison, Func<uint, string> ineligibility, string? cadenceIdentity = null)
         {
             var channelStates = new IReadOnlyList<BundleState>[
                 (int)GameCorePresentationConstants.ChannelCount];
@@ -104,17 +104,17 @@ namespace ReactorSim.Game
                         xenon.GetChannel(channelIndex), ineligibility(channelIndex)));
             }
 
-            FullCoreDiffusionSolveResultV1 spatial = projection.SpatialSolve;
+            FullCoreDiffusionSolveResult spatial = projection.SpatialSolve;
             double targetPowerAmplitude = Clamp(
                 targetFraction,
                 0.0,
                 1.5);
             var physics = new GamePhysicsPresentationSnapshot(
-                EquilibriumCoreSolverIdentityV1.ModelId,
-                EquilibriumCoreSolverIdentityV1.FormulationId,
-                EquilibriumCoreSolverIdentityV1.ShapeMethodId,
-                EquilibriumCoreSolverIdentityV1.AmplitudeMethodId,
-                EquilibriumCoreSolverIdentityV1.ReactivityMethodId,
+                EquilibriumCoreSolverIdentity.ModelId,
+                EquilibriumCoreSolverIdentity.FormulationId,
+                EquilibriumCoreSolverIdentity.ShapeMethodId,
+                EquilibriumCoreSolverIdentity.AmplitudeMethodId,
+                EquilibriumCoreSolverIdentity.ReactivityMethodId,
                 "converged",
                 true,
                 version,
@@ -163,8 +163,8 @@ namespace ReactorSim.Game
         }
         internal static GameXenonPresentationSnapshot Poison(
             int selectedChannelIndex,
-            double simulationTimeSeconds, PracticeXenonStateV1 xenon, PracticeXenonStateV1 coupled,
-            EquilibriumCoreSolverV1 solver, IReadOnlyList<NodeKey> nonfuel)
+            double simulationTimeSeconds, PracticeXenonState xenon, PracticeXenonState coupled,
+            EquilibriumCoreSolver solver, IReadOnlyList<NodeKey> nonfuel)
         {
             var channelDiagnostics = new List<GameXenonChannelPresentationSnapshot>(
                 (int)GameCorePresentationConstants.ChannelCount);
@@ -193,7 +193,7 @@ namespace ReactorSim.Game
             }
 
             return new GameXenonPresentationSnapshot(
-                PracticeXenonDataV1.Identity,
+                PracticeXenonData.Identity,
                 DigestHex(xenon.StateDigest),
                 xenon.StateVersion,
                 simulationTimeSeconds,

@@ -23,8 +23,8 @@ additional_burnup_MWd_per_kg = additional_burnup_J_per_kg / 8.64e10
 `power_W` is thermal power in joules per second and `duration_s` is the interval
 length in seconds, so their product is energy in joules. Division by heavy-metal
 mass gives J/kg. One megawatt-day equals `1,000,000 × 86,400 = 8.64e10` joules.
-A hypothetical 20.6 kg bundle producing 1 MW for one day generates 1 MWd and
-gains about `1 / 20.6 = 0.0485` MWd/kg. The example explains units; it is
+A hypothetical 19.1 kg bundle producing 1 MW for one day generates 1 MWd and
+gains about `1 / 19.1 = 0.0524` MWd/kg. The example explains units; it is
 not a prediction for a selected channel.
 
 The material table binds current burnup to coefficients used by the neutron
@@ -48,7 +48,7 @@ For a move toward End B, the zero-based positions change as follows:
 
 A move toward End A reverses the mapping. The interface labels positions 01–12
 from End A to End B, while the simulation indexes them 0–11. The shared
-`GameRefuellingPlanV1` provides both execution and preview mappings; the interface
+`GameRefuellingPlan` provides both execution and preview mappings; the interface
 does not infer fuel direction from the display label.
 
 Average channel burnup describes all twelve current bundles. Average outgoing

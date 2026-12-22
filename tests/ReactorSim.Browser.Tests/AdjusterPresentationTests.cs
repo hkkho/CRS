@@ -22,14 +22,14 @@ public sealed partial class PlaytestBridgeTests
         foreach (var rod in rods)
         {
             int id = rod.GetProperty("id").GetInt32();
-            var source = PracticeAdjustersV1.Rods.Single(r => r.Id == id);
-            Assert.Equal(10.5 + source.HorizontalCentreM / PracticeAdjustersV1.LatticePitchM,
+            var source = PracticeAdjusters.Rods.Single(r => r.Id == id);
+            Assert.Equal(10.5 + source.HorizontalCentreM / PracticeAdjusters.LatticePitchM,
                 rod.GetProperty("gridColumn").GetDouble(), 12);
-            Assert.Equal(source.AxialCentreM / PracticeAdjustersV1.BundleLengthM - .5,
+            Assert.Equal(source.AxialCentreM / PracticeAdjusters.BundleLengthM - .5,
                 rod.GetProperty("axialPosition").GetDouble(), 12);
             Assert.Equal(4.5, rod.GetProperty("gridRowStart").GetDouble(), 12);
             Assert.Equal(16.5, rod.GetProperty("gridRowEnd").GetDouble(), 12);
-            var cells = PracticeAdjustersV1.Cells.Where(c => c.RodId == id).ToArray();
+            var cells = PracticeAdjusters.Cells.Where(c => c.RodId == id).ToArray();
             Assert.Equal(cells.Select(c => c.Node.ChannelId.Value).Distinct().OrderBy(c => c),
                 rod.GetProperty("affectedChannels").EnumerateArray().Select(c => c.GetUInt32()));
             Assert.Equal(cells.Select(c => c.Node.Position.Value).Distinct().OrderBy(p => p),

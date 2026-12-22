@@ -62,9 +62,9 @@ public sealed class DailyTurnBridgeTests
     {
         var legacy = Parse("""{"sequence":1,"lastDayResult":{"fuelUsed":8}}""");
         var extended = Parse("""{"sequence":1,"lastDayResult":{"fuelUsed":8,"refuellingZoneFills":{"before":[0.34],"after":[0.42],"end":[0.34]}}}""");
-        Assert.Equal(PlaytestProtocolV2.CanonicalizeJson(legacy),
-            PlaytestProtocolV2.CanonicalizeJson(extended, omitRefuellingZoneFills: true));
-        Assert.NotEqual(PlaytestProtocolV2.CanonicalizeJson(legacy), PlaytestProtocolV2.CanonicalizeJson(extended));
+        Assert.Equal(PlaytestProtocol.CanonicalizeJson(legacy),
+            PlaytestProtocol.CanonicalizeJson(extended, omitRefuellingZoneFills: true));
+        Assert.NotEqual(PlaytestProtocol.CanonicalizeJson(legacy), PlaytestProtocol.CanonicalizeJson(extended));
     }
 
     [Theory]

@@ -45,11 +45,11 @@ namespace ReactorSim.Game
     /// engine, legacy scoring windows or retained turn-history allocations.</summary>
     internal sealed class PracticeRunClock
     {
-        private readonly Phase8TimeModelV1 timeModel;
-        private Phase8PlaybackModeV1 playback;
+        private readonly PlaybackTimingPolicy timeModel;
+        private PracticePlaybackMode playback;
         private List<double> targets = new List<double>();
         private ulong elapsed, accumulator, generation, nextActionId = 1;
-        internal PracticeRunClock(string scenario, ulong seed, double horizon, Phase8TimeModelV1 model, Phase8PlaybackModeV1 mode)
+        internal PracticeRunClock(string scenario, ulong seed, double horizon, PlaybackTimingPolicy model, PracticePlaybackMode mode)
         { ScenarioId = scenario; Seed = seed; ScenarioHorizonSeconds = horizon; timeModel = model; playback = mode; }
         internal string ScenarioId { get; }
         internal string DifficultyId { get; } = PracticeGameSessionFactory.DifficultyId;
@@ -69,7 +69,7 @@ namespace ReactorSim.Game
         internal double AccelerationFactor => playback.AccelerationFactor;
         internal ContractValidationResult<bool> TryPause() { IsPaused = true; generation++; return ContractValidationResult<bool>.Valid(true); }
         internal ContractValidationResult<bool> TryResume() { IsPaused = false; generation++; return ContractValidationResult<bool>.Valid(true); }
-        internal ContractValidationResult<bool> TrySetPlaybackMode(Phase8PlaybackModeV1 mode)
+        internal ContractValidationResult<bool> TrySetPlaybackMode(PracticePlaybackMode mode)
         { playback = mode; generation++; return ContractValidationResult<bool>.Valid(true); }
         internal ContractValidationResult<uint> TryClearPendingActions()
         { uint count = PendingActionCount; targets.Clear(); generation++; return ContractValidationResult<uint>.Valid(count); }

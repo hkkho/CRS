@@ -11,7 +11,7 @@ export const zoneDisplayOrder: readonly number[] = [1, 0, 4, 3, 2, 6, 5, 8, 7, 1
 export const timeZoneLabel = (logicalZoneId: number): string => `Z${zoneDisplayOrder.indexOf(logicalZoneId) + 1}`;
 
 // Fixed across frames and seeds. Closely spaced stops give common readings more
-// color space. See the v9 benchmark notes for the sampled operating ranges.
+// color space. See the circular-boundary benchmark notes for the sampled operating ranges.
 const scales: Record<TimeMapMode, { unit: string; stops: readonly Stop[] }> = {
   power: { unit: "kW", stops: [
     [3900, 35, 53, 116], [4500, 52, 100, 192], [5000, 36, 153, 195], [5500, 48, 199, 154],

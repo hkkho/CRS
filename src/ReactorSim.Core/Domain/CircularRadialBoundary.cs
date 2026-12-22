@@ -35,13 +35,13 @@ namespace ReactorSim.Core
             }
         }
 
-        internal TwoGroupConductanceV1 Conductance(ChannelTopology channel, TopologyFace face,
-            TwoGroupConductanceV1 interior)
+        internal TwoGroupConductance Conductance(ChannelTopology channel, TopologyFace face,
+            TwoGroupConductance interior)
         {
             // C_interior = DA/pitch. Circle distance includes the half-cell;
             // do not add it a second time or apply the axial Marshak condition.
             double scale = PitchM / DistanceM(channel, face);
-            return new TwoGroupConductanceV1(interior.Group1M2 * scale, interior.Group2M2 * scale);
+            return new TwoGroupConductance(interior.Group1M2 * scale, interior.Group2M2 * scale);
         }
     }
 }

@@ -11,7 +11,7 @@ namespace ReactorSim.Core
     /// core solve used by the practice game. This contract deliberately has
     /// no kinetics, precursor, or poison data-pack dependency.
     /// </summary>
-    public static class EquilibriumCoreSolverIdentityV1
+    public static class EquilibriumCoreSolverIdentity
     {
         public const uint CurrentSchemaVersion = 1;
         public const string ModelId = "candu6-two-group-equilibrium-core-v1";
@@ -28,7 +28,7 @@ namespace ReactorSim.Core
     /// Node and bundle arrays use the model's canonical channel-major order;
     /// channel power is the corresponding channel reduction.
     /// </summary>
-    public sealed class EquilibriumCoreProjectionV1
+    public sealed class EquilibriumCoreProjection
     {
         private readonly ReadOnlyCollection<double> _shapeGroup1;
         private readonly ReadOnlyCollection<double> _shapeGroup2;
@@ -36,11 +36,11 @@ namespace ReactorSim.Core
         private readonly ReadOnlyCollection<double> _shapeChannelPowerWatts;
         private readonly ReadOnlyCollection<double> _shapeBundlePowerWatts;
         private readonly string _reactivityIdentity =
-            EquilibriumCoreSolverIdentityV1.ReactivityIdentity;
+            EquilibriumCoreSolverIdentity.ReactivityIdentity;
 
-        internal EquilibriumCoreProjectionV1(
-            EquilibriumCoreSolverV1 owner,
-            FullCoreDiffusionSolveResultV1 spatialSolve,
+        internal EquilibriumCoreProjection(
+            EquilibriumCoreSolver owner,
+            FullCoreDiffusionSolveResult spatialSolve,
             double targetPowerWatts,
             ReadOnlyCollection<double> shapeGroup1,
             ReadOnlyCollection<double> shapeGroup2,
@@ -58,11 +58,11 @@ namespace ReactorSim.Core
             _shapeBundlePowerWatts = shapeBundlePowerWatts;
         }
 
-        internal EquilibriumCoreSolverV1 Owner { get; }
+        internal EquilibriumCoreSolver Owner { get; }
 
-        public FullCoreDiffusionSolveResultV1 SpatialSolve { get; }
+        public FullCoreDiffusionSolveResult SpatialSolve { get; }
 
-        public FullCoreDiffusionDataPackV1 DataPack
+        public FullCoreDiffusionDataPack DataPack
         {
             get { return SpatialSolve.DataPack; }
         }
@@ -119,6 +119,8 @@ namespace ReactorSim.Core
             get { return SpatialSolve.EffectiveK; }
         }
 
+        internal double ControllerReactivity => SpatialSolve.Reactivity - Owner.ControllerReference;
+
         public double RelativeReactivity
         {
             get { return SpatialSolve.Reactivity; }
@@ -174,7 +176,7 @@ namespace ReactorSim.Core
         /// projection, when present. It is a generic static composition
         /// input and is not a xenon or transient state.
         /// </summary>
-        public StaticAbsorptionOverlayV1? StaticAbsorptionOverlay
+        public StaticAbsorptionOverlay? StaticAbsorptionOverlay
         {
             get { return SpatialSolve.StaticAbsorptionOverlay; }
         }
@@ -188,7 +190,7 @@ namespace ReactorSim.Core
         {
             get
             {
-                return EquilibriumCoreSolverIdentityV1.SolverId + "/" +
+                return EquilibriumCoreSolverIdentity.SolverId + "/" +
                        DataPack.Descriptor.DataPackVersion + "+" +
                        SpatialSolve.SolverIdentity;
             }
@@ -216,22 +218,22 @@ namespace ReactorSim.Core
         }
     }
 
-    internal sealed class EquilibriumCorePreparedCandidatesV1
+    internal sealed class EquilibriumCorePreparedCandidates
     {
-        internal EquilibriumCorePreparedCandidatesV1(
-            EquilibriumCoreSolverV1 owner,
-            FullCoreDiffusionPreparedSolveV1 spatialPreparedSolve,
-            StaticAbsorptionOverlayV1? backgroundOverlay = null)
+        internal EquilibriumCorePreparedCandidates(
+            EquilibriumCoreSolver owner,
+            FullCoreDiffusionPreparedSolve spatialPreparedSolve,
+            StaticAbsorptionOverlay? backgroundOverlay = null)
         {
             Owner = owner;
             SpatialPreparedSolve = spatialPreparedSolve;
             BackgroundOverlay = backgroundOverlay;
         }
 
-        internal EquilibriumCoreSolverV1 Owner { get; }
+        internal EquilibriumCoreSolver Owner { get; }
 
-        internal FullCoreDiffusionPreparedSolveV1 SpatialPreparedSolve { get; }
-        internal StaticAbsorptionOverlayV1? BackgroundOverlay { get; }
+        internal FullCoreDiffusionPreparedSolve SpatialPreparedSolve { get; }
+        internal StaticAbsorptionOverlay? BackgroundOverlay { get; }
     }
 
     /// <summary>
@@ -241,28 +243,29 @@ namespace ReactorSim.Core
     /// as a warm start but always rebuilds the unpoisoned coefficient set from
     /// the supplied bundle inventory.
     /// </summary>
-    public sealed class EquilibriumCoreSolverV1
+    public sealed class EquilibriumCoreSolver
     {
-        private readonly FullCoreDiffusionModelV1 _spatialModel;
+        private readonly FullCoreDiffusionModel _spatialModel;
         private readonly double _targetPowerWatts;
-        private EquilibriumCoreProjectionV1 _current;
+        private EquilibriumCoreProjection _current;
 
-        private EquilibriumCoreSolverV1(
-            FullCoreDiffusionModelV1 spatialModel,
+        private EquilibriumCoreSolver(
+            FullCoreDiffusionModel spatialModel,
             double targetPowerWatts,
-            FullCoreDiffusionSolveResultV1 initialSpatialSolve)
+            FullCoreDiffusionSolveResult initialSpatialSolve, double controllerReference = 0)
         {
+            ControllerReference = controllerReference;
             _spatialModel = spatialModel;
             _targetPowerWatts = targetPowerWatts;
             _current = BuildProjection(initialSpatialSolve);
         }
 
-        public FullCoreDiffusionModelV1 SpatialModel
+        public FullCoreDiffusionModel SpatialModel
         {
             get { return _spatialModel; }
         }
 
-        public FullCoreDiffusionDataPackV1 DataPack
+        public FullCoreDiffusionDataPack DataPack
         {
             get { return _spatialModel.DataPack; }
         }
@@ -272,17 +275,48 @@ namespace ReactorSim.Core
             get { return _targetPowerWatts; }
         }
 
-        public EquilibriumCoreProjectionV1 CurrentProjection
+        public EquilibriumCoreProjection CurrentProjection
         {
             get { return _current; }
         }
 
         /// <summary>Independent commit owner over the same immutable model and
         /// accepted solve. Candidate commits on the fork cannot mutate this solver.</summary>
-        public EquilibriumCoreSolverV1 Fork()
-            => new EquilibriumCoreSolverV1(_spatialModel, _targetPowerWatts, _current.SpatialSolve);
+        public EquilibriumCoreSolver Fork()
+            => new EquilibriumCoreSolver(_spatialModel, _targetPowerWatts, _current.SpatialSolve, ControllerReference);
 
-        public FullCoreDiffusionSolveResultV1 CurrentSpatialSolve
+        internal double ControllerReference { get; }
+
+        // The transport branches have different absolute eigenvalues. Set the
+        // control target once, independently of subsequent trial or accepted fills.
+        public EquilibriumCoreSolver WithBundleReference(SyntheticGameCoreState state)
+        {
+            if (DataPack.PracticePhysics.Local.Library == null) return this;
+            var solver = Fork();
+            var mapping = DataPack.CreatePracticeZoneMapping();
+            var half = mapping.TryBuildOverlay(Enumerable.Repeat(PracticeLiquidZoneRrsIdentity.InitialFillFraction, 14).ToArray());
+            if (!half.IsValid) throw new InvalidOperationException(half.FirstDiagnostic.ToString());
+            var bundles = state.EnumerateBundles().ToArray();
+            double tolerance = 4 * DataPack.ConvergencePolicy.SourceShapeTolerance;
+            for (int pass = 0; pass < 32; pass++)
+            {
+                var previous = solver.CurrentProjection;
+                var xe = PracticeXenonState.CreateEquilibrium(state, previous, 0);
+                var prepared = solver.TryPrepareCandidates(bundles, xe.Overlay);
+                if (!prepared.IsValid) throw new InvalidOperationException(prepared.FirstDiagnostic.ToString());
+                var next = solver.TrySolveCandidate(prepared.Value, previous.SpatialSolve, half.Value);
+                if (!next.IsValid) throw new InvalidOperationException(next.FirstDiagnostic.ToString());
+                var current = next.Value;
+                if (pass > 0 && Math.Abs(current.Reactivity - previous.Reactivity) <= DataPack.ConvergencePolicy.KAbsoluteTolerance &&
+                    current.NodePowerWatts.Select((w, i) => Math.Abs(w - previous.NodePowerWatts[i])).Max()
+                        <= tolerance * _targetPowerWatts / current.NodePowerWatts.Count)
+                    return new EquilibriumCoreSolver(_spatialModel, _targetPowerWatts, current.SpatialSolve, current.Reactivity);
+                solver._current = current;
+            }
+            throw new InvalidOperationException("The half-filled bundle reference did not settle.");
+        }
+
+        public FullCoreDiffusionSolveResult CurrentSpatialSolve
         {
             get { return _current.SpatialSolve; }
         }
@@ -297,10 +331,22 @@ namespace ReactorSim.Core
             get { return _current.RelativeReactivity; }
         }
 
-        public static ContractValidationResult<EquilibriumCoreSolverV1> TryCreate(
-            FullCoreDiffusionModelV1 spatialModel,
+        public static ContractValidationResult<EquilibriumCoreSolver> TryCreate(
+            FullCoreDiffusionModel spatialModel,
             IEnumerable<BundleState> bundles,
             double targetPowerWatts)
+            => TryCreate(spatialModel, bundles, targetPowerWatts, 0);
+
+        public ContractValidationResult<EquilibriumCoreSolver> TryRebuildForGeometry(
+            FullCoreDiffusionModel spatialModel, IEnumerable<BundleState> bundles)
+            => TryCreate(_spatialModel.CycleLossPerM == 0 ? spatialModel :
+                spatialModel.WithCycleLoss(_spatialModel.CycleLossPerM), bundles, TargetPowerWatts, ControllerReference);
+
+        private static ContractValidationResult<EquilibriumCoreSolver> TryCreate(
+            FullCoreDiffusionModel spatialModel,
+            IEnumerable<BundleState> bundles,
+            double targetPowerWatts,
+            double controllerReference)
         {
             if (spatialModel == null)
             {
@@ -326,7 +372,7 @@ namespace ReactorSim.Core
                     "The equilibrium target power must be finite and strictly positive SI watts.");
             }
 
-            ContractValidationResult<FullCoreDiffusionSolveResultV1> spatial =
+            ContractValidationResult<FullCoreDiffusionSolveResult> spatial =
                 spatialModel.TrySolve(bundles.ToArray(), targetPowerWatts);
             if (!spatial.IsValid)
             {
@@ -338,11 +384,11 @@ namespace ReactorSim.Core
 
             try
             {
-                return ContractValidationResult<EquilibriumCoreSolverV1>.Valid(
-                    new EquilibriumCoreSolverV1(
+                return ContractValidationResult<EquilibriumCoreSolver>.Valid(
+                    new EquilibriumCoreSolver(
                         spatialModel,
                         targetPowerWatts,
-                        spatial.Value));
+                        spatial.Value, controllerReference));
             }
             catch (InvalidOperationException exception)
             {
@@ -353,7 +399,7 @@ namespace ReactorSim.Core
             }
         }
 
-        public ContractValidationResult<EquilibriumCoreProjectionV1> TrySolveCandidate(
+        public ContractValidationResult<EquilibriumCoreProjection> TrySolveCandidate(
             IEnumerable<BundleState> bundles)
         {
 #if RUNTIME_PROFILE
@@ -362,30 +408,32 @@ namespace ReactorSim.Core
             return TrySolveCandidate(bundles, _current.SpatialSolve);
         }
 
-        internal ContractValidationResult<EquilibriumCorePreparedCandidatesV1>
-            TryPrepareCandidates(IEnumerable<BundleState> bundles, StaticAbsorptionOverlayV1? backgroundOverlay = null)
+        internal ContractValidationResult<EquilibriumCorePreparedCandidates>
+            TryPrepareCandidates(IEnumerable<BundleState> bundles, StaticAbsorptionOverlay? backgroundOverlay = null)
         {
 #if RUNTIME_PROFILE
             using var profileScope = RuntimeProfile.Measure("equilibrium-prepare");
 #endif
-            ContractValidationResult<FullCoreDiffusionPreparedSolveV1> prepared =
-                _spatialModel.TryPrepareSolve(bundles);
+            // Freeze one accepted power field across every zone trial. A trial
+            // warm start must never change the equations of the next trial.
+            ContractValidationResult<FullCoreDiffusionPreparedSolve> prepared =
+                _spatialModel.TryPrepareSolve(bundles, _current.SpatialSolve);
             if (!prepared.IsValid)
             {
-                return ContractValidationResult<EquilibriumCorePreparedCandidatesV1>.Invalid(
+                return ContractValidationResult<EquilibriumCorePreparedCandidates>.Invalid(
                     prepared.FirstDiagnostic.Code,
                     prepared.FirstDiagnostic.Path,
                     prepared.FirstDiagnostic.Message);
             }
 
-            return ContractValidationResult<EquilibriumCorePreparedCandidatesV1>.Valid(
-                new EquilibriumCorePreparedCandidatesV1(this, prepared.Value, backgroundOverlay));
+            return ContractValidationResult<EquilibriumCorePreparedCandidates>.Valid(
+                new EquilibriumCorePreparedCandidates(this, prepared.Value, backgroundOverlay));
         }
 
-        internal ContractValidationResult<EquilibriumCoreProjectionV1> TrySolveCandidate(
-            EquilibriumCorePreparedCandidatesV1 prepared,
-            FullCoreDiffusionSolveResultV1 initialSpatialSolve,
-            StaticAbsorptionOverlayV1? staticAbsorptionOverlay = null)
+        internal ContractValidationResult<EquilibriumCoreProjection> TrySolveCandidate(
+            EquilibriumCorePreparedCandidates prepared,
+            FullCoreDiffusionSolveResult initialSpatialSolve,
+            StaticAbsorptionOverlay? staticAbsorptionOverlay = null)
         {
 #if RUNTIME_PROFILE
             using var profileScope = ReactorSim.Core.RuntimeProfile.Measure("equilibrium-candidate");
@@ -423,14 +471,14 @@ namespace ReactorSim.Core
                     foreach (var entry in staticAbsorptionOverlay.Entries)
                     {
                         entries.TryGetValue(entry.Node, out var background);
-                        var composed = StaticAbsorptionOverlayEntryV1.TryCreate(entry.Node,
+                        var composed = StaticAbsorptionOverlayEntry.TryCreate(entry.Node,
                             entry.DeltaAbsorptionGroup1PerM + (background?.DeltaAbsorptionGroup1PerM ?? 0),
                             entry.DeltaAbsorptionGroup2PerM + (background?.DeltaAbsorptionGroup2PerM ?? 0));
                         if (!composed.IsValid) return InvalidCandidate(composed.FirstDiagnostic.Code,
                             composed.FirstDiagnostic.Path, composed.FirstDiagnostic.Message);
                         entries[entry.Node] = composed.Value;
                     }
-                    var combined = StaticAbsorptionOverlayV1.TryCreate(
+                    var combined = StaticAbsorptionOverlay.TryCreate(
                         prepared.BackgroundOverlay.SourceIdentity + "+" + staticAbsorptionOverlay.SourceIdentity, entries.Values);
                     if (!combined.IsValid) return InvalidCandidate(combined.FirstDiagnostic.Code,
                         combined.FirstDiagnostic.Path, combined.FirstDiagnostic.Message);
@@ -438,7 +486,7 @@ namespace ReactorSim.Core
                 }
             }
 
-            ContractValidationResult<FullCoreDiffusionSolveResultV1> spatial =
+            ContractValidationResult<FullCoreDiffusionSolveResult> spatial =
                 _spatialModel.TrySolvePrepared(
                     prepared.SpatialPreparedSolve,
                     _targetPowerWatts,
@@ -456,7 +504,7 @@ namespace ReactorSim.Core
 
             try
             {
-                return ContractValidationResult<EquilibriumCoreProjectionV1>.Valid(
+                return ContractValidationResult<EquilibriumCoreProjection>.Valid(
                     BuildProjection(spatial.Value));
             }
             catch (InvalidOperationException exception)
@@ -468,9 +516,9 @@ namespace ReactorSim.Core
             }
         }
 
-        public ContractValidationResult<EquilibriumCoreProjectionV1> TrySolveCandidate(
+        public ContractValidationResult<EquilibriumCoreProjection> TrySolveCandidate(
             IEnumerable<BundleState> bundles,
-            StaticAbsorptionOverlayV1 staticAbsorptionOverlay)
+            StaticAbsorptionOverlay staticAbsorptionOverlay)
         {
 #if RUNTIME_PROFILE
             using var profileScope = ReactorSim.Core.RuntimeProfile.Measure("equilibrium-candidate");
@@ -481,10 +529,10 @@ namespace ReactorSim.Core
                 _current.SpatialSolve);
         }
 
-        public ContractValidationResult<EquilibriumCoreProjectionV1> TrySolveCandidate(
+        public ContractValidationResult<EquilibriumCoreProjection> TrySolveCandidate(
             IEnumerable<BundleState> bundles,
-            StaticAbsorptionOverlayV1 staticAbsorptionOverlay,
-            FullCoreDiffusionSolveResultV1 initialSpatialSolve)
+            StaticAbsorptionOverlay staticAbsorptionOverlay,
+            FullCoreDiffusionSolveResult initialSpatialSolve)
         {
 #if RUNTIME_PROFILE
             using var profileScope = ReactorSim.Core.RuntimeProfile.Measure("equilibrium-candidate");
@@ -521,7 +569,7 @@ namespace ReactorSim.Core
                     "An equilibrium candidate warm start must use this solver's exact diffusion data pack.");
             }
 
-            ContractValidationResult<FullCoreDiffusionSolveResultV1> spatial =
+            ContractValidationResult<FullCoreDiffusionSolveResult> spatial =
                 _spatialModel.TrySolve(
                     bundles.ToArray(),
                     staticAbsorptionOverlay,
@@ -539,7 +587,7 @@ namespace ReactorSim.Core
 
             try
             {
-                return ContractValidationResult<EquilibriumCoreProjectionV1>.Valid(
+                return ContractValidationResult<EquilibriumCoreProjection>.Valid(
                     BuildProjection(spatial.Value));
             }
             catch (InvalidOperationException exception)
@@ -551,9 +599,9 @@ namespace ReactorSim.Core
             }
         }
 
-        public ContractValidationResult<EquilibriumCoreProjectionV1> TrySolveCandidate(
+        public ContractValidationResult<EquilibriumCoreProjection> TrySolveCandidate(
             IEnumerable<BundleState> bundles,
-            FullCoreDiffusionSolveResultV1 initialSpatialSolve)
+            FullCoreDiffusionSolveResult initialSpatialSolve)
         {
 #if RUNTIME_PROFILE
             using var profileScope = ReactorSim.Core.RuntimeProfile.Measure("equilibrium-candidate");
@@ -582,7 +630,7 @@ namespace ReactorSim.Core
                     "An equilibrium candidate warm start must use this solver's exact diffusion data pack.");
             }
 
-            ContractValidationResult<FullCoreDiffusionSolveResultV1> spatial =
+            ContractValidationResult<FullCoreDiffusionSolveResult> spatial =
                 _spatialModel.TrySolve(
                     bundles.ToArray(),
                     _targetPowerWatts,
@@ -599,7 +647,7 @@ namespace ReactorSim.Core
 
             try
             {
-                return ContractValidationResult<EquilibriumCoreProjectionV1>.Valid(
+                return ContractValidationResult<EquilibriumCoreProjection>.Valid(
                     BuildProjection(spatial.Value));
             }
             catch (InvalidOperationException exception)
@@ -612,7 +660,7 @@ namespace ReactorSim.Core
         }
 
         public ContractValidationResult<bool> TryCommitCandidate(
-            EquilibriumCoreProjectionV1 candidate)
+            EquilibriumCoreProjection candidate)
         {
             if (candidate == null)
             {
@@ -634,8 +682,8 @@ namespace ReactorSim.Core
             return ContractValidationResult<bool>.Valid(true);
         }
 
-        private EquilibriumCoreProjectionV1 BuildProjection(
-            FullCoreDiffusionSolveResultV1 spatial)
+        private EquilibriumCoreProjection BuildProjection(
+            FullCoreDiffusionSolveResult spatial)
         {
 #if RUNTIME_PROFILE
             using var profileScope = ReactorSim.Core.RuntimeProfile.Measure("equilibrium-projection");
@@ -654,7 +702,7 @@ namespace ReactorSim.Core
                     spatial.NodePowerWatts[nodeIndex];
             }
 
-            return new EquilibriumCoreProjectionV1(
+            return new EquilibriumCoreProjection(
                 this,
                 spatial,
                 _targetPowerWatts,
@@ -665,23 +713,23 @@ namespace ReactorSim.Core
                 spatial.NodePowerWattsStorage);
         }
 
-        private static ContractValidationResult<EquilibriumCoreSolverV1> Invalid(
+        private static ContractValidationResult<EquilibriumCoreSolver> Invalid(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<EquilibriumCoreSolverV1>.Invalid(
+            return ContractValidationResult<EquilibriumCoreSolver>.Invalid(
                 code,
                 path,
                 message);
         }
 
-        private static ContractValidationResult<EquilibriumCoreProjectionV1> InvalidCandidate(
+        private static ContractValidationResult<EquilibriumCoreProjection> InvalidCandidate(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<EquilibriumCoreProjectionV1>.Invalid(
+            return ContractValidationResult<EquilibriumCoreProjection>.Invalid(
                 code,
                 path,
                 message);

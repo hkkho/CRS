@@ -14,17 +14,17 @@ namespace ReactorSim.Browser.Tests
         {
             if (!RuntimeProfile.ScopesEnabled)
             {
-                Assert.Throws<NotSupportedException>(() => PlaytestBridgeV2.DispatchProfileJson("{}"));
+                Assert.Throws<NotSupportedException>(() => PlaytestBridge.DispatchProfileJson("{}"));
                 return;
             }
             const string resume = "{\"protocol\":\"candu-playtest-v2\",\"payload\":{\"type\":\"resume\"}}";
             const string command = "{\"protocol\":\"candu-playtest-v2\",\"payload\":{\"type\":\"advance\",\"wallMilliseconds\":100}}";
-            PlaytestBridgeV2.Initialize(PlayRequest);
-            PlaytestBridgeV2.Dispatch(resume);
-            string normal = PlaytestBridgeV2.Dispatch(command);
-            PlaytestBridgeV2.Initialize(PlayRequest);
-            PlaytestBridgeV2.Dispatch(resume);
-            using var envelope = JsonDocument.Parse(PlaytestBridgeV2.DispatchProfileJson(command));
+            PlaytestBridge.Initialize(PlayRequest);
+            PlaytestBridge.Dispatch(resume);
+            string normal = PlaytestBridge.Dispatch(command);
+            PlaytestBridge.Initialize(PlayRequest);
+            PlaytestBridge.Dispatch(resume);
+            using var envelope = JsonDocument.Parse(PlaytestBridge.DispatchProfileJson(command));
             Assert.Equal(normal, envelope.RootElement.GetProperty("resultJson").GetString());
             var rows = envelope.RootElement.GetProperty("profile").EnumerateArray().ToArray();
             Assert.Contains(rows, row => row.GetProperty("name").GetString() == "game-snapshot");

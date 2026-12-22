@@ -8,13 +8,13 @@ namespace ReactorSim.Game
 {
     public sealed class GameLiquidZoneTubePresentationSnapshot
     {
-        private GameLiquidZoneTubePresentationSnapshot(PracticeLiquidZoneTubeV1 tube, PracticeLiquidZoneRrsMappingV1 mapping)
+        private GameLiquidZoneTubePresentationSnapshot(PracticeLiquidZoneTube tube, PracticeLiquidZoneRrsMapping mapping)
         {
             ZoneId = tube.ZoneId;
-            GridColumn = 10.5 + tube.HorizontalCentreM / PracticeAdjustersV1.LatticePitchM;
-            GridRowStart = 10.5 - tube.VerticalMaximumM / PracticeAdjustersV1.LatticePitchM;
-            GridRowEnd = 10.5 - tube.VerticalMinimumM / PracticeAdjustersV1.LatticePitchM;
-            AxialPosition = tube.AxialCentreM / PracticeAdjustersV1.BundleLengthM - .5;
+            GridColumn = 10.5 + tube.HorizontalCentreM / PracticeAdjusters.LatticePitchM;
+            GridRowStart = 10.5 - tube.VerticalMaximumM / PracticeAdjusters.LatticePitchM;
+            GridRowEnd = 10.5 - tube.VerticalMinimumM / PracticeAdjusters.LatticePitchM;
+            AxialPosition = tube.AxialCentreM / PracticeAdjusters.BundleLengthM - .5;
             var cells = mapping.Nodes.Where(n => n.WaterColumn != null && n.AbsorberZoneId == ZoneId).ToArray();
             AffectedChannels = Array.AsReadOnly(cells.Select(n => n.Node.ChannelId.Value).Distinct().OrderBy(c => c).ToArray());
             BundlePositions = Array.AsReadOnly(cells.Select(n => n.Node.Position.Value).Distinct().OrderBy(p => p).ToArray());
@@ -26,15 +26,15 @@ namespace ReactorSim.Game
         public double AxialPosition { get; }
         public IReadOnlyList<uint> AffectedChannels { get; }
         public IReadOnlyList<uint> BundlePositions { get; }
-        private static readonly ConditionalWeakTable<PracticeLiquidZoneRrsMappingV1, Layout> Layouts =
-            new ConditionalWeakTable<PracticeLiquidZoneRrsMappingV1, Layout>();
-        internal static IReadOnlyList<GameLiquidZoneTubePresentationSnapshot> For(PracticeLiquidZoneRrsMappingV1 mapping) =>
+        private static readonly ConditionalWeakTable<PracticeLiquidZoneRrsMapping, Layout> Layouts =
+            new ConditionalWeakTable<PracticeLiquidZoneRrsMapping, Layout>();
+        internal static IReadOnlyList<GameLiquidZoneTubePresentationSnapshot> For(PracticeLiquidZoneRrsMapping mapping) =>
             Layouts.GetValue(mapping, m => new Layout(m)).Tubes;
         private sealed class Layout
         {
-            internal Layout(PracticeLiquidZoneRrsMappingV1 mapping)
+            internal Layout(PracticeLiquidZoneRrsMapping mapping)
             {
-                Tubes = Array.AsReadOnly(PracticeLiquidZoneTubesV1.Compartments
+                Tubes = Array.AsReadOnly(PracticeLiquidZoneTubes.Compartments
                     .Select(t => new GameLiquidZoneTubePresentationSnapshot(t, mapping))
                     .Where(t => t.AffectedChannels.Count > 0).ToArray());
             }

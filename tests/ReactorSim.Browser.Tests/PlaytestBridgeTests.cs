@@ -37,7 +37,7 @@ namespace ReactorSim.Browser.Tests
         [Fact]
         public void CapabilitiesAndValidInitializationsExposeAuthoritativeContracts()
         {
-            JsonElement capabilities = Parse(PlaytestBridgeV2.GetCapabilities());
+            JsonElement capabilities = Parse(PlaytestBridge.GetCapabilities());
 
             Assert.Equal(Protocol, capabilities.GetProperty("protocol").GetString());
             Assert.Equal(2U, capabilities.GetProperty("schemaVersion").GetUInt32());
@@ -82,17 +82,17 @@ namespace ReactorSim.Browser.Tests
             Assert.Equal("group-2", groups[1].GetProperty("id").GetString());
             Assert.Equal(2, groups[1].GetProperty("ordinal").GetInt32());
             Assert.Equal("fast-to-thermal", groups[1].GetProperty("ordering").GetString());
-            Assert.Equal(EquilibriumCoreSolverIdentityV1.FormulationId, metadata.GetProperty("formulationId").GetString());
-            Assert.Equal(EquilibriumCoreSolverIdentityV1.ShapeMethodId, metadata.GetProperty("shapeMethodId").GetString());
-            Assert.Equal(EquilibriumCoreSolverIdentityV1.AmplitudeMethodId, metadata.GetProperty("amplitudeMethodId").GetString());
-            Assert.Equal(EquilibriumCoreSolverIdentityV1.ReactivityMethodId, metadata.GetProperty("reactivityMethodId").GetString());
+            Assert.Equal(EquilibriumCoreSolverIdentity.FormulationId, metadata.GetProperty("formulationId").GetString());
+            Assert.Equal(EquilibriumCoreSolverIdentity.ShapeMethodId, metadata.GetProperty("shapeMethodId").GetString());
+            Assert.Equal(EquilibriumCoreSolverIdentity.AmplitudeMethodId, metadata.GetProperty("amplitudeMethodId").GetString());
+            Assert.Equal(EquilibriumCoreSolverIdentity.ReactivityMethodId, metadata.GetProperty("reactivityMethodId").GetString());
 
-            JsonElement play = Parse(PlaytestBridgeV2.Initialize(PlayRequest));
+            JsonElement play = Parse(PlaytestBridge.Initialize(PlayRequest));
             AssertAccepted(play);
             Assert.Equal("play", play.GetProperty("mode").GetString());
             AssertPlaySnapshot(play.GetProperty("snapshot"));
             Assert.Equal(PracticeGameSessionFactory.DiffusionDataPackVersion, play.GetProperty("snapshot").GetProperty("dataPackId").GetString());
-            Assert.Equal(EquilibriumCoreSolverIdentityV1.ModelId, play.GetProperty("snapshot").GetProperty("physics").GetProperty("sourceId").GetString());
+            Assert.Equal(EquilibriumCoreSolverIdentity.ModelId, play.GetProperty("snapshot").GetProperty("physics").GetProperty("sourceId").GetString());
             Assert.True(play.GetProperty("snapshot").GetProperty("physics").GetProperty("isAuthoritative").GetBoolean());
             var poison = play.GetProperty("snapshot").GetProperty("xenon");
             Assert.True(poison.GetProperty("hasCoupling").GetBoolean());
@@ -109,7 +109,7 @@ namespace ReactorSim.Browser.Tests
         [Fact]
         public void InvalidProtocolModeTypeAndNumberInputsFailClosedWithoutChangingAuthority()
         {
-            JsonElement baseline = Parse(PlaytestBridgeV2.Initialize(PlayRequest));
+            JsonElement baseline = Parse(PlaytestBridge.Initialize(PlayRequest));
             string[] invalidInitializations =
             {
                 "{\"mode\":\"play\",\"pacingMode\":\"real-time\"}",
@@ -124,7 +124,7 @@ namespace ReactorSim.Browser.Tests
 
             foreach (string invalidInitialization in invalidInitializations)
             {
-                JsonElement rejected = Parse(PlaytestBridgeV2.Initialize(invalidInitialization));
+                JsonElement rejected = Parse(PlaytestBridge.Initialize(invalidInitialization));
                 AssertRejected(rejected);
                 Assert.Equal("play", rejected.GetProperty("mode").GetString());
                 Assert.Equal(baseline.GetProperty("sequence").GetUInt64(), rejected.GetProperty("sequence").GetUInt64());
@@ -135,7 +135,7 @@ namespace ReactorSim.Browser.Tests
                     rejected.GetProperty("snapshot"));
             }
 
-            JsonElement playBaseline = Parse(PlaytestBridgeV2.Initialize(PlayRequest));
+            JsonElement playBaseline = Parse(PlaytestBridge.Initialize(PlayRequest));
             string[] invalidCommands =
             {
                 "{not-json",
@@ -150,7 +150,7 @@ namespace ReactorSim.Browser.Tests
 
             foreach (string invalidCommand in invalidCommands)
             {
-                JsonElement rejected = Parse(PlaytestBridgeV2.Dispatch(invalidCommand));
+                JsonElement rejected = Parse(PlaytestBridge.Dispatch(invalidCommand));
                 AssertRejected(rejected);
                 Assert.Equal("play", rejected.GetProperty("mode").GetString());
                 AssertAuthoritativeSnapshotUnchanged(
@@ -162,11 +162,11 @@ namespace ReactorSim.Browser.Tests
         [Fact]
         public void PlayCommandSequencePreservesDirectCommitAndRejectedState()
         {
-            JsonElement initialized = Parse(PlaytestBridgeV2.Initialize(PlayRequest));
+            JsonElement initialized = Parse(PlaytestBridge.Initialize(PlayRequest));
             Assert.Equal(0UL, initialized.GetProperty("sequence").GetUInt64());
 
             JsonElement advanced = Parse(
-                PlaytestBridgeV2.Dispatch(
+                PlaytestBridge.Dispatch(
                     "{\"protocol\":\"candu-playtest-v2\",\"type\":\"advance\",\"wallMilliseconds\":2000}"));
             AssertAccepted(advanced);
             Assert.Equal(1UL, advanced.GetProperty("sequence").GetUInt64());
@@ -177,7 +177,7 @@ namespace ReactorSim.Browser.Tests
             JsonElement beforeCommit = advanced.GetProperty("snapshot");
             Assert.Equal(JsonValueKind.Null, beforeCommit.GetProperty("maximumDischargedBurnupMwdPerKg").ValueKind);
             JsonElement committed = Parse(
-                PlaytestBridgeV2.Dispatch(
+                PlaytestBridge.Dispatch(
                     "{\"protocol\":\"candu-playtest-v2\",\"type\":\"commit-refuel\",\"request\":" + PlayRefuelRequest + "}"));
             AssertAccepted(committed);
             Assert.Equal(2UL, committed.GetProperty("sequence").GetUInt64());
@@ -198,7 +198,7 @@ namespace ReactorSim.Browser.Tests
                 committed.GetProperty("snapshot").GetProperty("core").GetProperty("channels")[189].GetRawText());
 
             JsonElement rejected = Parse(
-                PlaytestBridgeV2.Dispatch(
+                PlaytestBridge.Dispatch(
                     "{\"protocol\":\"candu-playtest-v2\",\"type\":\"commit-refuel\",\"request\":{\"channelIndex\":999,\"directionId\":\"toward-end-b\",\"shiftCount\":8,\"fuelTypeId\":\"NAT-U-SYNTHETIC\"}}"));
             AssertRejected(rejected);
             Assert.Equal(3UL, rejected.GetProperty("sequence").GetUInt64());
@@ -213,13 +213,13 @@ namespace ReactorSim.Browser.Tests
         [Fact]
         public void LiveEngineeringEditMutatesFullCorePhysicsAndTargetBundle()
         {
-            JsonElement initialized = Parse(PlaytestBridgeV2.Initialize(PlayRequest));
+            JsonElement initialized = Parse(PlaytestBridge.Initialize(PlayRequest));
             AssertAccepted(initialized);
             Assert.Equal("play", initialized.GetProperty("mode").GetString());
             JsonElement initialSnapshot = initialized.GetProperty("snapshot");
             AssertPlaySnapshot(initialSnapshot);
             JsonElement configured = Parse(
-                PlaytestBridgeV2.Dispatch(
+                PlaytestBridge.Dispatch(
                     "{\"protocol\":\"candu-playtest-v2\",\"type\":\"configure-cell\",\"channelIndex\":0,\"position\":0,\"hasFuel\":false,\"reflectiveFaces\":[\"END_B\"]}"));
             AssertAccepted(configured);
             Assert.False(configured.TryGetProperty("responseKind", out _));
@@ -237,17 +237,20 @@ namespace ReactorSim.Browser.Tests
             Assert.NotEqual(
                 initialSnapshot.GetProperty("physics").GetProperty("effectiveK").GetDouble(),
                 configuredSnapshot.GetProperty("physics").GetProperty("effectiveK").GetDouble());
-            Assert.NotEqual(
+            Assert.True(initialSnapshot.GetProperty("core").GetProperty("channels")[0]
+                .GetProperty("bundles")[0].GetProperty("powerWatts").GetDouble() > 0);
+            Assert.Equal(0.0, configuredBundle.GetProperty("powerWatts").GetDouble());
+            Assert.Equal(
                 initialSnapshot.GetProperty("physics").GetProperty("totalPowerWatts").GetDouble(),
-                configuredSnapshot.GetProperty("physics").GetProperty("totalPowerWatts").GetDouble());
+                configuredSnapshot.GetProperty("physics").GetProperty("totalPowerWatts").GetDouble(), 3);
         }
 
         [Fact]
         public void LiveEngineeringSolveReturnsFullAuthoritativeSnapshot()
         {
-            Parse(PlaytestBridgeV2.Initialize(PlayRequest));
+            Parse(PlaytestBridge.Initialize(PlayRequest));
             JsonElement configured = Parse(
-                PlaytestBridgeV2.Dispatch(
+                PlaytestBridge.Dispatch(
                     "{\"protocol\":\"candu-playtest-v2\",\"type\":\"configure-cell\",\"channelIndex\":0,\"position\":0,\"hasFuel\":false,\"reflectiveFaces\":[]}"));
             AssertAccepted(configured);
             JsonElement beforeSolve = configured.GetProperty("snapshot");
@@ -255,7 +258,7 @@ namespace ReactorSim.Browser.Tests
             Assert.Contains("nonfuel", beforeSolve.GetProperty("core").GetProperty("channels")[0].GetProperty("refuellingIneligibilityReason").GetString());
 
             JsonElement reset = Parse(
-                PlaytestBridgeV2.Dispatch(
+                PlaytestBridge.Dispatch(
                     "{\"protocol\":\"candu-playtest-v2\",\"type\":\"solve\"}"));
             AssertAccepted(reset);
             Assert.False(reset.TryGetProperty("lab", out _));
@@ -273,7 +276,7 @@ namespace ReactorSim.Browser.Tests
             JsonElement rrs = reset.GetProperty("snapshot").GetProperty("rrs");
             Assert.True(rrs.GetProperty("combinedWeightedResidual").GetDouble() <=
                 rrs.GetProperty("controlledBaselineWeightedResidual").GetDouble() +
-                PracticeLiquidZoneRrsIdentityV1.ResidualAcceptanceTolerance);
+                PracticeLiquidZoneRrsIdentity.ResidualAcceptanceTolerance);
             Assert.Equal(beforeSolve.GetProperty("simulationTimeSeconds").GetDouble(),
                 reset.GetProperty("snapshot").GetProperty("simulationTimeSeconds").GetDouble());
         }
@@ -281,10 +284,10 @@ namespace ReactorSim.Browser.Tests
         [Fact]
         public void InvalidEngineeringEditRollsBackAuthoritativeState()
         {
-            Parse(PlaytestBridgeV2.Initialize(PlayRequest));
-            JsonElement before = Parse(PlaytestBridgeV2.GetSnapshotJson());
+            Parse(PlaytestBridge.Initialize(PlayRequest));
+            JsonElement before = Parse(PlaytestBridge.GetSnapshotJson());
             JsonElement rejected = Parse(
-                PlaytestBridgeV2.Dispatch(
+                PlaytestBridge.Dispatch(
                     "{\"protocol\":\"candu-playtest-v2\",\"type\":\"configure-cell\",\"channelIndex\":0,\"position\":0,\"hasFuel\":false,\"reflectiveFaces\":[\"invalid-face\"]}"));
             AssertRejected(rejected);
             Assert.Equal(before.GetProperty("physics").GetRawText(), rejected.GetProperty("snapshot").GetProperty("physics").GetRawText());
@@ -294,13 +297,13 @@ namespace ReactorSim.Browser.Tests
         [Fact]
         public void ResetRestoresFreshFullCoreConfiguration()
         {
-            Parse(PlaytestBridgeV2.Initialize(PlayRequest));
+            Parse(PlaytestBridge.Initialize(PlayRequest));
             JsonElement configured = Parse(
-                PlaytestBridgeV2.Dispatch(
+                PlaytestBridge.Dispatch(
                     "{\"protocol\":\"candu-playtest-v2\",\"type\":\"configure-cell\",\"channelIndex\":0,\"position\":0,\"hasFuel\":false,\"reflectiveFaces\":[\"east\"]}"));
             AssertAccepted(configured);
             JsonElement reset = Parse(
-                PlaytestBridgeV2.Dispatch(
+                PlaytestBridge.Dispatch(
                     "{\"protocol\":\"candu-playtest-v2\",\"type\":\"reset\"}"));
             AssertAccepted(reset);
             JsonElement snapshot = reset.GetProperty("snapshot");
@@ -341,13 +344,13 @@ namespace ReactorSim.Browser.Tests
         [Fact]
         public void BrowserPlayStreamMapsTheSameAuthoritativePracticeGameSessionStream()
         {
-            JsonElement initialized = Parse(PlaytestBridgeV2.Initialize(PlayRequest));
+            JsonElement initialized = Parse(PlaytestBridge.Initialize(PlayRequest));
             GameSession direct = PracticeGameSessionFactory.CreateBrowserPlaytest(dailyTurns: false);
             AssertGameSnapshotMaps(initialized.GetProperty("snapshot"), direct.Snapshot, 189);
 
             GameSessionCommandResult expectedAdvance = direct.AdvanceWallMilliseconds(2000);
             JsonElement browserAdvance = Parse(
-                PlaytestBridgeV2.Dispatch(
+                PlaytestBridge.Dispatch(
                     "{\"protocol\":\"candu-playtest-v2\",\"type\":\"advance\",\"wallMilliseconds\":2000}"));
             Assert.True(expectedAdvance.Accepted);
             AssertAccepted(browserAdvance);
@@ -359,7 +362,7 @@ namespace ReactorSim.Browser.Tests
                 8,
                 "NAT-U-SYNTHETIC");
             JsonElement browserCommit = Parse(
-                PlaytestBridgeV2.Dispatch(
+                PlaytestBridge.Dispatch(
                     "{\"protocol\":\"candu-playtest-v2\",\"type\":\"commit-refuel\",\"request\":" + PlayRefuelRequest + "}"));
             Assert.True(expectedCommit.Accepted);
             AssertAccepted(browserCommit);
@@ -373,7 +376,7 @@ namespace ReactorSim.Browser.Tests
         [Fact]
         public void CompactPlayResponsesOmitRetainedCoreAndSolvesCarryReplacement()
         {
-            JsonElement initialized = Parse(PlaytestBridgeV2.Initialize(PlayRequest));
+            JsonElement initialized = Parse(PlaytestBridge.Initialize(PlayRequest));
             AssertAccepted(initialized);
             Assert.Equal(PracticeScoring.PolicyId, initialized.GetProperty("snapshot").GetProperty("scorePolicyId").GetString());
             Assert.Equal(JsonValueKind.Null, initialized.GetProperty("snapshot").GetProperty("lastRefuellingScore").ValueKind);
@@ -381,7 +384,7 @@ namespace ReactorSim.Browser.Tests
             Assert.True(legacyBytes > 1_000_000);
 
             JsonElement paused = Parse(
-                PlaytestBridgeV2.Dispatch(
+                PlaytestBridge.Dispatch(
                     CompactCommand(0, "pause")));
             AssertCompactPatch(paused, 0, 1);
             Assert.True(paused.GetProperty("snapshotPatch").GetProperty("isPaused").GetBoolean());
@@ -391,7 +394,7 @@ namespace ReactorSim.Browser.Tests
             Assert.True(paused.GetRawText().Length <= legacyBytes * 0.15);
 
             JsonElement committed = Parse(
-                PlaytestBridgeV2.Dispatch(
+                PlaytestBridge.Dispatch(
                     CompactCommand(
                         1,
                         "commit-refuel",
@@ -408,16 +411,16 @@ namespace ReactorSim.Browser.Tests
             Assert.DoesNotContain("preview", committed.GetRawText(), StringComparison.Ordinal);
 
             JsonElement resumed = Parse(
-                PlaytestBridgeV2.Dispatch(
+                PlaytestBridge.Dispatch(
                     CompactCommand(2, "resume")));
             AssertCompactPatch(resumed, 2, 3);
 
             JsonElement advanced = Parse(
-                PlaytestBridgeV2.Dispatch(
+                PlaytestBridge.Dispatch(
                     CompactCommand(3, "advance", "\"wallMilliseconds\":100")));
             AssertCompactPatch(advanced, 3, 4);
             Assert.True(advanced.TryGetProperty("coreReplacement", out JsonElement refreshedCore));
-            JsonElement exactAfterAdvance = Parse(PlaytestBridgeV2.GetSnapshotJson());
+            JsonElement exactAfterAdvance = Parse(PlaytestBridge.GetSnapshotJson());
             Assert.Equal(exactAfterAdvance.GetProperty("core").GetRawText(), refreshedCore.GetRawText());
             JsonElement advancePatch = advanced.GetProperty("snapshotPatch");
             Assert.Equal(advancePatch.GetProperty("simulationTimeSeconds").GetDouble(), exactAfterAdvance.GetProperty("simulationTimeSeconds").GetDouble(), 12);
@@ -436,44 +439,44 @@ namespace ReactorSim.Browser.Tests
         [Fact]
         public void OrdinaryCompactCommandsDoNotMaterializeBrowserCoreDto()
         {
-            Parse(PlaytestBridgeV2.Initialize(PlayRequest));
-            PlaytestBridgeV2.ResetCoreSnapshotMaterializationCount();
+            Parse(PlaytestBridge.Initialize(PlayRequest));
+            PlaytestBridge.ResetCoreSnapshotMaterializationCount();
 
             JsonElement paused = Parse(
-                PlaytestBridgeV2.Dispatch(
+                PlaytestBridge.Dispatch(
                     CompactCommand(0, "pause")));
             AssertCompactPatch(paused, 0, 1);
-            Assert.Equal(0, PlaytestBridgeV2.CoreSnapshotMaterializationCount);
+            Assert.Equal(0, PlaytestBridge.CoreSnapshotMaterializationCount);
 
-            PlaytestBridgeV2.ResetCoreSnapshotMaterializationCount();
+            PlaytestBridge.ResetCoreSnapshotMaterializationCount();
             JsonElement resumed = Parse(
-                PlaytestBridgeV2.Dispatch(
+                PlaytestBridge.Dispatch(
                     CompactCommand(1, "resume")));
             AssertCompactPatch(resumed, 1, 2);
-            Assert.Equal(0, PlaytestBridgeV2.CoreSnapshotMaterializationCount);
+            Assert.Equal(0, PlaytestBridge.CoreSnapshotMaterializationCount);
 
-            PlaytestBridgeV2.ResetCoreSnapshotMaterializationCount();
+            PlaytestBridge.ResetCoreSnapshotMaterializationCount();
             JsonElement committed = Parse(
-                PlaytestBridgeV2.Dispatch(
+                PlaytestBridge.Dispatch(
                     CompactCommand(
                         2,
                         "commit-refuel",
                         "\"request\":" + PlayRefuelRequest)));
             AssertCompactPatch(committed, 2, 3);
-            Assert.True(PlaytestBridgeV2.CoreSnapshotMaterializationCount > 0);
+            Assert.True(PlaytestBridge.CoreSnapshotMaterializationCount > 0);
         }
 
         [Fact]
         public void CompactWrongBaseSequenceRequestsResyncWithoutMutatingAuthority()
         {
-            JsonElement initialized = Parse(PlaytestBridgeV2.Initialize(PlayRequest));
+            JsonElement initialized = Parse(PlaytestBridge.Initialize(PlayRequest));
             JsonElement paused = Parse(
-                PlaytestBridgeV2.Dispatch(
+                PlaytestBridge.Dispatch(
                     CompactCommand(0, "pause")));
             AssertCompactPatch(paused, 0, 1);
 
             JsonElement mismatch = Parse(
-                PlaytestBridgeV2.Dispatch(
+                PlaytestBridge.Dispatch(
                     CompactCommand(0, "resume")));
             Assert.Equal("compact", mismatch.GetProperty("responseKind").GetString());
             Assert.True(mismatch.GetProperty("requiresResync").GetBoolean());
@@ -482,7 +485,7 @@ namespace ReactorSim.Browser.Tests
             Assert.False(mismatch.TryGetProperty("snapshot", out _));
             Assert.False(mismatch.TryGetProperty("snapshotPatch", out _));
 
-            JsonElement exact = Parse(PlaytestBridgeV2.GetSnapshotJson());
+            JsonElement exact = Parse(PlaytestBridge.GetSnapshotJson());
             Assert.Equal(1UL, exact.GetProperty("sequence").GetUInt64());
             Assert.True(exact.GetProperty("isPaused").GetBoolean());
             Assert.Equal(380, exact.GetProperty("core").GetProperty("channels").GetArrayLength());
@@ -491,10 +494,10 @@ namespace ReactorSim.Browser.Tests
         [Fact]
         public void LabCommandsAreRejectedWithoutChangingPlayState()
         {
-            JsonElement initialized = Parse(PlaytestBridgeV2.Initialize(PlayRequest));
+            JsonElement initialized = Parse(PlaytestBridge.Initialize(PlayRequest));
             JsonElement before = initialized.GetProperty("snapshot");
             JsonElement rejected = Parse(
-                PlaytestBridgeV2.Dispatch(
+                PlaytestBridge.Dispatch(
                     "{\"protocol\":\"candu-playtest-v2\",\"type\":\"lab-refuel\",\"request\":{" +
                     "\"channelIndex\":0,\"directionId\":\"toward-end-b\",\"shiftCount\":8,\"fuelTypeId\":\"NAT-U-SYNTHETIC\"}}"));
             AssertRejected(rejected);
@@ -505,10 +508,10 @@ namespace ReactorSim.Browser.Tests
         [Fact]
         public void ConfigureCellRejectsDuplicateFacesBeforeMutation()
         {
-            Parse(PlaytestBridgeV2.Initialize(PlayRequest));
-            JsonElement before = Parse(PlaytestBridgeV2.GetSnapshotJson());
+            Parse(PlaytestBridge.Initialize(PlayRequest));
+            JsonElement before = Parse(PlaytestBridge.GetSnapshotJson());
             JsonElement rejected = Parse(
-                PlaytestBridgeV2.Dispatch(
+                PlaytestBridge.Dispatch(
                     "{\"protocol\":\"candu-playtest-v2\",\"type\":\"configure-cell\",\"channelIndex\":0,\"position\":0,\"hasFuel\":false,\"reflectiveFaces\":[\"east\",\"EAST\"]}"));
             AssertRejected(rejected);
             Assert.Equal(before.GetProperty("core").GetRawText(), rejected.GetProperty("snapshot").GetProperty("core").GetRawText());
@@ -518,8 +521,8 @@ namespace ReactorSim.Browser.Tests
         [Fact]
         public void InitializeLabModeIsRejectedAndKeepsPlayMode()
         {
-            JsonElement baseline = Parse(PlaytestBridgeV2.Initialize(PlayRequest));
-            JsonElement rejected = Parse(PlaytestBridgeV2.Initialize(LabRequest));
+            JsonElement baseline = Parse(PlaytestBridge.Initialize(PlayRequest));
+            JsonElement rejected = Parse(PlaytestBridge.Initialize(LabRequest));
             AssertRejected(rejected);
             Assert.Equal("play", rejected.GetProperty("mode").GetString());
             Assert.Equal(baseline.GetProperty("stateDigest").GetString(), rejected.GetProperty("stateDigest").GetString());
@@ -529,9 +532,9 @@ namespace ReactorSim.Browser.Tests
         [Fact]
         public void ConfigureCellAcceptsCaseAndCamelFaceNames()
         {
-            Parse(PlaytestBridgeV2.Initialize(PlayRequest));
+            Parse(PlaytestBridge.Initialize(PlayRequest));
             JsonElement reflected = Parse(
-                PlaytestBridgeV2.Dispatch(
+                PlaytestBridge.Dispatch(
                     "{\"protocol\":\"candu-playtest-v2\",\"type\":\"configure-cell\",\"channelIndex\":0,\"position\":0,\"hasFuel\":false,\"reflectiveFaces\":[\"North\",\"EAST\",\"south\",\"west\",\"endA\",\"END_B\"]}"));
             AssertAccepted(reflected);
             JsonElement target = reflected.GetProperty("snapshot").GetProperty("core").GetProperty("channels")[0]
@@ -545,7 +548,7 @@ namespace ReactorSim.Browser.Tests
         public void EngineeringCommandCannotUseUnknownFace()
         {
             JsonElement rejected = Parse(
-                PlaytestBridgeV2.Dispatch(
+                PlaytestBridge.Dispatch(
                     "{\"protocol\":\"candu-playtest-v2\",\"type\":\"configure-cell\",\"channelIndex\":0,\"position\":0,\"hasFuel\":true,\"reflectiveFaces\":[\"diagonal\"]}"));
             AssertRejected(rejected);
             Assert.Contains(rejected.GetProperty("diagnostics").EnumerateArray(), diagnostic =>
@@ -555,7 +558,7 @@ namespace ReactorSim.Browser.Tests
         [Fact]
         public void FullCoreBundlesExposeAuthoritativeDesignerFieldsForEveryNode()
         {
-            JsonElement initialized = Parse(PlaytestBridgeV2.Initialize(PlayRequest));
+            JsonElement initialized = Parse(PlaytestBridge.Initialize(PlayRequest));
             AssertCoreDesignerFields(initialized.GetProperty("snapshot"));
         }
 
@@ -580,12 +583,12 @@ namespace ReactorSim.Browser.Tests
 
         private static JsonElement RunDeterministicPlayStream()
         {
-            Parse(PlaytestBridgeV2.Initialize(PlayRequest));
+            Parse(PlaytestBridge.Initialize(PlayRequest));
             Parse(
-                PlaytestBridgeV2.Dispatch(
+                PlaytestBridge.Dispatch(
                     "{\"protocol\":\"candu-playtest-v2\",\"type\":\"advance\",\"wallMilliseconds\":2000}"));
             return Parse(
-                PlaytestBridgeV2.Dispatch(
+                PlaytestBridge.Dispatch(
                     "{\"protocol\":\"candu-playtest-v2\",\"type\":\"commit-refuel\",\"request\":{\"channelIndex\":12,\"directionId\":\"toward-end-b\",\"shiftCount\":8,\"fuelTypeId\":\"NAT-U-SYNTHETIC\"}}"));
         }
 

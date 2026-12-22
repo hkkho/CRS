@@ -11,7 +11,7 @@ namespace ReactorSim.Core
     /// embedded full-core data pack rather than from fixture constants.
     /// The embedded pack is project-authored synthetic surrogate data.
     /// </summary>
-    public sealed class SingleCellReflectiveDiffusionFixtureV1
+    public sealed class SingleCellReflectiveDiffusionFixture
     {
         public const string FixtureId = "single-cell-reflective-nat-u-synthetic-v1";
 
@@ -29,9 +29,9 @@ namespace ReactorSim.Core
         private const double TightPowerBalanceTolerance = 1.0e-12;
         private const int TightMaximumOuterIterations = 256;
 
-        private SingleCellReflectiveDiffusionFixtureV1(
-            FullCoreDiffusionDataPackV1 dataPack,
-            BurnupCoefficientLookupResultV1 materialLookup,
+        private SingleCellReflectiveDiffusionFixture(
+            FullCoreDiffusionDataPack dataPack,
+            BurnupCoefficientLookupResult materialLookup,
             CoreTopology topology,
             SpatialStencil stencil,
             SpatialCoefficientSet coefficients,
@@ -48,9 +48,9 @@ namespace ReactorSim.Core
             FreshBurnupJPerKgHm = materialLookup.InputBurnupJPerKgHm;
         }
 
-        public FullCoreDiffusionDataPackV1 DataPack { get; }
+        public FullCoreDiffusionDataPack DataPack { get; }
 
-        public BurnupCoefficientLookupResultV1 MaterialLookup { get; }
+        public BurnupCoefficientLookupResult MaterialLookup { get; }
 
         public MaterialVariantId MaterialVariantId
         {
@@ -69,10 +69,10 @@ namespace ReactorSim.Core
 
         public SpatialConvergencePolicy ConvergencePolicy { get; }
 
-        public static ContractValidationResult<SingleCellReflectiveDiffusionFixtureV1> TryCreate()
+        public static ContractValidationResult<SingleCellReflectiveDiffusionFixture> TryCreate()
         {
-            ContractValidationResult<FullCoreDiffusionDataPackV1> dataPackResult =
-                FullCoreDiffusionDataPackV1.TryLoadEmbeddedCandu6();
+            ContractValidationResult<FullCoreDiffusionDataPack> dataPackResult =
+                FullCoreDiffusionDataPack.TryLoadEmbeddedCandu6();
             if (!dataPackResult.IsValid)
             {
                 return Invalid(dataPackResult.FirstDiagnostic);
@@ -81,8 +81,8 @@ namespace ReactorSim.Core
             return TryCreate(dataPackResult.Value);
         }
 
-        public static ContractValidationResult<SingleCellReflectiveDiffusionFixtureV1> TryCreate(
-            FullCoreDiffusionDataPackV1 dataPack)
+        public static ContractValidationResult<SingleCellReflectiveDiffusionFixture> TryCreate(
+            FullCoreDiffusionDataPack dataPack)
         {
             if (dataPack == null)
             {
@@ -92,7 +92,7 @@ namespace ReactorSim.Core
                     "A single-cell reflective fixture requires a validated diffusion data pack.");
             }
 
-            BurnupCoefficientTableV1? table = dataPack.CoefficientTables
+            BurnupCoefficientTable? table = dataPack.CoefficientTables
                 .SingleOrDefault(candidate => string.Equals(
                     candidate.MaterialVariantId.Value,
                     MaterialVariant,
@@ -114,7 +114,7 @@ namespace ReactorSim.Core
             }
 
             double freshBurnup = table.Rows[0].BurnupJPerKgHm;
-            ContractValidationResult<BurnupCoefficientLookupResultV1> lookupResult =
+            ContractValidationResult<BurnupCoefficientLookupResult> lookupResult =
                 table.TryLookup(freshBurnup);
             if (!lookupResult.IsValid)
             {
@@ -135,7 +135,7 @@ namespace ReactorSim.Core
             }
 
             NodeKey node = new NodeKey(new ChannelId(0), new BundlePosition(0));
-            BurnupCoefficientValuesV1 values = lookupResult.Value.Coefficients;
+            BurnupCoefficientValues values = lookupResult.Value.Coefficients;
             var nodeCoefficients = new SpatialNodeCoefficients(
                 node,
                 dataPack.NodeVolumeM3,
@@ -194,8 +194,8 @@ namespace ReactorSim.Core
                 return Invalid(convergencePolicyResult.FirstDiagnostic);
             }
 
-            return ContractValidationResult<SingleCellReflectiveDiffusionFixtureV1>.Valid(
-                new SingleCellReflectiveDiffusionFixtureV1(
+            return ContractValidationResult<SingleCellReflectiveDiffusionFixture>.Valid(
+                new SingleCellReflectiveDiffusionFixture(
                     dataPack,
                     lookupResult.Value,
                     topologyResult.Value,
@@ -206,7 +206,7 @@ namespace ReactorSim.Core
         }
 
         /// <summary>
-        /// Creates the actual P2-T02 one-step source iteration used by the
+        /// Creates the actual one-step source iteration used by the
         /// outer spatial eigen solve. Null initial flux selects its validated
         /// unit-flux seed in SpatialEigenIteration.
         /// </summary>
@@ -303,21 +303,21 @@ namespace ReactorSim.Core
             return CoreTopology.TryCreate(1, 1, new[] { channel });
         }
 
-        private static ContractValidationResult<SingleCellReflectiveDiffusionFixtureV1> Invalid(
+        private static ContractValidationResult<SingleCellReflectiveDiffusionFixture> Invalid(
             ContractDiagnostic diagnostic)
         {
-            return ContractValidationResult<SingleCellReflectiveDiffusionFixtureV1>.Invalid(
+            return ContractValidationResult<SingleCellReflectiveDiffusionFixture>.Invalid(
                 diagnostic.Code,
                 diagnostic.Path,
                 diagnostic.Message);
         }
 
-        private static ContractValidationResult<SingleCellReflectiveDiffusionFixtureV1> Invalid(
+        private static ContractValidationResult<SingleCellReflectiveDiffusionFixture> Invalid(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<SingleCellReflectiveDiffusionFixtureV1>.Invalid(
+            return ContractValidationResult<SingleCellReflectiveDiffusionFixture>.Invalid(
                 code,
                 path,
                 message);

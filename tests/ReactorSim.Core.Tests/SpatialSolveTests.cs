@@ -49,6 +49,17 @@ public sealed class SpatialSolveTests
             Assert.Equal(positionCount, result.FinalState!.Group1Flux.Count);
             Assert.Equal(positionCount, result.FinalState.Group2Flux.Count);
             Assert.Equal(fixture.TargetPowerWatts, result.FinalState.TotalPowerW, 10);
+            Assert.InRange(result.Diagnostics.NeutronBalanceRelative!.Value, 0, 1e-9);
+            if (positionCount == 2)
+            {
+                // Symmetry cancels the internal current. Each unit cell has
+                // one vacuum face, so thermal loss is 0.2 + 0.4 and fast
+                // removal plus leakage is 0.3 + 0.1 + 0.4.
+                const double ratio = 0.1 / (0.2 + 0.4);
+                const double k = (0.15 + 0.25 * ratio) / (0.3 + 0.1 + 0.4);
+                Assert.Equal(ratio, result.FinalState.Group2Flux[0] / result.FinalState.Group1Flux[0], 9);
+                Assert.Equal(k, result.FinalState.Eigenvalue, 9);
+            }
             Assert.InRange(
                 result.Diagnostics.PowerBalanceRelative!.Value,
                 0.0,
@@ -214,6 +225,7 @@ public sealed class SpatialSolveTests
         Assert.Equal(SpatialSolveStatus.Nonconverged, exhausted.Status);
         Assert.False(exhausted.HasUsableState);
         Assert.Null(exhausted.FinalState);
+        Assert.Null(exhausted.Diagnostics.NeutronBalanceRelative);
         Assert.Equal("maximum_iterations_exhausted", exhausted.Diagnostics.ConvergenceReason);
         Assert.Equal("SpatialEigenSolve.Nonconverged", exhausted.Diagnostics.FailureDiagnostic!.Code);
         Assert.Equal(1, exhausted.Diagnostics.IterationCount);
@@ -225,18 +237,18 @@ public sealed class SpatialSolveTests
     public void EmbeddedPracticePackSolvesAllCanonicalNodesWithConsistentPowerSums()
     {
         const double targetPowerWatts = 1_000_000_000.0;
-        FullCoreDiffusionDataPackV1 pack = Require(
-            FullCoreDiffusionDataPackV1.TryLoadEmbeddedCandu6());
-        FullCoreDiffusionModelV1 model = Require(
-            FullCoreDiffusionModelV1.TryCreateCandu6(pack));
-        SyntheticGameCoreStateV1 state = SyntheticGameCoreStateV1.CreatePractice();
-        FullCoreDiffusionSolveResultV1 result = Require(
+        FullCoreDiffusionDataPack pack = Require(
+            FullCoreDiffusionDataPack.TryLoadEmbeddedCandu6());
+        FullCoreDiffusionModel model = Require(
+            FullCoreDiffusionModel.TryCreateCandu6(pack));
+        SyntheticGameCoreState state = SyntheticGameCoreState.CreatePractice();
+        FullCoreDiffusionSolveResult result = Require(
             model.TrySolve(state.EnumerateBundles(), targetPowerWatts));
 
-        Assert.Equal(Candu6CoreTopologyFactoryV1.TopologySchemaId, pack.Descriptor.TopologySchemaId);
-        Assert.Equal(Candu6CoreTopologyFactoryV1.ChannelCount, pack.Descriptor.ChannelCount);
-        Assert.Equal(Candu6CoreTopologyFactoryV1.BundlePositionCount, pack.Descriptor.BundlePositionCount);
-        Assert.Equal(FullCoreDiffusionDataPackV1.SupportedUnitsProfileId, pack.Descriptor.UnitsProfileId);
+        Assert.Equal(Candu6CoreTopologyFactory.TopologySchemaId, pack.Descriptor.TopologySchemaId);
+        Assert.Equal(Candu6CoreTopologyFactory.ChannelCount, pack.Descriptor.ChannelCount);
+        Assert.Equal(Candu6CoreTopologyFactory.BundlePositionCount, pack.Descriptor.BundlePositionCount);
+        Assert.Equal(FullCoreDiffusionDataPack.SupportedUnitsProfileId, pack.Descriptor.UnitsProfileId);
         Assert.Equal(ExpectedEnergyGroupOrder, pack.EnergyGroupOrder);
         Assert.True(pack.Descriptor.ValidateCompatibility(model.Topology).IsValid);
         Assert.Equal(4560, model.NodeCount);
@@ -262,12 +274,12 @@ public sealed class SpatialSolveTests
 
         double channelTotal = 0.0;
         for (int channelIndex = 0;
-             channelIndex < (int)Candu6CoreTopologyFactoryV1.ChannelCount;
+             channelIndex < (int)Candu6CoreTopologyFactory.ChannelCount;
              channelIndex++)
         {
             double bundleTotal = result.NodePowerWatts
-                .Skip(channelIndex * (int)Candu6CoreTopologyFactoryV1.BundlePositionCount)
-                .Take((int)Candu6CoreTopologyFactoryV1.BundlePositionCount)
+                .Skip(channelIndex * (int)Candu6CoreTopologyFactory.BundlePositionCount)
+                .Take((int)Candu6CoreTopologyFactory.BundlePositionCount)
                 .Sum();
             Assert.True(double.IsFinite(bundleTotal) && bundleTotal >= 0.0);
             channelTotal += bundleTotal;
@@ -443,11 +455,11 @@ public sealed class SpatialSolveTests
             .ToArray();
     }
 
-    private static FullCoreDiffusionModelV1 CreateFullCoreModel()
+    private static FullCoreDiffusionModel CreateFullCoreModel()
     {
-        FullCoreDiffusionDataPackV1 pack = Require(
-            FullCoreDiffusionDataPackV1.TryLoadEmbeddedCandu6());
-        return Require(FullCoreDiffusionModelV1.TryCreateCandu6(pack));
+        FullCoreDiffusionDataPack pack = Require(
+            FullCoreDiffusionDataPack.TryLoadEmbeddedCandu6());
+        return Require(FullCoreDiffusionModel.TryCreateCandu6(pack));
     }
 
     private static T Require<T>(ContractValidationResult<T> result)

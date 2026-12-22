@@ -116,9 +116,9 @@ namespace ReactorSim.Game
         }
         internal static ContractValidationResult<ConfiguredCoreTransaction>
             Build(ConfiguredCoreDesign design,
-                PracticeLiquidZoneRrsMappingV1? zoneMapping, EquilibriumCoreSolverV1 currentSolver,
-                SyntheticGameCoreStateV1 core, PracticeLiquidZoneRrsV1 rrs, PracticeXenonStateV1 xenon,
-                double simulationTime, ulong version)
+                PracticeLiquidZoneRrsMapping? zoneMapping, EquilibriumCoreSolver currentSolver,
+                SyntheticGameCoreState core, PracticeLiquidZoneRrs rrs, PracticeXenonState xenon,
+                double simulationTime, ulong version, IReadOnlyList<double> referenceNodePowerWatts)
         {
             if (design == null)
             {
@@ -131,10 +131,10 @@ namespace ReactorSim.Game
             var overrides = design.ReflectiveFaceOverrides
                 .OrderBy(entry => entry.Key)
                 .SelectMany(entry => entry.Value.Select(face =>
-                    new ReflectiveFaceOverrideV1(entry.Key, face)))
+                    new ReflectiveFaceOverride(entry.Key, face)))
                 .ToArray();
             ContractValidationResult<CoreTopology> topology =
-                Candu6CoreTopologyFactoryV1.TryCreate(overrides);
+                Candu6CoreTopologyFactory.TryCreate(overrides);
             if (!topology.IsValid)
             {
                 return InvalidConfiguredTransaction(
@@ -153,8 +153,8 @@ namespace ReactorSim.Game
                     stencil.FirstDiagnostic.Message);
             }
 
-            ContractValidationResult<FullCoreDiffusionModelV1> model =
-                FullCoreDiffusionModelV1.TryCreate(
+            ContractValidationResult<FullCoreDiffusionModel> model =
+                FullCoreDiffusionModel.TryCreate(
                     currentSolver.DataPack,
                     topology.Value,
                     stencil.Value,
@@ -167,11 +167,8 @@ namespace ReactorSim.Game
                     model.FirstDiagnostic.Message);
             }
 
-            ContractValidationResult<EquilibriumCoreSolverV1> solver =
-                EquilibriumCoreSolverV1.TryCreate(
-                    model.Value,
-                    core.EnumerateBundles(),
-                    currentSolver.TargetPowerWatts);
+            ContractValidationResult<EquilibriumCoreSolver> solver =
+                currentSolver.TryRebuildForGeometry(model.Value, core.EnumerateBundles());
             if (!solver.IsValid)
             {
                 return InvalidConfiguredTransaction(
@@ -180,23 +177,23 @@ namespace ReactorSim.Game
                     solver.FirstDiagnostic.Message);
             }
 
-            PracticeLiquidZoneRrsV1 previousRrs = rrs;
+            PracticeLiquidZoneRrs previousRrs = rrs;
             if (zoneMapping != null)
             {
-                var remapped = PracticeLiquidZoneRrsV1.TryCreate(zoneMapping,
-                    solver.Value.CurrentProjection, simulationTime, rrs.ZoneFills);
+                var remapped = PracticeLiquidZoneRrs.TryCreate(zoneMapping,
+                    solver.Value.CurrentProjection, simulationTime, rrs.ZoneFills, referenceNodePowerWatts: referenceNodePowerWatts);
                 if (!remapped.IsValid)
                     return InvalidConfiguredTransaction(remapped.FirstDiagnostic.Code,
                         remapped.FirstDiagnostic.Path, remapped.FirstDiagnostic.Message);
                 previousRrs = remapped.Value;
             }
-            ContractValidationResult<PracticeLiquidZoneRrsEquilibriumResultV1> regulated =
-                PracticeLiquidZoneRrsV1.TryRunEquilibrium(
+            ContractValidationResult<PracticeLiquidZoneRrsEquilibriumResult> regulated =
+                PracticeLiquidZoneRrs.TryRunEquilibrium(
                     solver.Value,
                     core.EnumerateBundles(),
                     previousRrs,
                     simulationTime,
-                    backgroundOverlay: xenon.BuildOverlay(design.NonfuelNodes));
+                    backgroundOverlay: xenon.BuildOverlay(design.NonfuelNodes), settleReferenceShape: true);
             if (!regulated.IsValid)
             {
                 return InvalidConfiguredTransaction(
@@ -292,20 +289,20 @@ namespace ReactorSim.Game
             switch (face)
             {
                 case TopologyFace.North:
-                    column = Candu6CoreTopologyFactoryV1.GetPosition(node.ChannelId.Value).Column;
-                    displayRow = Candu6CoreTopologyFactoryV1.GetPosition(node.ChannelId.Value).DisplayRow - 1;
+                    column = Candu6CoreTopologyFactory.GetPosition(node.ChannelId.Value).Column;
+                    displayRow = Candu6CoreTopologyFactory.GetPosition(node.ChannelId.Value).DisplayRow - 1;
                     break;
                 case TopologyFace.East:
-                    column = Candu6CoreTopologyFactoryV1.GetPosition(node.ChannelId.Value).Column + 1;
-                    displayRow = Candu6CoreTopologyFactoryV1.GetPosition(node.ChannelId.Value).DisplayRow;
+                    column = Candu6CoreTopologyFactory.GetPosition(node.ChannelId.Value).Column + 1;
+                    displayRow = Candu6CoreTopologyFactory.GetPosition(node.ChannelId.Value).DisplayRow;
                     break;
                 case TopologyFace.South:
-                    column = Candu6CoreTopologyFactoryV1.GetPosition(node.ChannelId.Value).Column;
-                    displayRow = Candu6CoreTopologyFactoryV1.GetPosition(node.ChannelId.Value).DisplayRow + 1;
+                    column = Candu6CoreTopologyFactory.GetPosition(node.ChannelId.Value).Column;
+                    displayRow = Candu6CoreTopologyFactory.GetPosition(node.ChannelId.Value).DisplayRow + 1;
                     break;
                 case TopologyFace.West:
-                    column = Candu6CoreTopologyFactoryV1.GetPosition(node.ChannelId.Value).Column - 1;
-                    displayRow = Candu6CoreTopologyFactoryV1.GetPosition(node.ChannelId.Value).DisplayRow;
+                    column = Candu6CoreTopologyFactory.GetPosition(node.ChannelId.Value).Column - 1;
+                    displayRow = Candu6CoreTopologyFactory.GetPosition(node.ChannelId.Value).DisplayRow;
                     break;
                 case TopologyFace.EndA:
                     if (node.Position.Value == 0)
@@ -332,7 +329,7 @@ namespace ReactorSim.Game
                     return false;
             }
 
-            if (!Candu6CoreTopologyFactoryV1.TryGetChannelIndex(
+            if (!Candu6CoreTopologyFactory.TryGetChannelIndex(
                     column,
                     displayRow,
                     out uint neighborChannel))

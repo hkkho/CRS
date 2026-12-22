@@ -10,7 +10,7 @@ namespace ReactorSim.Core
     /// coefficient pack. This is an audit classification, not a physics
     /// calibration claim.
     /// </summary>
-    public enum CoefficientAuditClassificationV1 : byte
+    public enum CoefficientAuditClassification : byte
     {
         Missing = 0,
         ExplicitBurnupDependent = 1,
@@ -23,7 +23,7 @@ namespace ReactorSim.Core
     /// Stable names for the two-group coefficient quantities and the two
     /// pack-level metadata fields covered by the Slice 0 audit.
     /// </summary>
-    public enum DiffusionAuditFieldV1 : byte
+    public enum DiffusionAuditField : byte
     {
         D1 = 1,
         D2 = 2,
@@ -44,7 +44,7 @@ namespace ReactorSim.Core
     /// Deterministic checks applied to one burnup coefficient table and its
     /// containing pack geometry.
     /// </summary>
-    public enum DiffusionPackAuditCheckIdV1 : byte
+    public enum DiffusionPackAuditCheckId : byte
     {
         BurnupSiConversion = 1,
         TableDomain = 2,
@@ -61,11 +61,11 @@ namespace ReactorSim.Core
     /// <summary>
     /// Immutable classification of one audited field for one material table.
     /// </summary>
-    public sealed class DiffusionPackAuditFindingV1
+    public sealed class DiffusionPackAuditFinding
     {
-        internal DiffusionPackAuditFindingV1(
-            DiffusionAuditFieldV1 field,
-            CoefficientAuditClassificationV1 classification,
+        internal DiffusionPackAuditFinding(
+            DiffusionAuditField field,
+            CoefficientAuditClassification classification,
             StableId tableId,
             string materialVariantId,
             string message)
@@ -77,9 +77,9 @@ namespace ReactorSim.Core
             Message = message ?? string.Empty;
         }
 
-        public DiffusionAuditFieldV1 Field { get; }
+        public DiffusionAuditField Field { get; }
 
-        public CoefficientAuditClassificationV1 Classification { get; }
+        public CoefficientAuditClassification Classification { get; }
 
         public StableId TableId { get; }
 
@@ -96,10 +96,10 @@ namespace ReactorSim.Core
     /// <summary>
     /// Immutable result of one deterministic audit check.
     /// </summary>
-    public sealed class DiffusionPackAuditCheckV1
+    public sealed class DiffusionPackAuditCheck
     {
-        internal DiffusionPackAuditCheckV1(
-            DiffusionPackAuditCheckIdV1 checkId,
+        internal DiffusionPackAuditCheck(
+            DiffusionPackAuditCheckId checkId,
             StableId tableId,
             string materialVariantId,
             bool passed,
@@ -112,7 +112,7 @@ namespace ReactorSim.Core
             Message = message ?? string.Empty;
         }
 
-        public DiffusionPackAuditCheckIdV1 CheckId { get; }
+        public DiffusionPackAuditCheckId CheckId { get; }
 
         public StableId TableId { get; }
 
@@ -126,20 +126,20 @@ namespace ReactorSim.Core
     /// <summary>
     /// Immutable audit result for one material's burnup table.
     /// </summary>
-    public sealed class DiffusionCoefficientTableAuditV1
+    public sealed class DiffusionCoefficientTableAudit
     {
         private readonly ReadOnlyCollection<double> _burnupKnotsJPerKgHm;
         private readonly ReadOnlyCollection<double> _burnupKnotsMwDayPerKgHm;
-        private readonly ReadOnlyCollection<DiffusionPackAuditFindingV1> _findings;
-        private readonly ReadOnlyCollection<DiffusionPackAuditCheckV1> _checks;
+        private readonly ReadOnlyCollection<DiffusionPackAuditFinding> _findings;
+        private readonly ReadOnlyCollection<DiffusionPackAuditCheck> _checks;
 
-        internal DiffusionCoefficientTableAuditV1(
+        internal DiffusionCoefficientTableAudit(
             StableId tableId,
             MaterialVariantId materialVariantId,
             IEnumerable<double> burnupKnotsJPerKgHm,
             IEnumerable<double> burnupKnotsMwDayPerKgHm,
-            IEnumerable<DiffusionPackAuditFindingV1> findings,
-            IEnumerable<DiffusionPackAuditCheckV1> checks)
+            IEnumerable<DiffusionPackAuditFinding> findings,
+            IEnumerable<DiffusionPackAuditCheck> checks)
         {
             TableId = tableId;
             MaterialVariantId = materialVariantId;
@@ -147,10 +147,10 @@ namespace ReactorSim.Core
                 (burnupKnotsJPerKgHm ?? Array.Empty<double>()).ToArray());
             _burnupKnotsMwDayPerKgHm = new ReadOnlyCollection<double>(
                 (burnupKnotsMwDayPerKgHm ?? Array.Empty<double>()).ToArray());
-            _findings = new ReadOnlyCollection<DiffusionPackAuditFindingV1>(
-                (findings ?? Array.Empty<DiffusionPackAuditFindingV1>()).ToArray());
-            _checks = new ReadOnlyCollection<DiffusionPackAuditCheckV1>(
-                (checks ?? Array.Empty<DiffusionPackAuditCheckV1>()).ToArray());
+            _findings = new ReadOnlyCollection<DiffusionPackAuditFinding>(
+                (findings ?? Array.Empty<DiffusionPackAuditFinding>()).ToArray());
+            _checks = new ReadOnlyCollection<DiffusionPackAuditCheck>(
+                (checks ?? Array.Empty<DiffusionPackAuditCheck>()).ToArray());
         }
 
         public StableId TableId { get; }
@@ -167,12 +167,12 @@ namespace ReactorSim.Core
             get { return _burnupKnotsMwDayPerKgHm; }
         }
 
-        public IReadOnlyList<DiffusionPackAuditFindingV1> Findings
+        public IReadOnlyList<DiffusionPackAuditFinding> Findings
         {
             get { return _findings; }
         }
 
-        public IReadOnlyList<DiffusionPackAuditCheckV1> Checks
+        public IReadOnlyList<DiffusionPackAuditCheck> Checks
         {
             get { return _checks; }
         }
@@ -182,9 +182,9 @@ namespace ReactorSim.Core
             get { return _checks.Count > 0 && _checks.All(check => check.Passed); }
         }
 
-        public DiffusionPackAuditFindingV1 GetFinding(DiffusionAuditFieldV1 field)
+        public DiffusionPackAuditFinding GetFinding(DiffusionAuditField field)
         {
-            DiffusionPackAuditFindingV1? finding = _findings.FirstOrDefault(
+            DiffusionPackAuditFinding? finding = _findings.FirstOrDefault(
                 candidate => candidate.Field == field);
             if (finding == null)
             {
@@ -201,28 +201,28 @@ namespace ReactorSim.Core
     /// missing xenon basis and synthetic provenance are findings in this
     /// report; they do not reject the current gameplay pack.
     /// </summary>
-    public sealed class DiffusionDataPackAuditV1
+    public sealed class DiffusionDataPackAudit
     {
-        private readonly ReadOnlyCollection<DiffusionCoefficientTableAuditV1> _tables;
-        private readonly ReadOnlyCollection<DiffusionPackAuditFindingV1> _findings;
-        private readonly ReadOnlyCollection<DiffusionPackAuditCheckV1> _checks;
+        private readonly ReadOnlyCollection<DiffusionCoefficientTableAudit> _tables;
+        private readonly ReadOnlyCollection<DiffusionPackAuditFinding> _findings;
+        private readonly ReadOnlyCollection<DiffusionPackAuditCheck> _checks;
 
-        private DiffusionDataPackAuditV1(
-            FullCoreDiffusionDataPackV1 dataPack,
+        private DiffusionDataPackAudit(
+            FullCoreDiffusionDataPack dataPack,
             bool syntheticOrProvisional,
-            IEnumerable<DiffusionCoefficientTableAuditV1> tables,
-            IEnumerable<DiffusionPackAuditFindingV1> findings,
-            IEnumerable<DiffusionPackAuditCheckV1> checks)
+            IEnumerable<DiffusionCoefficientTableAudit> tables,
+            IEnumerable<DiffusionPackAuditFinding> findings,
+            IEnumerable<DiffusionPackAuditCheck> checks)
         {
             DataPackId = dataPack.Descriptor.DataPackId;
             DataPackVersion = dataPack.Descriptor.DataPackVersion;
             IsSyntheticOrProvisional = syntheticOrProvisional;
-            _tables = new ReadOnlyCollection<DiffusionCoefficientTableAuditV1>(
-                (tables ?? Array.Empty<DiffusionCoefficientTableAuditV1>()).ToArray());
-            _findings = new ReadOnlyCollection<DiffusionPackAuditFindingV1>(
-                (findings ?? Array.Empty<DiffusionPackAuditFindingV1>()).ToArray());
-            _checks = new ReadOnlyCollection<DiffusionPackAuditCheckV1>(
-                (checks ?? Array.Empty<DiffusionPackAuditCheckV1>()).ToArray());
+            _tables = new ReadOnlyCollection<DiffusionCoefficientTableAudit>(
+                (tables ?? Array.Empty<DiffusionCoefficientTableAudit>()).ToArray());
+            _findings = new ReadOnlyCollection<DiffusionPackAuditFinding>(
+                (findings ?? Array.Empty<DiffusionPackAuditFinding>()).ToArray());
+            _checks = new ReadOnlyCollection<DiffusionPackAuditCheck>(
+                (checks ?? Array.Empty<DiffusionPackAuditCheck>()).ToArray());
         }
 
         public StableId DataPackId { get; }
@@ -231,17 +231,17 @@ namespace ReactorSim.Core
 
         public bool IsSyntheticOrProvisional { get; }
 
-        public IReadOnlyList<DiffusionCoefficientTableAuditV1> Tables
+        public IReadOnlyList<DiffusionCoefficientTableAudit> Tables
         {
             get { return _tables; }
         }
 
-        public IReadOnlyList<DiffusionPackAuditFindingV1> Findings
+        public IReadOnlyList<DiffusionPackAuditFinding> Findings
         {
             get { return _findings; }
         }
 
-        public IReadOnlyList<DiffusionPackAuditCheckV1> Checks
+        public IReadOnlyList<DiffusionPackAuditCheck> Checks
         {
             get { return _checks; }
         }
@@ -258,10 +258,10 @@ namespace ReactorSim.Core
                 return _tables.Count > 0 &&
                        _tables.All(table => table.Passed) &&
                        _findings.All(finding =>
-                           finding.Field != DiffusionAuditFieldV1.XenonBasis ||
-                           (finding.Classification == CoefficientAuditClassificationV1.Missing ||
-                            finding.Classification == CoefficientAuditClassificationV1.ExplicitBurnupDependent ||
-                            finding.Classification == CoefficientAuditClassificationV1.ExplicitConstant));
+                           finding.Field != DiffusionAuditField.XenonBasis ||
+                           (finding.Classification == CoefficientAuditClassification.Missing ||
+                            finding.Classification == CoefficientAuditClassification.ExplicitBurnupDependent ||
+                            finding.Classification == CoefficientAuditClassification.ExplicitConstant));
             }
         }
 
@@ -270,8 +270,8 @@ namespace ReactorSim.Core
             get
             {
                 return _findings.Any(finding =>
-                    finding.Field == DiffusionAuditFieldV1.XenonBasis &&
-                    finding.Classification == CoefficientAuditClassificationV1.Missing);
+                    finding.Field == DiffusionAuditField.XenonBasis &&
+                    finding.Classification == CoefficientAuditClassification.Missing);
             }
         }
 
@@ -290,9 +290,9 @@ namespace ReactorSim.Core
             get { return IsCurrentGameplayAdmissible && !RequiresReplacementForFinalCalibratedPhysics; }
         }
 
-        public DiffusionPackAuditFindingV1 GetFinding(DiffusionAuditFieldV1 field)
+        public DiffusionPackAuditFinding GetFinding(DiffusionAuditField field)
         {
-            DiffusionPackAuditFindingV1? finding = _findings.FirstOrDefault(
+            DiffusionPackAuditFinding? finding = _findings.FirstOrDefault(
                 candidate => candidate.Field == field);
             if (finding == null)
             {
@@ -302,12 +302,12 @@ namespace ReactorSim.Core
             return finding;
         }
 
-        public static ContractValidationResult<DiffusionDataPackAuditV1> TryAudit(
-            FullCoreDiffusionDataPackV1 dataPack)
+        public static ContractValidationResult<DiffusionDataPackAudit> TryAudit(
+            FullCoreDiffusionDataPack dataPack)
         {
             if (dataPack == null)
             {
-                return ContractValidationResult<DiffusionDataPackAuditV1>.Invalid(
+                return ContractValidationResult<DiffusionDataPackAudit>.Invalid(
                     "DiffusionDataPackAudit.DataPack.Missing",
                     "data_pack",
                     "A diffusion data-pack audit requires a loaded immutable data pack.");
@@ -315,19 +315,19 @@ namespace ReactorSim.Core
 
             if (dataPack.CoefficientTables == null || dataPack.CoefficientTables.Count == 0)
             {
-                return ContractValidationResult<DiffusionDataPackAuditV1>.Invalid(
+                return ContractValidationResult<DiffusionDataPackAudit>.Invalid(
                     "DiffusionDataPackAudit.Tables.Empty",
                     "coefficient_tables",
                     "A diffusion data-pack audit requires at least one coefficient table.");
             }
 
-            var tables = new List<DiffusionCoefficientTableAuditV1>(
+            var tables = new List<DiffusionCoefficientTableAudit>(
                 dataPack.CoefficientTables.Count);
-            var findings = new List<DiffusionPackAuditFindingV1>();
-            var checks = new List<DiffusionPackAuditCheckV1>();
-            foreach (BurnupCoefficientTableV1 table in dataPack.CoefficientTables)
+            var findings = new List<DiffusionPackAuditFinding>();
+            var checks = new List<DiffusionPackAuditCheck>();
+            foreach (BurnupCoefficientTable table in dataPack.CoefficientTables)
             {
-                DiffusionCoefficientTableAuditV1 tableAudit = AuditTable(dataPack, table);
+                DiffusionCoefficientTableAudit tableAudit = AuditTable(dataPack, table);
                 tables.Add(tableAudit);
                 findings.AddRange(tableAudit.Findings);
                 checks.AddRange(tableAudit.Checks);
@@ -335,13 +335,13 @@ namespace ReactorSim.Core
 
             // A supported explicit reference declares the included Xe component.
             // Archived packs without metadata retain a missing-basis finding.
-            findings.Add(new DiffusionPackAuditFindingV1(
-                DiffusionAuditFieldV1.XenonBasis,
-                dataPack.DeclaredXenonBasis == XenonBasisV1.Excluded ? CoefficientAuditClassificationV1.ExplicitConstant :
-                dataPack.XenonReference == null ? CoefficientAuditClassificationV1.Missing : CoefficientAuditClassificationV1.ExplicitBurnupDependent,
+            findings.Add(new DiffusionPackAuditFinding(
+                DiffusionAuditField.XenonBasis,
+                dataPack.DeclaredXenonBasis == XenonBasis.Excluded ? CoefficientAuditClassification.ExplicitConstant :
+                dataPack.XenonReference == null ? CoefficientAuditClassification.Missing : CoefficientAuditClassification.ExplicitBurnupDependent,
                 StableId.Empty,
                 string.Empty,
-                dataPack.DeclaredXenonBasis == XenonBasisV1.Excluded ? "The pack explicitly declares a Xe-free coefficient basis." :
+                dataPack.DeclaredXenonBasis == XenonBasis.Excluded ? "The pack explicitly declares a Xe-free coefficient basis." :
                 dataPack.XenonReference == null ? "The full-core diffusion pack schema declares no xenon basis; no basis was inferred." :
                     "The pack explicitly includes a burnup-bound Xe-135 reference; live xenon replaces that component."));
 
@@ -354,8 +354,8 @@ namespace ReactorSim.Core
                     ContainsProvisionalMarker(table.DataVersion) ||
                     ContainsProvisionalMarker(table.SourceProvenance));
 
-            return ContractValidationResult<DiffusionDataPackAuditV1>.Valid(
-                new DiffusionDataPackAuditV1(
+            return ContractValidationResult<DiffusionDataPackAudit>.Valid(
+                new DiffusionDataPackAudit(
                     dataPack,
                     syntheticOrProvisional,
                     tables,
@@ -363,116 +363,116 @@ namespace ReactorSim.Core
                     checks));
         }
 
-        public static ContractValidationResult<DiffusionDataPackAuditV1> TryCreate(
-            FullCoreDiffusionDataPackV1 dataPack)
+        public static ContractValidationResult<DiffusionDataPackAudit> TryCreate(
+            FullCoreDiffusionDataPack dataPack)
         {
             return TryAudit(dataPack);
         }
 
-        private static DiffusionCoefficientTableAuditV1 AuditTable(
-            FullCoreDiffusionDataPackV1 dataPack,
-            BurnupCoefficientTableV1 table)
+        private static DiffusionCoefficientTableAudit AuditTable(
+            FullCoreDiffusionDataPack dataPack,
+            BurnupCoefficientTable table)
         {
-            BurnupCoefficientRowV1[] rows = table.Rows == null
-                ? Array.Empty<BurnupCoefficientRowV1>()
+            BurnupCoefficientRow[] rows = table.Rows == null
+                ? Array.Empty<BurnupCoefficientRow>()
                 : table.Rows.ToArray();
             double[] burnupKnotsJPerKgHm = rows
                 .Where(row => row != null)
                 .Select(row => row.BurnupJPerKgHm)
                 .ToArray();
             double[] burnupKnotsMwDayPerKgHm = burnupKnotsJPerKgHm
-                .Select(burnup => burnup / InfiniteCellDiffusionModelV1.JoulesPerMegaWattDayPerKilogramHm)
+                .Select(burnup => burnup / InfiniteCellDiffusionModel.JoulesPerMegaWattDayPerKilogramHm)
                 .ToArray();
 
             string materialVariantId = table.MaterialVariantId.Value;
-            var findings = new List<DiffusionPackAuditFindingV1>();
+            var findings = new List<DiffusionPackAuditFinding>();
             AddFinding(
                 findings,
                 table,
-                DiffusionAuditFieldV1.D1,
+                DiffusionAuditField.D1,
                 HasUsableGeometryConductances(dataPack),
-                CoefficientAuditClassificationV1.IndirectConstant,
-                CoefficientAuditClassificationV1.Missing,
+                CoefficientAuditClassification.IndirectConstant,
+                CoefficientAuditClassification.Missing,
                 "D1 is not an explicit burnup-table field; group-1 leakage is represented by constant geometry conductances.");
             AddFinding(
                 findings,
                 table,
-                DiffusionAuditFieldV1.D2,
+                DiffusionAuditField.D2,
                 HasUsableGeometryConductances(dataPack),
-                CoefficientAuditClassificationV1.IndirectConstant,
-                CoefficientAuditClassificationV1.Missing,
+                CoefficientAuditClassification.IndirectConstant,
+                CoefficientAuditClassification.Missing,
                 "D2 is not an explicit burnup-table field; group-2 leakage is represented by constant geometry conductances.");
-            AddExplicitFinding(findings, table, DiffusionAuditFieldV1.SigmaA1, rows, values => values.AbsorptionGroup1PerM);
-            AddExplicitFinding(findings, table, DiffusionAuditFieldV1.SigmaA2, rows, values => values.AbsorptionGroup2PerM);
-            AddExplicitFinding(findings, table, DiffusionAuditFieldV1.SigmaS1To2, rows, values => values.DownscatterGroup1To2PerM);
-            AddExplicitFinding(findings, table, DiffusionAuditFieldV1.SigmaF1, rows, values => values.FissionGroup1PerM);
-            AddExplicitFinding(findings, table, DiffusionAuditFieldV1.SigmaF2, rows, values => values.FissionGroup2PerM);
-            AddExplicitFinding(findings, table, DiffusionAuditFieldV1.NuSigmaF1, rows, values => values.NuFissionGroup1PerM);
-            AddExplicitFinding(findings, table, DiffusionAuditFieldV1.NuSigmaF2, rows, values => values.NuFissionGroup2PerM);
-            AddExplicitFinding(findings, table, DiffusionAuditFieldV1.Chi1, rows, values => values.ChiGroup1);
-            findings.Add(new DiffusionPackAuditFindingV1(
-                DiffusionAuditFieldV1.Chi2,
-                CoefficientAuditClassificationV1.Derived,
+            AddExplicitFinding(findings, table, DiffusionAuditField.SigmaA1, rows, values => values.AbsorptionGroup1PerM);
+            AddExplicitFinding(findings, table, DiffusionAuditField.SigmaA2, rows, values => values.AbsorptionGroup2PerM);
+            AddExplicitFinding(findings, table, DiffusionAuditField.SigmaS1To2, rows, values => values.DownscatterGroup1To2PerM);
+            AddExplicitFinding(findings, table, DiffusionAuditField.SigmaF1, rows, values => values.FissionGroup1PerM);
+            AddExplicitFinding(findings, table, DiffusionAuditField.SigmaF2, rows, values => values.FissionGroup2PerM);
+            AddExplicitFinding(findings, table, DiffusionAuditField.NuSigmaF1, rows, values => values.NuFissionGroup1PerM);
+            AddExplicitFinding(findings, table, DiffusionAuditField.NuSigmaF2, rows, values => values.NuFissionGroup2PerM);
+            AddExplicitFinding(findings, table, DiffusionAuditField.Chi1, rows, values => values.ChiGroup1);
+            findings.Add(new DiffusionPackAuditFinding(
+                DiffusionAuditField.Chi2,
+                CoefficientAuditClassification.Derived,
                 table.TableId,
                 materialVariantId,
                 "chi2 is derived as 1 - chi1 and is not independently interpolated or stored."));
-            AddExplicitFinding(findings, table, DiffusionAuditFieldV1.EnergyPerFission, rows, values => values.EnergyPerFissionJ);
+            AddExplicitFinding(findings, table, DiffusionAuditField.EnergyPerFission, rows, values => values.EnergyPerFissionJ);
 
-            var checks = new List<DiffusionPackAuditCheckV1>
+            var checks = new List<DiffusionPackAuditCheck>
             {
                 Check(
                     table,
-                    DiffusionPackAuditCheckIdV1.BurnupSiConversion,
+                    DiffusionPackAuditCheckId.BurnupSiConversion,
                     HasValidBurnupConversion(rows),
                     "Every SI burnup knot converts to a finite nonnegative MWd/kg_HM value using 8.64e10 J/kg_HM per MWd/kg_HM."),
                 Check(
                     table,
-                    DiffusionPackAuditCheckIdV1.TableDomain,
+                    DiffusionPackAuditCheckId.TableDomain,
                     HasValidTableDomain(rows),
                     "Burnup knots are finite, nonnegative, and strictly increasing with a closed lookup domain."),
                 Check(
                     table,
-                    DiffusionPackAuditCheckIdV1.ExactKnotLookup,
+                    DiffusionPackAuditCheckId.ExactKnotLookup,
                     HasExactKnotLookups(table, rows),
                     "Every stored knot resolves exactly without interpolation."),
                 Check(
                     table,
-                    DiffusionPackAuditCheckIdV1.PiecewiseLinearInterpolation,
+                    DiffusionPackAuditCheckId.PiecewiseLinearInterpolation,
                     HasPiecewiseLinearInterpolation(table, rows),
                     "Interior lookups match deterministic piecewise-linear interpolation between adjacent knots."),
                 Check(
                     table,
-                    DiffusionPackAuditCheckIdV1.NoExtrapolation,
+                    DiffusionPackAuditCheckId.NoExtrapolation,
                     RejectsExtrapolation(table, rows),
                     "Lookups outside the closed table domain are rejected without extrapolation or clamping."),
                 Check(
                     table,
-                    DiffusionPackAuditCheckIdV1.FiniteNonnegativeValues,
+                    DiffusionPackAuditCheckId.FiniteNonnegativeValues,
                     HasFiniteNonnegativeValues(rows),
                     "Cross sections and derived chi values are finite and nonnegative; energy per fission is finite and positive."),
                 Check(
                     table,
-                    DiffusionPackAuditCheckIdV1.AbsorptionAtLeastFission,
+                    DiffusionPackAuditCheckId.AbsorptionAtLeastFission,
                     AbsorptionDominatesFission(rows),
                     "Sigma_a is greater than or equal to Sigma_f in both energy groups at every knot."),
                 Check(
                     table,
-                    DiffusionPackAuditCheckIdV1.NuSigmaFToSigmaFRatios,
+                    DiffusionPackAuditCheckId.NuSigmaFToSigmaFRatios,
                     HasCredibleNuRatios(rows),
                     "Each nonzero nuSigma_f/Sigma_f ratio is finite and strictly positive, with zero fission support matched by zero nuSigma_f."),
                 Check(
                     table,
-                    DiffusionPackAuditCheckIdV1.ChiSum,
+                    DiffusionPackAuditCheckId.ChiSum,
                     HasUnitChiSum(rows),
                     "The fission-spectrum components are finite, nonnegative, and sum to one."),
                 Check(
                     table,
-                    DiffusionPackAuditCheckIdV1.ConstantGeometryConductances,
+                    DiffusionPackAuditCheckId.ConstantGeometryConductances,
                     HasUsableGeometryConductances(dataPack),
                     "Group diffusion/leakage is represented by finite positive pack-level geometry conductances, not burnup rows.")
             };
 
-            return new DiffusionCoefficientTableAuditV1(
+            return new DiffusionCoefficientTableAudit(
                 table.TableId,
                 table.MaterialVariantId,
                 burnupKnotsJPerKgHm,
@@ -482,19 +482,19 @@ namespace ReactorSim.Core
         }
 
         private static void AddExplicitFinding(
-            List<DiffusionPackAuditFindingV1> findings,
-            BurnupCoefficientTableV1 table,
-            DiffusionAuditFieldV1 field,
-            IReadOnlyList<BurnupCoefficientRowV1> rows,
-            Func<BurnupCoefficientValuesV1, double> selector)
+            List<DiffusionPackAuditFinding> findings,
+            BurnupCoefficientTable table,
+            DiffusionAuditField field,
+            IReadOnlyList<BurnupCoefficientRow> rows,
+            Func<BurnupCoefficientValues, double> selector)
         {
-            CoefficientAuditClassificationV1 classification = ClassifyExplicit(rows, selector);
-            string message = classification == CoefficientAuditClassificationV1.ExplicitBurnupDependent
+            CoefficientAuditClassification classification = ClassifyExplicit(rows, selector);
+            string message = classification == CoefficientAuditClassification.ExplicitBurnupDependent
                 ? "The field is stored explicitly in SI burnup rows and changes across the table."
-                : classification == CoefficientAuditClassificationV1.ExplicitConstant
+                : classification == CoefficientAuditClassification.ExplicitConstant
                     ? "The field is stored explicitly in SI burnup rows and is constant across the table."
                     : "The field is not available in every validated burnup row.";
-            findings.Add(new DiffusionPackAuditFindingV1(
+            findings.Add(new DiffusionPackAuditFinding(
                 field,
                 classification,
                 table.TableId,
@@ -503,15 +503,15 @@ namespace ReactorSim.Core
         }
 
         private static void AddFinding(
-            List<DiffusionPackAuditFindingV1> findings,
-            BurnupCoefficientTableV1 table,
-            DiffusionAuditFieldV1 field,
+            List<DiffusionPackAuditFinding> findings,
+            BurnupCoefficientTable table,
+            DiffusionAuditField field,
             bool represented,
-            CoefficientAuditClassificationV1 representedClassification,
-            CoefficientAuditClassificationV1 missingClassification,
+            CoefficientAuditClassification representedClassification,
+            CoefficientAuditClassification missingClassification,
             string message)
         {
-            findings.Add(new DiffusionPackAuditFindingV1(
+            findings.Add(new DiffusionPackAuditFinding(
                 field,
                 represented ? representedClassification : missingClassification,
                 table.TableId,
@@ -519,13 +519,13 @@ namespace ReactorSim.Core
                 message));
         }
 
-        private static CoefficientAuditClassificationV1 ClassifyExplicit(
-            IReadOnlyList<BurnupCoefficientRowV1> rows,
-            Func<BurnupCoefficientValuesV1, double> selector)
+        private static CoefficientAuditClassification ClassifyExplicit(
+            IReadOnlyList<BurnupCoefficientRow> rows,
+            Func<BurnupCoefficientValues, double> selector)
         {
             if (rows == null || rows.Count == 0 || rows.Any(row => row == null || row.Coefficients == null))
             {
-                return CoefficientAuditClassificationV1.Missing;
+                return CoefficientAuditClassification.Missing;
             }
 
             double first = selector(rows[0].Coefficients);
@@ -533,20 +533,20 @@ namespace ReactorSim.Core
             {
                 if (selector(rows[index].Coefficients) != first)
                 {
-                    return CoefficientAuditClassificationV1.ExplicitBurnupDependent;
+                    return CoefficientAuditClassification.ExplicitBurnupDependent;
                 }
             }
 
-            return CoefficientAuditClassificationV1.ExplicitConstant;
+            return CoefficientAuditClassification.ExplicitConstant;
         }
 
-        private static DiffusionPackAuditCheckV1 Check(
-            BurnupCoefficientTableV1 table,
-            DiffusionPackAuditCheckIdV1 checkId,
+        private static DiffusionPackAuditCheck Check(
+            BurnupCoefficientTable table,
+            DiffusionPackAuditCheckId checkId,
             bool passed,
             string message)
         {
-            return new DiffusionPackAuditCheckV1(
+            return new DiffusionPackAuditCheck(
                 checkId,
                 table.TableId,
                 table.MaterialVariantId.Value,
@@ -554,14 +554,14 @@ namespace ReactorSim.Core
                 message);
         }
 
-        private static bool HasValidBurnupConversion(BurnupCoefficientRowV1[] rows)
+        private static bool HasValidBurnupConversion(BurnupCoefficientRow[] rows)
         {
             if (rows == null || rows.Length == 0)
             {
                 return false;
             }
 
-            foreach (BurnupCoefficientRowV1 row in rows)
+            foreach (BurnupCoefficientRow row in rows)
             {
                 if (row == null)
                 {
@@ -569,7 +569,7 @@ namespace ReactorSim.Core
                 }
 
                 double converted = row.BurnupJPerKgHm /
-                                   InfiniteCellDiffusionModelV1.JoulesPerMegaWattDayPerKilogramHm;
+                                   InfiniteCellDiffusionModel.JoulesPerMegaWattDayPerKilogramHm;
                 if (!IsFinite(converted) || converted < 0.0)
                 {
                     return false;
@@ -579,7 +579,7 @@ namespace ReactorSim.Core
             return true;
         }
 
-        private static bool HasValidTableDomain(BurnupCoefficientRowV1[] rows)
+        private static bool HasValidTableDomain(BurnupCoefficientRow[] rows)
         {
             if (rows == null || rows.Length == 0)
             {
@@ -587,7 +587,7 @@ namespace ReactorSim.Core
             }
 
             double previous = -1.0;
-            foreach (BurnupCoefficientRowV1 row in rows)
+            foreach (BurnupCoefficientRow row in rows)
             {
                 if (row == null || !IsFinite(row.BurnupJPerKgHm) ||
                     row.BurnupJPerKgHm < 0.0 || row.BurnupJPerKgHm <= previous)
@@ -602,8 +602,8 @@ namespace ReactorSim.Core
         }
 
         private static bool HasExactKnotLookups(
-            BurnupCoefficientTableV1 table,
-            BurnupCoefficientRowV1[] rows)
+            BurnupCoefficientTable table,
+            BurnupCoefficientRow[] rows)
         {
             if (table == null || rows == null || rows.Length == 0)
             {
@@ -612,7 +612,7 @@ namespace ReactorSim.Core
 
             for (int index = 0; index < rows.Length; index++)
             {
-                ContractValidationResult<BurnupCoefficientLookupResultV1> lookup =
+                ContractValidationResult<BurnupCoefficientLookupResult> lookup =
                     table.TryLookup(rows[index].BurnupJPerKgHm);
                 if (!lookup.IsValid || lookup.Value.BracketLowerIndex != index ||
                     lookup.Value.BracketUpperIndex != index ||
@@ -627,8 +627,8 @@ namespace ReactorSim.Core
         }
 
         private static bool HasPiecewiseLinearInterpolation(
-            BurnupCoefficientTableV1 table,
-            BurnupCoefficientRowV1[] rows)
+            BurnupCoefficientTable table,
+            BurnupCoefficientRow[] rows)
         {
             if (table == null || rows == null || rows.Length < 2)
             {
@@ -640,7 +640,7 @@ namespace ReactorSim.Core
                 double lowerBurnup = rows[index].BurnupJPerKgHm;
                 double upperBurnup = rows[index + 1].BurnupJPerKgHm;
                 double midpoint = lowerBurnup + ((upperBurnup - lowerBurnup) * 0.5);
-                ContractValidationResult<BurnupCoefficientLookupResultV1> lookup =
+                ContractValidationResult<BurnupCoefficientLookupResult> lookup =
                     table.TryLookup(midpoint);
                 if (!lookup.IsValid || lookup.Value.BracketLowerIndex != index ||
                     lookup.Value.BracketUpperIndex != index + 1 ||
@@ -657,8 +657,8 @@ namespace ReactorSim.Core
         }
 
         private static bool RejectsExtrapolation(
-            BurnupCoefficientTableV1 table,
-            BurnupCoefficientRowV1[] rows)
+            BurnupCoefficientTable table,
+            BurnupCoefficientRow[] rows)
         {
             if (table == null || rows == null || rows.Length == 0)
             {
@@ -669,26 +669,26 @@ namespace ReactorSim.Core
                                  Math.Max(1.0, Math.Abs(rows[0].BurnupJPerKgHm) * 1e-6);
             double upperProbe = rows[rows.Length - 1].BurnupJPerKgHm +
                                 Math.Max(1.0, Math.Abs(rows[rows.Length - 1].BurnupJPerKgHm) * 1e-6);
-            ContractValidationResult<BurnupCoefficientLookupResultV1> lower = table.TryLookup(lowerProbe);
-            ContractValidationResult<BurnupCoefficientLookupResultV1> upper = table.TryLookup(upperProbe);
+            ContractValidationResult<BurnupCoefficientLookupResult> lower = table.TryLookup(lowerProbe);
+            ContractValidationResult<BurnupCoefficientLookupResult> upper = table.TryLookup(upperProbe);
             return !lower.IsValid && !upper.IsValid;
         }
 
-        private static bool HasFiniteNonnegativeValues(BurnupCoefficientRowV1[] rows)
+        private static bool HasFiniteNonnegativeValues(BurnupCoefficientRow[] rows)
         {
             if (rows == null || rows.Length == 0)
             {
                 return false;
             }
 
-            foreach (BurnupCoefficientRowV1 row in rows)
+            foreach (BurnupCoefficientRow row in rows)
             {
                 if (row == null || row.Coefficients == null)
                 {
                     return false;
                 }
 
-                BurnupCoefficientValuesV1 values = row.Coefficients;
+                BurnupCoefficientValues values = row.Coefficients;
                 double[] nonnegative =
                 {
                     values.AbsorptionGroup1PerM,
@@ -713,7 +713,7 @@ namespace ReactorSim.Core
             return true;
         }
 
-        private static bool AbsorptionDominatesFission(BurnupCoefficientRowV1[] rows)
+        private static bool AbsorptionDominatesFission(BurnupCoefficientRow[] rows)
         {
             return rows != null && rows.Length > 0 && rows.All(row =>
                 row != null && row.Coefficients != null &&
@@ -721,14 +721,14 @@ namespace ReactorSim.Core
                 row.Coefficients.AbsorptionGroup2PerM >= row.Coefficients.FissionGroup2PerM);
         }
 
-        private static bool HasCredibleNuRatios(BurnupCoefficientRowV1[] rows)
+        private static bool HasCredibleNuRatios(BurnupCoefficientRow[] rows)
         {
             if (rows == null || rows.Length == 0)
             {
                 return false;
             }
 
-            foreach (BurnupCoefficientRowV1 row in rows)
+            foreach (BurnupCoefficientRow row in rows)
             {
                 if (row == null || row.Coefficients == null ||
                     !HasCredibleNuRatio(
@@ -761,7 +761,7 @@ namespace ReactorSim.Core
             return IsFinite(ratio) && ratio > 0.0;
         }
 
-        private static bool HasUnitChiSum(BurnupCoefficientRowV1[] rows)
+        private static bool HasUnitChiSum(BurnupCoefficientRow[] rows)
         {
             return rows != null && rows.Length > 0 && rows.All(row =>
                 row != null && row.Coefficients != null &&
@@ -772,7 +772,7 @@ namespace ReactorSim.Core
                 NearlyEqual(row.Coefficients.ChiGroup1 + row.Coefficients.ChiGroup2, 1.0));
         }
 
-        private static bool HasUsableGeometryConductances(FullCoreDiffusionDataPackV1 dataPack)
+        private static bool HasUsableGeometryConductances(FullCoreDiffusionDataPack dataPack)
         {
             if (dataPack == null || dataPack.AxialConductance == null ||
                 dataPack.TransverseConductance == null || dataPack.VacuumBoundaryConductance == null)
@@ -792,13 +792,13 @@ namespace ReactorSim.Core
             return conductances.All(value => IsFinite(value) && value > 0.0);
         }
 
-        private static BurnupCoefficientValuesV1 Interpolate(
-            BurnupCoefficientValuesV1 lower,
-            BurnupCoefficientValuesV1 upper,
+        private static BurnupCoefficientValues Interpolate(
+            BurnupCoefficientValues lower,
+            BurnupCoefficientValues upper,
             double alpha)
         {
-            ContractValidationResult<BurnupCoefficientValuesV1> result =
-                BurnupCoefficientValuesV1.TryCreate(
+            ContractValidationResult<BurnupCoefficientValues> result =
+                BurnupCoefficientValues.TryCreate(
                     Blend(lower.AbsorptionGroup1PerM, upper.AbsorptionGroup1PerM, alpha),
                     Blend(lower.AbsorptionGroup2PerM, upper.AbsorptionGroup2PerM, alpha),
                     Blend(lower.FissionGroup1PerM, upper.FissionGroup1PerM, alpha),
@@ -812,8 +812,8 @@ namespace ReactorSim.Core
         }
 
         private static bool SameValues(
-            BurnupCoefficientValuesV1 left,
-            BurnupCoefficientValuesV1 right)
+            BurnupCoefficientValues left,
+            BurnupCoefficientValues right)
         {
             return left != null && right != null &&
                    NearlyEqual(left.AbsorptionGroup1PerM, right.AbsorptionGroup1PerM) &&

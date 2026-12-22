@@ -12,15 +12,15 @@ public sealed class PracticeXenonReferenceTests
     [Fact]
     public void ActiveKineticsUseCaptureDominatedLossAndAnIndependentDiffusionWorth()
     {
-        var core = SyntheticGameCoreStateV1.CreateAgedPractice(1001);
-        var pack = Require(FullCoreDiffusionDataPackV1.TryLoadEmbeddedCandu6());
-        var model = Require(FullCoreDiffusionModelV1.TryCreateCandu6(pack));
-        var solver = Require(EquilibriumCoreSolverV1.TryCreate(model, core.EnumerateBundles(), 2_064_000_000));
+        var core = SyntheticGameCoreState.CreateAgedPractice(1001);
+        var pack = Require(FullCoreDiffusionDataPack.TryLoadEmbeddedCandu6());
+        var model = Require(FullCoreDiffusionModel.TryCreateCandu6(pack));
+        var solver = Require(EquilibriumCoreSolver.TryCreate(model, core.EnumerateBundles(), 2_064_000_000));
         var projection = solver.CurrentProjection;
-        var poison = PracticeXenonStateV1.CreateEquilibrium(core, projection, 0);
+        var poison = PracticeXenonState.CreateEquilibrium(core, projection, 0);
         Assert.Equal(.064, pack.PracticePhysics.GammaI);
         Assert.Equal(.006, pack.PracticePhysics.GammaXe);
-        Assert.InRange(poison.ThermalCaptureCrossSectionM2 * projection.ShapeGroup2.Average() / PracticeXenonDataV1.LambdaXe, 8, 10);
+        Assert.InRange(poison.ThermalCaptureCrossSectionM2 * projection.ShapeGroup2.Average() / PracticeXenonData.LambdaXe, 8, 10);
         Assert.True(poison.ThermalCaptureCrossSectionM2 > poison.ThermalAbsorptionCrossSectionM2);
         int n = projection.ShapeGroup2.Count / 2;
         var node = projection.SpatialSolve.Coefficients.Nodes[n].Node;
@@ -33,13 +33,13 @@ public sealed class PracticeXenonReferenceTests
     [Fact]
     public void FreshFuelHasNoIncludedOrLiveXenonAndRetainedReferenceMovesWithBurnup()
     {
-        var core = SyntheticGameCoreStateV1.CreateAgedPractice(1001);
-        var model = Require(FullCoreDiffusionModelV1.TryCreateCandu6(Require(FullCoreDiffusionDataPackV1.TryLoadEmbeddedCandu6())));
-        var solver = Require(EquilibriumCoreSolverV1.TryCreate(model, core.EnumerateBundles(), 2_064_000_000));
-        var poison = PracticeXenonStateV1.CreateEquilibrium(core, solver.CurrentProjection, 0);
+        var core = SyntheticGameCoreState.CreateAgedPractice(1001);
+        var model = Require(FullCoreDiffusionModel.TryCreateCandu6(Require(FullCoreDiffusionDataPack.TryLoadEmbeddedCandu6())));
+        var solver = Require(EquilibriumCoreSolver.TryCreate(model, core.EnumerateBundles(), 2_064_000_000));
+        var poison = PracticeXenonState.CreateEquilibrium(core, solver.CurrentProjection, 0);
         var old = core.EnumerateBundles().Select((b, n) => (b.BundleId,
             I: poison.Iodine[n], X: poison.Xenon[n], R: poison.IncludedReferenceXenon[n])).ToDictionary(b => b.BundleId);
-        var moved = Require(core.TryRefuel(210, GameRefuellingDirectionV1.TowardEndA, 8, "NAT-U-SYNTHETIC", 0)).ResultingState;
+        var moved = Require(core.TryRefuel(210, GameRefuellingDirection.TowardEndA, 8, "NAT-U-SYNTHETIC", 0)).ResultingState;
         var rebound = poison.Rebind(moved);
         int n = 0, fresh = 0;
         foreach (var bundle in moved.EnumerateBundles())
@@ -67,13 +67,13 @@ public sealed class PracticeXenonReferenceTests
     [Fact]
     public void FrozenActualXenonSurvivesBurnupWhileTheIncludedReferenceUpdates()
     {
-        var core = SyntheticGameCoreStateV1.CreateAgedPractice(1001);
-        var pack = Require(FullCoreDiffusionDataPackV1.TryLoadEmbeddedCandu6());
-        Assert.Equal(XenonBasisV1.Included, pack.DeclaredXenonBasis);
+        var core = SyntheticGameCoreState.CreateAgedPractice(1001);
+        var pack = Require(FullCoreDiffusionDataPack.TryLoadEmbeddedCandu6());
+        Assert.Equal(XenonBasis.Included, pack.DeclaredXenonBasis);
         Assert.NotNull(pack.XenonReference);
-        var solver = Require(EquilibriumCoreSolverV1.TryCreate(Require(FullCoreDiffusionModelV1.TryCreateCandu6(pack)),
+        var solver = Require(EquilibriumCoreSolver.TryCreate(Require(FullCoreDiffusionModel.TryCreateCandu6(pack)),
             core.EnumerateBundles(), 2_064_000_000));
-        var poison = PracticeXenonStateV1.CreateEquilibrium(core, solver.CurrentProjection, 0);
+        var poison = PracticeXenonState.CreateEquilibrium(core, solver.CurrentProjection, 0);
         var burned = Require(core.TryAddFissionEnergy(solver.CurrentProjection.ShapeNodePowerWatts.Select(p => p * 86400).ToArray()));
         var bound = poison.BindBurnupReference(burned);
         Assert.Equal(poison.Iodine, bound.Iodine);
@@ -91,17 +91,17 @@ public sealed class PracticeXenonReferenceTests
     [Fact]
     public void ADeclaredReferenceCannotAssignPoisonToFreshFuelOrUseDifferentBurnupKnots()
     {
-        using var stream = typeof(FullCoreDiffusionDataPackV1).Assembly.GetManifestResourceStream(
-            FullCoreDiffusionDataPackV1.EmbeddedResourceName)!;
+        using var stream = typeof(FullCoreDiffusionDataPack).Assembly.GetManifestResourceStream(
+            FullCoreDiffusionDataPack.EmbeddedResourceName)!;
         using var reader = new StreamReader(stream);
         var root = JObject.Parse(reader.ReadToEnd());
         root["xenon_reference"]!["rows"]![0]!["xe135_number_density_m3"] = 1e10;
-        var result = FullCoreDiffusionDataPackV1.TryLoadJson(root.ToString());
+        var result = FullCoreDiffusionDataPack.TryLoadJson(root.ToString());
         Assert.False(result.IsValid);
         Assert.Equal("FullCoreDiffusionDataPack.XenonReference.Fresh.Invalid", result.FirstDiagnostic.Code);
         root["xenon_reference"]!["rows"]![0]!["xe135_number_density_m3"] = 0;
         root["xenon_reference"]!["rows"]![1]!["burnup_j_per_kg_hm"] = 1;
-        result = FullCoreDiffusionDataPackV1.TryLoadJson(root.ToString());
+        result = FullCoreDiffusionDataPack.TryLoadJson(root.ToString());
         Assert.False(result.IsValid);
         Assert.Equal("FullCoreDiffusionDataPack.XenonReference.Row.Invalid", result.FirstDiagnostic.Code);
     }

@@ -10,14 +10,14 @@ namespace ReactorSim.Core
     /// channel-major, bundle-position order. Fluxes are retained so a later
     /// solve can warm-start without changing the deterministic equations.
     /// </summary>
-    public sealed class FullCoreDiffusionSolveResultV1
+    public sealed class FullCoreDiffusionSolveResult
     {
         private readonly ReadOnlyCollection<double> _group1Flux;
         private readonly ReadOnlyCollection<double> _group2Flux;
         private readonly ReadOnlyCollection<double> _nodePowerWatts;
 
-        internal FullCoreDiffusionSolveResultV1(
-            FullCoreDiffusionDataPackV1 dataPack,
+        internal FullCoreDiffusionSolveResult(
+            FullCoreDiffusionDataPack dataPack,
             SpatialSolveResult spatialSolve,
             SpatialCoefficientSet coefficients,
             Digest32 inventoryBindingDigest,
@@ -29,8 +29,8 @@ namespace ReactorSim.Core
             double effectiveK,
             double reactivity,
             double powerBalanceRelativeError,
-            XenonSpatialCouplingResultV1? xenonCoupling = null,
-            StaticAbsorptionOverlayV1? staticAbsorptionOverlay = null)
+            XenonSpatialCouplingResult? xenonCoupling = null,
+            StaticAbsorptionOverlay? staticAbsorptionOverlay = null)
         {
             DataPack = dataPack;
             SpatialSolve = spatialSolve;
@@ -48,7 +48,7 @@ namespace ReactorSim.Core
             StaticAbsorptionOverlay = staticAbsorptionOverlay;
         }
 
-        public FullCoreDiffusionDataPackV1 DataPack { get; }
+        public FullCoreDiffusionDataPack DataPack { get; }
 
         public SpatialSolveResult SpatialSolve { get; }
 
@@ -106,14 +106,14 @@ namespace ReactorSim.Core
         /// for a xenon-free base solve. The base solve remains the reference
         /// path used by B2 and older callers.
         /// </summary>
-        public XenonSpatialCouplingResultV1? XenonCoupling { get; }
+        public XenonSpatialCouplingResult? XenonCoupling { get; }
 
         /// <summary>
         /// The generic static absorption overlay accepted by this solve, or
         /// null for the unoverlaid base result. This seam is deliberately
         /// controller-agnostic and is not a xenon or transient model.
         /// </summary>
-        public StaticAbsorptionOverlayV1? StaticAbsorptionOverlay { get; }
+        public StaticAbsorptionOverlay? StaticAbsorptionOverlay { get; }
 
         public bool HasStaticAbsorptionOverlay
         {
@@ -145,7 +145,7 @@ namespace ReactorSim.Core
             get { return XenonCoupling == null ? null : XenonCoupling.EffectiveCoefficientDigest; }
         }
 
-        public XenonSpatialStateBindingV1? XenonStateBinding
+        public XenonSpatialStateBinding? XenonStateBinding
         {
             get { return XenonCoupling == null ? null : XenonCoupling.StateBinding; }
         }
@@ -171,10 +171,10 @@ namespace ReactorSim.Core
     /// prepared for a bounded group of candidate solves. It is internal so
     /// callers cannot bypass the model ownership and validation boundary.
     /// </summary>
-    internal sealed class FullCoreDiffusionPreparedSolveV1
+    internal sealed class FullCoreDiffusionPreparedSolve
     {
-        internal FullCoreDiffusionPreparedSolveV1(
-            FullCoreDiffusionModelV1 owner,
+        internal FullCoreDiffusionPreparedSolve(
+            FullCoreDiffusionModel owner,
             BundleInventory inventory,
             SpatialCoefficientSet baseCoefficients,
             Digest32 inventoryBindingDigest)
@@ -185,7 +185,7 @@ namespace ReactorSim.Core
             InventoryBindingDigest = inventoryBindingDigest;
         }
 
-        internal FullCoreDiffusionModelV1 Owner { get; }
+        internal FullCoreDiffusionModel Owner { get; }
 
         internal BundleInventory Inventory { get; }
 
@@ -200,11 +200,12 @@ namespace ReactorSim.Core
     /// from the selected pack for every live bundle, and delegates the actual
     /// two-group solve to the existing deterministic SpatialEigenSolve.
     /// </summary>
-    public sealed partial class FullCoreDiffusionModelV1
+    public sealed partial class FullCoreDiffusionModel
     {
+        private readonly PracticeLatticeGrid? _grid;
         private readonly CoreTopology _topology;
         private readonly SpatialStencil _stencil;
-        private readonly FullCoreDiffusionDataPackV1 _dataPack;
+        private readonly FullCoreDiffusionDataPack _dataPack;
         private readonly ReadOnlyCollection<SpatialEdgeConductance> _edgeConductances;
         private readonly ReadOnlyCollection<SpatialBoundaryConductance> _boundaryConductances;
         private readonly ReadOnlyCollection<NodeKey> _nonfuelNodes;
@@ -222,10 +223,21 @@ namespace ReactorSim.Core
         private const double ModeratorChiGroup2 = 0.0;
         private const double ModeratorEnergyPerFissionJ = 1.0;
 
-        private FullCoreDiffusionModelV1(
+        // Explicit game calibration. Transport data and uncalibrated analysis models stay intact.
+        internal double CycleLossPerM { get; private set; }
+
+        internal FullCoreDiffusionModel WithCycleLoss(double lossPerM)
+        {
+            if (!ContractValidation.IsFinite(lossPerM) || lossPerM < 0 || lossPerM > PracticeBurnupCalibration.MaxLossPerM)
+                throw new ArgumentOutOfRangeException(nameof(lossPerM));
+            return new FullCoreDiffusionModel(_topology, _stencil, _dataPack, _edgeConductances,
+                _boundaryConductances, _nonfuelNodes) { CycleLossPerM = lossPerM };
+        }
+
+        private FullCoreDiffusionModel(
             CoreTopology topology,
             SpatialStencil stencil,
-            FullCoreDiffusionDataPackV1 dataPack,
+            FullCoreDiffusionDataPack dataPack,
             IEnumerable<SpatialEdgeConductance> edgeConductances,
             IEnumerable<SpatialBoundaryConductance> boundaryConductances,
             IEnumerable<NodeKey> nonfuelNodes)
@@ -233,6 +245,9 @@ namespace ReactorSim.Core
             _topology = topology;
             _stencil = stencil;
             _dataPack = dataPack;
+            // Practice overrides are bound to the single material of the embedded pack.
+            if (dataPack.PracticePhysics.Local.UseGrid)
+                _grid = new PracticeLatticeGrid(dataPack.CoefficientTables.Single());
             _edgeConductances = new ReadOnlyCollection<SpatialEdgeConductance>(
                 edgeConductances.ToArray());
             _boundaryConductances = new ReadOnlyCollection<SpatialBoundaryConductance>(
@@ -244,7 +259,7 @@ namespace ReactorSim.Core
             _nonfuelNodeSet = new HashSet<NodeKey>(orderedNonfuelNodes);
         }
 
-        public FullCoreDiffusionDataPackV1 DataPack
+        public FullCoreDiffusionDataPack DataPack
         {
             get { return _dataPack; }
         }
@@ -280,8 +295,8 @@ namespace ReactorSim.Core
             return _nonfuelNodeSet.Contains(node);
         }
 
-        public static ContractValidationResult<FullCoreDiffusionModelV1> TryCreateCandu6(
-            FullCoreDiffusionDataPackV1 dataPack)
+        public static ContractValidationResult<FullCoreDiffusionModel> TryCreateCandu6(
+            FullCoreDiffusionDataPack dataPack)
         {
             return TryCreateCandu6(dataPack, Array.Empty<NodeKey>());
         }
@@ -292,20 +307,20 @@ namespace ReactorSim.Core
         /// remains fully populated at every node so the live bundle identity
         /// and refuelling contracts do not change.
         /// </summary>
-        public static ContractValidationResult<FullCoreDiffusionModelV1> TryCreateCandu6(
-            FullCoreDiffusionDataPackV1 dataPack,
+        public static ContractValidationResult<FullCoreDiffusionModel> TryCreateCandu6(
+            FullCoreDiffusionDataPack dataPack,
             IEnumerable<NodeKey> nonfuelNodes)
         {
             if (dataPack == null)
             {
-                return ContractValidationResult<FullCoreDiffusionModelV1>.Invalid(
+                return ContractValidationResult<FullCoreDiffusionModel>.Invalid(
                     "FullCoreDiffusionModel.DataPack.Missing",
                     "data_pack",
                     "A full-core diffusion model requires a validated data pack.");
             }
 
             ContractValidationResult<CoreTopology> topologyResult =
-                Candu6CoreTopologyFactoryV1.TryCreate();
+                Candu6CoreTopologyFactory.TryCreate();
             if (!topologyResult.IsValid)
             {
                 return Invalid(topologyResult.FirstDiagnostic);
@@ -325,8 +340,8 @@ namespace ReactorSim.Core
                 nonfuelNodes);
         }
 
-        public static ContractValidationResult<FullCoreDiffusionModelV1> TryCreate(
-            FullCoreDiffusionDataPackV1 dataPack,
+        public static ContractValidationResult<FullCoreDiffusionModel> TryCreate(
+            FullCoreDiffusionDataPack dataPack,
             CoreTopology topology,
             SpatialStencil stencil)
         {
@@ -337,15 +352,15 @@ namespace ReactorSim.Core
                 Array.Empty<NodeKey>());
         }
 
-        public static ContractValidationResult<FullCoreDiffusionModelV1> TryCreate(
-            FullCoreDiffusionDataPackV1 dataPack,
+        public static ContractValidationResult<FullCoreDiffusionModel> TryCreate(
+            FullCoreDiffusionDataPack dataPack,
             CoreTopology topology,
             SpatialStencil stencil,
             IEnumerable<NodeKey> nonfuelNodes)
         {
             if (dataPack == null)
             {
-                return ContractValidationResult<FullCoreDiffusionModelV1>.Invalid(
+                return ContractValidationResult<FullCoreDiffusionModel>.Invalid(
                     "FullCoreDiffusionModel.DataPack.Missing",
                     "data_pack",
                     "A full-core diffusion model requires a validated data pack.");
@@ -353,7 +368,7 @@ namespace ReactorSim.Core
 
             if (topology == null)
             {
-                return ContractValidationResult<FullCoreDiffusionModelV1>.Invalid(
+                return ContractValidationResult<FullCoreDiffusionModel>.Invalid(
                     "FullCoreDiffusionModel.Topology.Missing",
                     "topology",
                     "A full-core diffusion model requires a validated topology.");
@@ -361,7 +376,7 @@ namespace ReactorSim.Core
 
             if (stencil == null)
             {
-                return ContractValidationResult<FullCoreDiffusionModelV1>.Invalid(
+                return ContractValidationResult<FullCoreDiffusionModel>.Invalid(
                     "FullCoreDiffusionModel.Stencil.Missing",
                     "stencil",
                     "A full-core diffusion model requires an assembled stencil.");
@@ -383,13 +398,13 @@ namespace ReactorSim.Core
 
             if (!string.Equals(
                     dataPack.Descriptor.TopologySchemaId,
-                    Candu6CoreTopologyFactoryV1.TopologySchemaId,
+                    Candu6CoreTopologyFactory.TopologySchemaId,
                     StringComparison.Ordinal) ||
-                stencil.ChannelCount != Candu6CoreTopologyFactoryV1.ChannelCount ||
-                stencil.BundlePositionCount != Candu6CoreTopologyFactoryV1.BundlePositionCount ||
+                stencil.ChannelCount != Candu6CoreTopologyFactory.ChannelCount ||
+                stencil.BundlePositionCount != Candu6CoreTopologyFactory.BundlePositionCount ||
                 stencil.NodeCount != topology.SlotCount)
             {
-                return ContractValidationResult<FullCoreDiffusionModelV1>.Invalid(
+                return ContractValidationResult<FullCoreDiffusionModel>.Invalid(
                     "FullCoreDiffusionModel.Topology.Incompatible",
                     "topology",
                     "The model requires the canonical CANDU-6 380 by 12 topology and stencil.");
@@ -413,8 +428,8 @@ namespace ReactorSim.Core
                 return Invalid(boundaryFailure);
             }
 
-            return ContractValidationResult<FullCoreDiffusionModelV1>.Valid(
-                new FullCoreDiffusionModelV1(
+            return ContractValidationResult<FullCoreDiffusionModel>.Valid(
+                new FullCoreDiffusionModel(
                     topology,
                     stencil,
                     dataPack,
@@ -423,7 +438,7 @@ namespace ReactorSim.Core
                     nonfuelResult.Value));
         }
 
-        public ContractValidationResult<FullCoreDiffusionSolveResultV1> TrySolve(
+        public ContractValidationResult<FullCoreDiffusionSolveResult> TrySolve(
             IEnumerable<BundleState> bundles,
             double targetPowerWatts,
             double initialEigenvalue = 1.0,
@@ -487,12 +502,12 @@ namespace ReactorSim.Core
                 null);
         }
 
-        internal ContractValidationResult<FullCoreDiffusionPreparedSolveV1> TryPrepareSolve(
-            IEnumerable<BundleState> bundles)
+        internal ContractValidationResult<FullCoreDiffusionPreparedSolve> TryPrepareSolve(
+            IEnumerable<BundleState> bundles, FullCoreDiffusionSolveResult? previous = null)
         {
             if (bundles == null)
             {
-                return ContractValidationResult<FullCoreDiffusionPreparedSolveV1>.Invalid(
+                return ContractValidationResult<FullCoreDiffusionPreparedSolve>.Invalid(
                     "FullCoreDiffusionSolve.Bundles.Missing",
                     "bundles",
                     "A prepared full-core solve requires one live bundle for every spatial node.");
@@ -502,40 +517,40 @@ namespace ReactorSim.Core
                 BundleInventory.TryCreate(_topology, bundles);
             if (!inventoryResult.IsValid)
             {
-                return ContractValidationResult<FullCoreDiffusionPreparedSolveV1>.Invalid(
+                return ContractValidationResult<FullCoreDiffusionPreparedSolve>.Invalid(
                     inventoryResult.FirstDiagnostic.Code,
                     inventoryResult.FirstDiagnostic.Path,
                     inventoryResult.FirstDiagnostic.Message);
             }
 
             ContractValidationResult<SpatialCoefficientSet> coefficientResult =
-                BuildCoefficientSet(inventoryResult.Value);
+                BuildCoefficientSet(inventoryResult.Value, previous: previous);
             if (!coefficientResult.IsValid)
             {
-                return ContractValidationResult<FullCoreDiffusionPreparedSolveV1>.Invalid(
+                return ContractValidationResult<FullCoreDiffusionPreparedSolve>.Invalid(
                     coefficientResult.FirstDiagnostic.Code,
                     coefficientResult.FirstDiagnostic.Path,
                     coefficientResult.FirstDiagnostic.Message);
             }
 
-            Digest32 inventoryDigest = FullCoreAdjointImportanceV1.ComputeReferenceStateDigest(
+            Digest32 inventoryDigest = FullCoreAdjointImportance.ComputeReferenceStateDigest(
                 _dataPack,
                 inventoryResult.Value);
-            return ContractValidationResult<FullCoreDiffusionPreparedSolveV1>.Valid(
-                new FullCoreDiffusionPreparedSolveV1(
+            return ContractValidationResult<FullCoreDiffusionPreparedSolve>.Valid(
+                new FullCoreDiffusionPreparedSolve(
                     this,
                     inventoryResult.Value,
                     coefficientResult.Value,
                     inventoryDigest));
         }
 
-        internal ContractValidationResult<FullCoreDiffusionSolveResultV1> TrySolvePrepared(
-            FullCoreDiffusionPreparedSolveV1 prepared,
+        internal ContractValidationResult<FullCoreDiffusionSolveResult> TrySolvePrepared(
+            FullCoreDiffusionPreparedSolve prepared,
             double targetPowerWatts,
             double initialEigenvalue,
             IReadOnlyList<double>? initialGroup1Flux,
             IReadOnlyList<double>? initialGroup2Flux,
-            StaticAbsorptionOverlayV1? staticAbsorptionOverlay = null)
+            StaticAbsorptionOverlay? staticAbsorptionOverlay = null)
         {
             if (prepared == null || !ReferenceEquals(prepared.Owner, this))
             {
@@ -605,9 +620,9 @@ namespace ReactorSim.Core
         /// the practice liquid-zone controller; it does not imply xenon,
         /// kinetics, or a time-substep model.
         /// </summary>
-        public ContractValidationResult<FullCoreDiffusionSolveResultV1> TrySolve(
+        public ContractValidationResult<FullCoreDiffusionSolveResult> TrySolve(
             IEnumerable<BundleState> bundles,
-            StaticAbsorptionOverlayV1 staticAbsorptionOverlay,
+            StaticAbsorptionOverlay staticAbsorptionOverlay,
             double targetPowerWatts,
             double initialEigenvalue = 1.0,
             IReadOnlyList<double>? initialGroup1Flux = null,
@@ -706,9 +721,9 @@ namespace ReactorSim.Core
         /// untouched while making the overlay an explicit, immutable input
         /// to the same deterministic SpatialEigenSolve path.
         /// </summary>
-        public ContractValidationResult<FullCoreDiffusionSolveResultV1> TrySolve(
+        public ContractValidationResult<FullCoreDiffusionSolveResult> TrySolve(
             IEnumerable<BundleState> bundles,
-            XenonSpatialCouplingResultV1 xenonCoupling,
+            XenonSpatialCouplingResult xenonCoupling,
             double targetPowerWatts,
             double initialEigenvalue = 1.0,
             IReadOnlyList<double>? initialGroup1Flux = null,
@@ -802,13 +817,13 @@ namespace ReactorSim.Core
 
         /// <summary>
         /// Builds the explicit xenon-free base coefficient set for the live
-        /// inventory and admits a nodewise Phase 7 coupling. All model and
+        /// inventory and admits a nodewise xenon coupling. All model and
         /// pack identities are checked at this boundary.
         /// </summary>
-        public ContractValidationResult<XenonSpatialCouplingResultV1> TryCreateXenonCoupling(
+        public ContractValidationResult<XenonSpatialCouplingResult> TryCreateXenonCoupling(
             IEnumerable<BundleState> bundles,
-            XenonSpatialStateBindingV1 stateBinding,
-            IEnumerable<XenonSpatialNodeInputV1> nodeInputs)
+            XenonSpatialStateBinding stateBinding,
+            IEnumerable<XenonSpatialNodeInput> nodeInputs)
         {
             if (bundles == null)
             {
@@ -862,7 +877,7 @@ namespace ReactorSim.Core
                     modelBinding.FirstDiagnostic.Message);
             }
 
-            XenonSpatialNodeInputV1[] inputs = nodeInputs.ToArray();
+            XenonSpatialNodeInput[] inputs = nodeInputs.ToArray();
             if (inputs.Any(input => input == null))
             {
                 return InvalidXenonCoupling(
@@ -871,7 +886,7 @@ namespace ReactorSim.Core
                     "A dynamic-Xe node input may not be null.");
             }
 
-            foreach (XenonSpatialNodeInputV1 input in inputs)
+            foreach (XenonSpatialNodeInput input in inputs)
             {
                 BundleState? bundle = inventoryResult.Value.Get(input.Node);
                 if (bundle == null)
@@ -909,9 +924,9 @@ namespace ReactorSim.Core
                     baseCoefficientResult.FirstDiagnostic.Message);
             }
 
-            return XenonSpatialCouplingV1.TryApply(
+            return XenonSpatialCoupling.TryApply(
                 baseCoefficientResult.Value,
-                XenonSpatialCouplingV1.ComputeBaseCoefficientDigest(baseCoefficientResult.Value),
+                XenonSpatialCoupling.ComputeBaseCoefficientDigest(baseCoefficientResult.Value),
                 stateBinding,
                 inputs);
         }
@@ -919,9 +934,9 @@ namespace ReactorSim.Core
         /// <summary>
         /// Convenience overload for the immutable spatial state owner.
         /// </summary>
-        public ContractValidationResult<XenonSpatialCouplingResultV1> TryCreateXenonCoupling(
+        public ContractValidationResult<XenonSpatialCouplingResult> TryCreateXenonCoupling(
             IEnumerable<BundleState> bundles,
-            XenonSpatialStateV1 state,
+            XenonSpatialState state,
             double kineticAmplitude)
         {
             if (state == null)
@@ -940,7 +955,7 @@ namespace ReactorSim.Core
                     "A spatial state may only be coupled to the exact model that created it.");
             }
 
-            ContractValidationResult<XenonSpatialStateBindingV1> binding =
+            ContractValidationResult<XenonSpatialStateBinding> binding =
                 state.TryCreateBinding(kineticAmplitude);
             if (!binding.IsValid)
             {
@@ -958,11 +973,11 @@ namespace ReactorSim.Core
 
         /// <summary>
         /// Exposes the existing cadence adapter at the full-core model
-        /// boundary for callers that need the accepted Phase 7 solve tuple.
+        /// boundary for callers that need the accepted xenon solve result.
         /// </summary>
-        public ContractValidationResult<XenonSpatialSolveResultV1> TrySolveXenonAtCadence(
-            XenonSpatialCouplingResultV1 xenonCoupling,
-            SpatialRecomputeCadenceV1 cadence,
+        public ContractValidationResult<XenonSpatialSolveResult> TrySolveXenonAtCadence(
+            XenonSpatialCouplingResult xenonCoupling,
+            SpatialRecomputeCadence cadence,
             double exactSimulationTimeSeconds,
             double targetPowerWatts,
             double initialEigenvalue,
@@ -987,7 +1002,7 @@ namespace ReactorSim.Core
                     modelBinding.FirstDiagnostic.Message);
             }
 
-            return XenonSpatialSolveV1.TryApply(
+            return XenonSpatialSolve.TryApply(
                 xenonCoupling,
                 _stencil,
                 cadence,
@@ -1000,15 +1015,15 @@ namespace ReactorSim.Core
                 initialGroup2Flux);
         }
 
-        private ContractValidationResult<FullCoreDiffusionSolveResultV1> TrySolveWithCoefficients(
+        private ContractValidationResult<FullCoreDiffusionSolveResult> TrySolveWithCoefficients(
             BundleInventory inventory,
             SpatialCoefficientSet coefficientSet,
             double targetPowerWatts,
             double initialEigenvalue,
             IReadOnlyList<double>? initialGroup1Flux,
             IReadOnlyList<double>? initialGroup2Flux,
-            XenonSpatialCouplingResultV1? xenonCoupling,
-            StaticAbsorptionOverlayV1? staticAbsorptionOverlay,
+            XenonSpatialCouplingResult? xenonCoupling,
+            StaticAbsorptionOverlay? staticAbsorptionOverlay,
             Digest32? preparedInventoryBindingDigest)
         {
 #if RUNTIME_PROFILE
@@ -1139,16 +1154,16 @@ namespace ReactorSim.Core
                     "The converged full-core result contained an invalid scalar metric.");
             }
 
-            return ContractValidationResult<FullCoreDiffusionSolveResultV1>.Valid(
-                new FullCoreDiffusionSolveResultV1(
+            return ContractValidationResult<FullCoreDiffusionSolveResult>.Valid(
+                new FullCoreDiffusionSolveResult(
                     _dataPack,
                     spatialResult.Value,
                     coefficientSet,
                     preparedInventoryBindingDigest ??
-                        FullCoreAdjointImportanceV1.ComputeReferenceStateDigest(
+                        FullCoreAdjointImportance.ComputeReferenceStateDigest(
                             _dataPack,
                             inventory),
-                    AdjointWeightedReactivityV1.ComputeCoefficientBindingDigest(
+                    AdjointWeightedReactivity.ComputeCoefficientBindingDigest(
                         _dataPack,
                         coefficientSet),
                     finalState.Group1Flux,
@@ -1169,9 +1184,9 @@ namespace ReactorSim.Core
         /// caller cannot accidentally normalize a shape with a stale or
         /// differently ordered importance field.
         /// </summary>
-        public ContractValidationResult<FullCoreAdjointImportanceV1> TrySolveReferenceAdjoint(
+        public ContractValidationResult<FullCoreAdjointImportance> TrySolveReferenceAdjoint(
             IEnumerable<BundleState> bundles,
-            IqsKineticsDataPackV1 kineticsDataPack,
+            IqsKineticsDataPack kineticsDataPack,
             double referenceEigenvalue)
         {
             if (bundles == null)
@@ -1236,7 +1251,7 @@ namespace ReactorSim.Core
                     coefficientResult.FirstDiagnostic.Message);
             }
 
-            ContractValidationResult<SpatialAdjointSolveResultV1> solveResult =
+            ContractValidationResult<SpatialAdjointSolveResult> solveResult =
                 SpatialAdjointEigenSolve.TrySolve(
                     _stencil,
                     coefficientResult.Value,
@@ -1253,10 +1268,10 @@ namespace ReactorSim.Core
                     solveResult.FirstDiagnostic.Message);
             }
 
-            Digest32 referenceStateDigest = FullCoreAdjointImportanceV1.ComputeReferenceStateDigest(
+            Digest32 referenceStateDigest = FullCoreAdjointImportance.ComputeReferenceStateDigest(
                 _dataPack,
                 inventoryResult.Value);
-            return FullCoreAdjointImportanceV1.TryCreate(
+            return FullCoreAdjointImportance.TryCreate(
                 _dataPack,
                 kineticsDataPack,
                 _topology,
@@ -1266,7 +1281,7 @@ namespace ReactorSim.Core
         }
 
         private ContractValidationResult<bool> ValidateXenonStateBinding(
-            XenonSpatialStateBindingV1 stateBinding)
+            XenonSpatialStateBinding stateBinding)
         {
             if (stateBinding == null)
             {
@@ -1294,7 +1309,7 @@ namespace ReactorSim.Core
             }
 
             var seen = new HashSet<NodeKey>();
-            foreach (XenonSpatialNuclideVersionV1 version in stateBinding.NodeVersions)
+            foreach (XenonSpatialNuclideVersion version in stateBinding.NodeVersions)
             {
                 if (!seen.Add(version.Node) || !_stencil.Nodes.Any(node => node.Node == version.Node))
                 {
@@ -1311,7 +1326,7 @@ namespace ReactorSim.Core
         private ContractValidationResult<bool> ValidateXenonCoupling(
             BundleInventory inventory,
             SpatialCoefficientSet baseCoefficients,
-            XenonSpatialCouplingResultV1 xenonCoupling)
+            XenonSpatialCouplingResult xenonCoupling)
         {
             if (xenonCoupling == null)
             {
@@ -1336,7 +1351,7 @@ namespace ReactorSim.Core
                 return binding;
             }
 
-            Digest32 expectedBaseDigest = XenonSpatialCouplingV1.ComputeBaseCoefficientDigest(
+            Digest32 expectedBaseDigest = XenonSpatialCoupling.ComputeBaseCoefficientDigest(
                 baseCoefficients);
             if (!expectedBaseDigest.Equals(xenonCoupling.BaseCoefficientDigest))
             {
@@ -1355,8 +1370,8 @@ namespace ReactorSim.Core
                     "The dynamic-Xe coupling must contain one overlay and effective coefficient row per node.");
             }
 
-            var overlayMap = new Dictionary<NodeKey, XenonSpatialOverlayValueV1>();
-            foreach (XenonSpatialOverlayValueV1 overlay in xenonCoupling.Overlays)
+            var overlayMap = new Dictionary<NodeKey, XenonSpatialOverlayValue>();
+            foreach (XenonSpatialOverlayValue overlay in xenonCoupling.Overlays)
             {
                 if (!overlayMap.TryAdd(overlay.Node, overlay))
                 {
@@ -1391,7 +1406,7 @@ namespace ReactorSim.Core
         }
 
         private ContractValidationResult<bool> ValidateStaticAbsorptionOverlay(
-            StaticAbsorptionOverlayV1 overlay)
+            StaticAbsorptionOverlay overlay)
         {
             if (overlay == null)
             {
@@ -1403,7 +1418,7 @@ namespace ReactorSim.Core
 
             var modelNodes = new HashSet<NodeKey>(
                 _stencil.Nodes.Select(node => node.Node));
-            foreach (StaticAbsorptionOverlayEntryV1 entry in overlay.Entries)
+            foreach (StaticAbsorptionOverlayEntry entry in overlay.Entries)
             {
                 if (!modelNodes.Contains(entry.Node))
                 {
@@ -1417,9 +1432,9 @@ namespace ReactorSim.Core
             return ContractValidationResult<bool>.Valid(true);
         }
 
-        private static ContractValidationResult<SpatialCoefficientSet> ApplyStaticAbsorptionOverlay(
+        internal static ContractValidationResult<SpatialCoefficientSet> ApplyStaticAbsorptionOverlay(
             SpatialCoefficientSet baseCoefficients,
-            StaticAbsorptionOverlayV1 overlay)
+            StaticAbsorptionOverlay overlay)
         {
 #if RUNTIME_PROFILE
             using var profileScope = ReactorSim.Core.RuntimeProfile.Measure("absorption-coefficients");
@@ -1454,7 +1469,7 @@ namespace ReactorSim.Core
                     baseNode.ChiGroup1,
                     baseNode.ChiGroup2,
                     baseNode.EnergyPerFissionJ,
-                    baseNode.PowerResponse));
+                    baseNode.PowerResponse, baseNode.HasFissionCrossSections, baseNode.UpscatterGroup2To1PerM));
             }
 
             return baseCoefficients.TryRebindCanonicalNodeCoefficients(effectiveNodes);
@@ -1466,7 +1481,9 @@ namespace ReactorSim.Core
         }
 
         private ContractValidationResult<SpatialCoefficientSet> BuildCoefficientSet(
-            BundleInventory inventory, BurnupCoefficientValuesV1[]? averagedValues = null)
+            BundleInventory inventory, BurnupCoefficientValues[]? averagedValues = null,
+            FullCoreDiffusionSolveResult? previous = null, BundleLibrary.Cell[][][]? cycle = null,
+            DeviceField? deviceField = null, CircularBoundary? circular = null)
         {
 #if RUNTIME_PROFILE
             using var profileScope = ReactorSim.Core.RuntimeProfile.Measure("base-coefficients");
@@ -1475,6 +1492,11 @@ namespace ReactorSim.Core
                 table => table.MaterialVariantId,
                 table => table);
             var nodeCoefficients = new List<SpatialNodeCoefficients>(_stencil.NodeCount);
+            var response = _dataPack.PracticePhysics.Local;
+            var library = response.Library;
+            var diffusion = library == null ? null : new (double Fast, double Thermal)[_stencil.NodeCount];
+            double powerScale = previous == null || !response.HasFeedback ? 0 :
+                _stencil.NodeCount * _dataPack.PracticeThermalPowerMultiplier / previous.TotalPowerWatts;
 
             foreach (SpatialNodeStencil node in _stencil.Nodes)
             {
@@ -1489,11 +1511,12 @@ namespace ReactorSim.Core
 
                 if (_nonfuelNodeSet.Contains(node.Node))
                 {
+                    if (diffusion != null) diffusion[node.FlatIndex] = (1, 1);
                     nodeCoefficients.Add(CreateModeratorNodeCoefficients(node.Node));
                     continue;
                 }
 
-                if (!tables.TryGetValue(bundle.MaterialVariantId, out BurnupCoefficientTableV1? table))
+                if (!tables.TryGetValue(bundle.MaterialVariantId, out BurnupCoefficientTable? table))
                 {
                     return ContractValidationResult<SpatialCoefficientSet>.Invalid(
                         "FullCoreDiffusionSolve.Table.Missing",
@@ -1510,7 +1533,7 @@ namespace ReactorSim.Core
                         "Live bundle burnup must be finite and nonnegative SI J/kg_HM.");
                 }
 
-                ContractValidationResult<BurnupCoefficientLookupResultV1> lookup =
+                ContractValidationResult<BurnupCoefficientLookupResult> lookup =
                     table.TryLookup(burnup);
                 if (!lookup.IsValid)
                 {
@@ -1520,34 +1543,61 @@ namespace ReactorSim.Core
                         lookup.FirstDiagnostic.Message);
                 }
 
-                BurnupCoefficientValuesV1 values = averagedValues == null
+                BurnupCoefficientValues values = averagedValues == null
                     ? lookup.Value.Coefficients : averagedValues[node.FlatIndex];
+                double relativePower = powerScale == 0 ? 1 : previous!.NodePowerWatts[node.FlatIndex] * powerScale;
+                if (library != null)
+                {
+                    var average = cycle?[node.FlatIndex];
+                    var b = lookup.Value;
+                    var c = library.Lookup(b.BracketLowerIndex, b.BracketUpperIndex, b.InterpolationFraction, relativePower, average);
+                    if (deviceField != null) c = deviceField.Apply(node.FlatIndex, c);
+                    // The geometry pack uses 15 and 7.5 mm as its two reference diffusion coefficients.
+                    diffusion![node.FlatIndex] = (c.D1 / .015, c.D2 / .0075);
+                    nodeCoefficients.Add(new SpatialNodeCoefficients(node.Node, _dataPack.NodeVolumeM3,
+                        c.A1, c.A2 + CycleLossPerM, c.Down, c.F1, c.F2, c.N1, c.N2, values.ChiGroup1, values.ChiGroup2,
+                        values.EnergyPerFissionJ, null, true, c.Up));
+                    continue;
+                }
+                (double fast, double scatter) = powerScale == 0 || _grid != null ? (1.0, 1.0) :
+                    response.Factors(relativePower);
+                PracticeLatticeGrid.Delta delta = default;
+                if (_grid != null)
+                {
+                    var state = response.State(relativePower);
+                    delta = _grid.Lookup(lookup.Value, state.Kelvin, state.RelativeDensity, averagedValues?[node.FlatIndex]);
+                }
                 nodeCoefficients.Add(new SpatialNodeCoefficients(
                     node.Node,
                     _dataPack.NodeVolumeM3,
-                    values.AbsorptionGroup1PerM,
-                    values.AbsorptionGroup2PerM,
-                    values.DownscatterGroup1To2PerM,
-                    values.FissionGroup1PerM,
-                    values.FissionGroup2PerM,
-                    values.NuFissionGroup1PerM,
-                    values.NuFissionGroup2PerM,
+                    values.AbsorptionGroup1PerM * fast + delta.A1,
+                    values.AbsorptionGroup2PerM + delta.A2 + response.PoisonPerM,
+                    values.DownscatterGroup1To2PerM * scatter + delta.Scatter,
+                    values.FissionGroup1PerM + delta.F1,
+                    values.FissionGroup2PerM + delta.F2,
+                    values.NuFissionGroup1PerM + delta.NuF1,
+                    values.NuFissionGroup2PerM + delta.NuF2,
                     values.ChiGroup1,
                     values.ChiGroup2,
                     values.EnergyPerFissionJ));
             }
 
-            if (_dataPack.Adjusters != null && !_dataPack.Adjusters.IsZero)
+            if (deviceField?.ReplacesAdjusters != true) ApplyDevices(_dataPack.Adjusters);
+            ApplyDevices(response.Rods);
+
+            void ApplyDevices(StaticAbsorptionOverlay? devices)
             {
-                for (int i = 0; i < nodeCoefficients.Count; i++)
+                if (devices == null || devices.IsZero) return;
+                foreach (var entry in devices.Entries)
                 {
+                    int i = _topology.GetFlatIndex(entry.Node);
                     SpatialNodeCoefficients node = nodeCoefficients[i];
                     nodeCoefficients[i] = new SpatialNodeCoefficients(node.Node, node.VolumeM3,
-                        node.AbsorptionGroup1PerM + _dataPack.Adjusters.GetDeltaAbsorptionGroup1PerM(node.Node),
-                        node.AbsorptionGroup2PerM + _dataPack.Adjusters.GetDeltaAbsorptionGroup2PerM(node.Node),
+                        node.AbsorptionGroup1PerM + entry.DeltaAbsorptionGroup1PerM,
+                        node.AbsorptionGroup2PerM + entry.DeltaAbsorptionGroup2PerM,
                         node.DownscatterGroup1To2PerM, node.FissionGroup1PerM, node.FissionGroup2PerM,
                         node.NuFissionGroup1PerM, node.NuFissionGroup2PerM, node.ChiGroup1, node.ChiGroup2,
-                        node.EnergyPerFissionJ, node.PowerResponse);
+                        node.EnergyPerFissionJ, node.PowerResponse, node.HasFissionCrossSections, node.UpscatterGroup2To1PerM);
                 }
             }
 
@@ -1555,7 +1605,7 @@ namespace ReactorSim.Core
                 System.Threading.Volatile.Read(ref _validatedTopologyConductanceTemplate);
             if (template != null)
             {
-                return template.TryRebindCanonicalNodeCoefficients(nodeCoefficients);
+                return Scale(template.TryRebindCanonicalNodeCoefficients(nodeCoefficients));
             }
 
             ContractValidationResult<SpatialCoefficientSet> created =
@@ -1564,7 +1614,7 @@ namespace ReactorSim.Core
                     nodeCoefficients,
                     _edgeConductances,
                     _boundaryConductances,
-                    _dataPack.XenonReference == null ? XenonBasisV1.Excluded : XenonBasisV1.Included,
+                    _dataPack.XenonReference == null ? XenonBasis.Excluded : XenonBasis.Included,
                     0.0);
             if (created.IsValid)
             {
@@ -1578,7 +1628,11 @@ namespace ReactorSim.Core
                     null);
             }
 
-            return created;
+            return Scale(created);
+
+            ContractValidationResult<SpatialCoefficientSet> Scale(ContractValidationResult<SpatialCoefficientSet> result)
+                => diffusion != null && result.IsValid ? result.Value.WithDiffusionFactors(diffusion,
+                    response.Reflector, _dataPack.RadialBoundary?.PitchM ?? PracticeAdjusters.LatticePitchM, circular) : result;
         }
 
         private SpatialNodeCoefficients CreateModeratorNodeCoefficients(NodeKey node)
@@ -1590,7 +1644,7 @@ namespace ReactorSim.Core
                 node,
                 _dataPack.NodeVolumeM3,
                 ModeratorAbsorptionGroup1PerM,
-                ModeratorAbsorptionGroup2PerM,
+                ModeratorAbsorptionGroup2PerM + _dataPack.PracticePhysics.Local.PoisonPerM,
                 ModeratorDownscatterGroup1To2PerM,
                 0.0,
                 0.0,
@@ -1643,7 +1697,7 @@ namespace ReactorSim.Core
 
         private static List<SpatialEdgeConductance> BuildEdgeConductances(
             SpatialStencil stencil,
-            FullCoreDiffusionDataPackV1 dataPack,
+            FullCoreDiffusionDataPack dataPack,
             out ContractDiagnostic? failure)
         {
             failure = null;
@@ -1659,7 +1713,7 @@ namespace ReactorSim.Core
                         continue;
                     }
 
-                    TwoGroupConductanceV1 conductance =
+                    TwoGroupConductance conductance =
                         IsAxial(neighbor.Direction)
                             ? dataPack.AxialConductance
                             : dataPack.TransverseConductance;
@@ -1676,7 +1730,7 @@ namespace ReactorSim.Core
 
         private static List<SpatialBoundaryConductance> BuildBoundaryConductances(
             SpatialStencil stencil,
-            FullCoreDiffusionDataPackV1 dataPack,
+            FullCoreDiffusionDataPack dataPack,
             out ContractDiagnostic? failure)
         {
             failure = null;
@@ -1695,7 +1749,7 @@ namespace ReactorSim.Core
                         continue;
                     }
 
-                    TwoGroupConductanceV1 conductance = boundary.Face == TopologyFace.EndA || boundary.Face == TopologyFace.EndB
+                    TwoGroupConductance conductance = boundary.Face == TopologyFace.EndA || boundary.Face == TopologyFace.EndB
                         ? dataPack.AxialVacuumBoundaryConductance : dataPack.VacuumBoundaryConductance;
                     if (boundary.Face != TopologyFace.EndA && boundary.Face != TopologyFace.EndB && dataPack.RadialBoundary != null)
                         conductance = dataPack.RadialBoundary.Conductance(
@@ -1717,10 +1771,10 @@ namespace ReactorSim.Core
                    direction == NeighborDirection.TowardEndB;
         }
 
-        private static ContractValidationResult<FullCoreDiffusionModelV1> Invalid(
+        private static ContractValidationResult<FullCoreDiffusionModel> Invalid(
             ContractDiagnostic diagnostic)
         {
-            return ContractValidationResult<FullCoreDiffusionModelV1>.Invalid(
+            return ContractValidationResult<FullCoreDiffusionModel>.Invalid(
                 diagnostic.Code,
                 diagnostic.Path,
                 diagnostic.Message);
@@ -1736,12 +1790,12 @@ namespace ReactorSim.Core
                    string.Equals(left[1], "thermal", StringComparison.Ordinal);
         }
 
-        private static ContractValidationResult<FullCoreAdjointImportanceV1> InvalidAdjoint(
+        private static ContractValidationResult<FullCoreAdjointImportance> InvalidAdjoint(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<FullCoreAdjointImportanceV1>.Invalid(
+            return ContractValidationResult<FullCoreAdjointImportance>.Invalid(
                 code,
                 path,
                 message);
@@ -1757,40 +1811,40 @@ namespace ReactorSim.Core
             return new Digest32(_dataPack.Descriptor.ContentDigest.ToArray());
         }
 
-        private static ContractValidationResult<XenonSpatialCouplingResultV1> InvalidXenonCoupling(
+        private static ContractValidationResult<XenonSpatialCouplingResult> InvalidXenonCoupling(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<XenonSpatialCouplingResultV1>.Invalid(
+            return ContractValidationResult<XenonSpatialCouplingResult>.Invalid(
                 code,
                 path,
                 message);
         }
 
-        private static ContractValidationResult<XenonSpatialSolveResultV1> InvalidXenonSolve(
+        private static ContractValidationResult<XenonSpatialSolveResult> InvalidXenonSolve(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<XenonSpatialSolveResultV1>.Invalid(
+            return ContractValidationResult<XenonSpatialSolveResult>.Invalid(
                 code,
                 path,
                 message);
         }
 
-        private static ContractValidationResult<FullCoreDiffusionSolveResultV1> InvalidSolve(
+        private static ContractValidationResult<FullCoreDiffusionSolveResult> InvalidSolve(
             ContractDiagnostic diagnostic)
         {
             return InvalidSolve(diagnostic.Code, diagnostic.Path, diagnostic.Message);
         }
 
-        private static ContractValidationResult<FullCoreDiffusionSolveResultV1> InvalidSolve(
+        private static ContractValidationResult<FullCoreDiffusionSolveResult> InvalidSolve(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<FullCoreDiffusionSolveResultV1>.Invalid(
+            return ContractValidationResult<FullCoreDiffusionSolveResult>.Invalid(
                 code,
                 path,
                 message);

@@ -9,8 +9,8 @@ public sealed class PracticeRunClockTests
     [Fact]
     public void EndlessClockContinuesPastOneHundredDaysAndStillHonorsOperatingLoss()
     {
-        var model = Phase8TimeModelV1.TryCreate(100, 518400, 864000, 5184000, true).Value;
-        var mode = Phase8PlaybackModeV1.TryCreate("test", 864000, model).Value;
+        var model = PlaybackTimingPolicy.TryCreate(100, 518400, 864000, 5184000, true).Value;
+        var mode = PracticePlaybackMode.TryCreate("test", 864000, model).Value;
         var clock = new PracticeRunClock("test", 1001, 0, model, mode);
         Assert.True(clock.TryCommitAdvance(clock.TryPlanAdvanceWallMilliseconds(10200).Value).IsValid);
         Assert.Equal(102 * 86400, clock.SimulationTimeSeconds);
@@ -23,8 +23,8 @@ public sealed class PracticeRunClockTests
 
     private static PracticeRunClock Create(double horizon = 600)
     {
-        var model = Phase8TimeModelV1.TryCreate(100, 6, 10, 60, true).Value;
-        var mode = Phase8PlaybackModeV1.TryCreate("test", 10, model).Value;
+        var model = PlaybackTimingPolicy.TryCreate(100, 6, 10, 60, true).Value;
+        var mode = PracticePlaybackMode.TryCreate("test", 10, model).Value;
         return new PracticeRunClock("test", 1001, horizon, model, mode);
     }
 

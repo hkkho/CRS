@@ -37,7 +37,7 @@ public sealed class LiquidZoneRrsGameSessionTests
         string expectedReason)
     {
         GameSession session = PracticeGameSessionFactory.Create();
-        PracticeLiquidZoneRrsV1 terminal = CreateUniformFillState(
+        PracticeLiquidZoneRrs terminal = CreateUniformFillState(
             session.CurrentLiquidZoneRrs,
             terminalFill);
         ReplacePracticeRrs(session, terminal);
@@ -46,9 +46,9 @@ public sealed class LiquidZoneRrsGameSessionTests
         Assert.Equal(terminalFill == 0 ? "exhausted-empty" : "exhausted-full", before.Rrs.DecisionCode);
         Assert.Contains("exhausted", before.Rrs.DecisionExplanation);
 
-        SyntheticGameCoreStateV1 beforeCoreState = session.CoreState;
-        EquilibriumCoreProjectionV1 beforeProjection = session.CurrentEquilibriumProjection;
-        PracticeLiquidZoneRrsV1 beforeRrs = session.CurrentLiquidZoneRrs;
+        SyntheticGameCoreState beforeCoreState = session.CoreState;
+        EquilibriumCoreProjection beforeProjection = session.CurrentEquilibriumProjection;
+        PracticeLiquidZoneRrs beforeRrs = session.CurrentLiquidZoneRrs;
 
         Assert.True(before.IsGameOver);
         Assert.Equal(expectedReason, before.GameOverReason);
@@ -138,14 +138,21 @@ public sealed class LiquidZoneRrsGameSessionTests
     {
         GameSession session = PracticeGameSessionFactory.CreateBrowserPlaytest(dailyTurns: false);
         var initialProjection = session.CurrentEquilibriumProjection;
-        double[] initialFills = session.CurrentLiquidZoneRrs.ZoneFills.ToArray();
+        var initialRrs = session.CurrentLiquidZoneRrs;
+        double[] initialFills = initialRrs.ZoneFills.ToArray();
 
         GameSessionCommandResult shortTick = session.AdvanceWallMilliseconds(100);
 
         Assert.True(shortTick.Accepted, shortTick.DiagnosticMessage);
         Assert.NotSame(initialProjection, session.CurrentEquilibriumProjection);
         Assert.Equal(180.0, session.CurrentLiquidZoneRrs.SimulationTimeSeconds);
-        Assert.Equal(initialFills, session.CurrentLiquidZoneRrs.ZoneFills);
+        var regulated = session.CurrentLiquidZoneRrs;
+        Assert.Equal(initialRrs.ReferenceZonalPowerFractions, regulated.TargetZonalPowerFractions);
+        Assert.True(regulated.ZonalShapeErrors.Sum(x => x * x) < initialRrs.ZonalShapeErrors.Sum(x => x * x));
+        Assert.NotEqual(initialFills, regulated.ZoneFills);
+        for (int zone = 0; zone < initialFills.Length; zone++)
+            Assert.InRange(System.Math.Abs(initialFills[zone] - regulated.ZoneFills[zone]), 0,
+                PracticeLiquidZoneRrsIdentity.MaxFillMovementPerEvent + 1e-12);
 
         GameSessionCommandResult boundary = session.AdvanceWallMilliseconds(900);
 
@@ -160,7 +167,7 @@ public sealed class LiquidZoneRrsGameSessionTests
         Assert.InRange(
             boundary.Snapshot.Rrs.CandidateSolveCount,
             2,
-            PracticeLiquidZoneRrsIdentityV1.MaximumCandidateSolveCount);
+            PracticeLiquidZoneRrsIdentity.MaximumCandidateSolveCount);
     }
 
     [Fact]
@@ -186,7 +193,7 @@ public sealed class LiquidZoneRrsGameSessionTests
         Assert.InRange(
             firstResult.Snapshot.Rrs.CandidateSolveCount,
             2,
-            PracticeLiquidZoneRrsIdentityV1.MaximumCandidateSolveCount);
+            PracticeLiquidZoneRrsIdentity.MaximumCandidateSolveCount);
         Assert.Equal(
             first.CurrentLiquidZoneRrs.ResponseModelIdentity,
             firstResult.Snapshot.Rrs.ResponseModelIdentity);
@@ -199,7 +206,7 @@ public sealed class LiquidZoneRrsGameSessionTests
         Assert.True(
             firstResult.Snapshot.Rrs.CombinedWeightedResidual <=
             firstResult.Snapshot.Rrs.ControlledBaselineWeightedResidual +
-            PracticeLiquidZoneRrsIdentityV1.ResidualAcceptanceTolerance);
+            PracticeLiquidZoneRrsIdentity.ResidualAcceptanceTolerance);
         Assert.All(first.CurrentLiquidZoneRrs.ZoneFills, fill => Assert.InRange(fill, 0.0, 1.0));
         Assert.True(
             Math.Abs(first.CurrentLiquidZoneRrs.CompensatedNetReactivity) <=
@@ -219,13 +226,13 @@ public sealed class LiquidZoneRrsGameSessionTests
     public void AgedCoreFeedbackRegulatesCriticalityWithinCandidateAndFillBounds()
     {
         GameSession session = PracticeGameSessionFactory.Create();
-        PracticeLiquidZoneRrsV1 before = session.CurrentLiquidZoneRrs;
+        PracticeLiquidZoneRrs before = session.CurrentLiquidZoneRrs;
 
         GameSessionCommandResult result = session.RefuelChannel(
             75, "toward-end-a", 8, "NAT-U-SYNTHETIC");
 
         Assert.True(result.Accepted, result.DiagnosticMessage);
-        PracticeLiquidZoneRrsV1 after = session.CurrentLiquidZoneRrs;
+        PracticeLiquidZoneRrs after = session.CurrentLiquidZoneRrs;
         Assert.Equal(1, after.BaseCandidateSolveCount);
         Assert.Equal(1, after.ControlledBaselineCandidateSolveCount);
         Assert.InRange(after.VerificationCandidateSolveCount, 0, 1);
@@ -235,10 +242,10 @@ public sealed class LiquidZoneRrsGameSessionTests
         Assert.Equal(2 + after.VerificationCandidateSolveCount + after.CorrectionCandidateSolveCount, after.CandidateSolveCount);
         Assert.True(after.AverageFillFraction > before.AverageFillFraction);
         Assert.True(after.CombinedWeightedResidual <= after.ControlledBaselineWeightedResidual +
-            PracticeLiquidZoneRrsIdentityV1.ResidualAcceptanceTolerance);
+            PracticeLiquidZoneRrsIdentity.ResidualAcceptanceTolerance);
         Assert.InRange(Math.Abs(after.CompensatedNetReactivity), 0.0, 2e-5);
         Assert.All(after.AppliedFillCommand, movement => Assert.InRange(
-            Math.Abs(movement), 0.0, PracticeLiquidZoneRrsIdentityV1.MaxFillMovementPerEvent + 1.0e-12));
+            Math.Abs(movement), 0.0, PracticeLiquidZoneRrsIdentity.MaxFillMovementPerEvent + 1.0e-12));
         var effective = session.CurrentEquilibriumProjection.StaticAbsorptionOverlay!;
         Assert.NotEqual(after.OverlayDigest, effective.OverlayDigest);
         foreach (var zoneEntry in after.AbsorptionOverlay.Entries)
@@ -250,19 +257,19 @@ public sealed class LiquidZoneRrsGameSessionTests
         }
     }
 
-    private static PracticeLiquidZoneRrsV1 CreateUniformFillState(
-        PracticeLiquidZoneRrsV1 source,
+    private static PracticeLiquidZoneRrs CreateUniformFillState(
+        PracticeLiquidZoneRrs source,
         double fill)
     {
         double[] fills = Enumerable.Repeat(
             fill,
-            (int)PracticeLiquidZoneRrsIdentityV1.LogicalZoneCount).ToArray();
-        StaticAbsorptionOverlayV1 overlay = Require(
+            (int)PracticeLiquidZoneRrsIdentity.LogicalZoneCount).ToArray();
+        StaticAbsorptionOverlay overlay = Require(
             source.Mapping.TryBuildOverlay(fills));
-        ConstructorInfo constructor = typeof(PracticeLiquidZoneRrsV1)
+        ConstructorInfo constructor = typeof(PracticeLiquidZoneRrs)
             .GetConstructors(BindingFlags.Instance | BindingFlags.NonPublic)
             .Single();
-        return (PracticeLiquidZoneRrsV1)constructor.Invoke(
+        return (PracticeLiquidZoneRrs)constructor.Invoke(
             new object?[]
             {
                 source.Mapping,
@@ -297,7 +304,7 @@ public sealed class LiquidZoneRrsGameSessionTests
 
     private static void ReplacePracticeRrs(
         GameSession session,
-        PracticeLiquidZoneRrsV1 replacement)
+        PracticeLiquidZoneRrs replacement)
     {
         FieldInfo? field = typeof(GameSession).GetField(
             "_practiceRrs",
@@ -315,9 +322,9 @@ public sealed class LiquidZoneRrsGameSessionTests
         GameSessionSnapshot expected,
         GameSessionSnapshot actual,
         GameSession session,
-        SyntheticGameCoreStateV1 expectedCoreState,
-        EquilibriumCoreProjectionV1 expectedProjection,
-        PracticeLiquidZoneRrsV1 expectedRrs)
+        SyntheticGameCoreState expectedCoreState,
+        EquilibriumCoreProjection expectedProjection,
+        PracticeLiquidZoneRrs expectedRrs)
     {
         Assert.Equal(expected.SimulationTimeSeconds, actual.SimulationTimeSeconds);
         Assert.Equal(expected.WallElapsedSeconds, actual.WallElapsedSeconds);

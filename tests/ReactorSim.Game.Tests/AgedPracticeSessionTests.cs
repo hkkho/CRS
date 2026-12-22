@@ -11,25 +11,25 @@ public sealed class AgedPracticeSessionTests
     [Fact]
     public void LiteratureAgedCoreHasMeasuredBurnupLossAndSevenMkZoneWorth()
     {
-        var initial = SyntheticGameCoreStateV1.CreateAgedPractice(1001);
-        var pack = FullCoreDiffusionDataPackV1.TryLoadEmbeddedCandu6();
+        var initial = SyntheticGameCoreState.CreateAgedPractice(1001);
+        var pack = FullCoreDiffusionDataPack.TryLoadEmbeddedCandu6();
         Assert.True(pack.IsValid);
-        var model = FullCoreDiffusionModelV1.TryCreateCandu6(pack.Value);
+        var model = FullCoreDiffusionModel.TryCreateCandu6(pack.Value);
         Assert.True(model.IsValid);
-        var created = EquilibriumCoreSolverV1.TryCreate(model.Value, initial.EnumerateBundles(),
+        var created = EquilibriumCoreSolver.TryCreate(model.Value, initial.EnumerateBundles(),
             PracticeGameSessionFactory.PracticeReferenceThermalPowerWatts);
         Assert.True(created.IsValid);
-        var mapping = PracticeLiquidZoneRrsMappingV1.TryCreateCandu6().Value;
-        var settled = PracticeXenonEquilibriumV1.TryCreate(created.Value, initial, Enumerable.Repeat(.5, 14).ToArray());
+        var mapping = PracticeLiquidZoneRrsMapping.TryCreateCandu6().Value;
+        var settled = PracticeXenonEquilibrium.TryCreate(created.Value, initial, Enumerable.Repeat(.5, 14).ToArray());
         Assert.True(settled.IsValid);
         var frozenPoison = settled.Value.Poison;
-        EquilibriumCoreProjectionV1 Solve(SyntheticGameCoreStateV1 state, double fill)
+        EquilibriumCoreProjection Solve(SyntheticGameCoreState state, double fill)
         {
             var overlay = mapping.TryBuildOverlay(Enumerable.Repeat(fill, 14).ToArray());
             Assert.True(overlay.IsValid);
             var xe = frozenPoison.BindBurnupReference(state).Overlay;
-            var combined = StaticAbsorptionOverlayV1.TryCreate("frozen-xe-fuel-loss-test",
-                overlay.Value.Entries.Select(e => new StaticAbsorptionOverlayEntryV1(e.Node,
+            var combined = StaticAbsorptionOverlay.TryCreate("frozen-xe-fuel-loss-test",
+                overlay.Value.Entries.Select(e => new StaticAbsorptionOverlayEntry(e.Node,
                     e.DeltaAbsorptionGroup1PerM, e.DeltaAbsorptionGroup2PerM + xe.GetDeltaAbsorptionGroup2PerM(e.Node))));
             Assert.True(combined.IsValid);
             var solved = created.Value.TrySolveCandidate(state.EnumerateBundles(), combined.Value);
@@ -42,8 +42,8 @@ public sealed class AgedPracticeSessionTests
         var burned = initial.TryAddFissionEnergy(half.ShapeNodePowerWatts.Select(p => p * 86400).ToArray());
         Assert.True(burned.IsValid);
         var after = Solve(burned.Value, .5);
-        // The v11 burnup reference changes the frozen-Xe fuel loss through its knot slopes.
-        Assert.InRange(1000 * (half.RelativeReactivity - after.RelativeReactivity), .32, .36);
+        // The 19.1 kg bundles accumulate more burnup at the same power. This band checks the new frozen-xenon result.
+        Assert.InRange(1000 * (half.RelativeReactivity - after.RelativeReactivity), .35, .40);
         Assert.InRange(1000 * (empty.RelativeReactivity - full.RelativeReactivity), 6.9, 7.1);
     }
 
@@ -67,7 +67,7 @@ public sealed class AgedPracticeSessionTests
             Assert.True(fuel.Accepted, fuel.DiagnosticMessage);
             Assert.Equal(14 * 3600, session.Snapshot.SimulationTimeSeconds);
             Assert.InRange(Math.Abs(session.CurrentLiquidZoneRrs.CompensatedNetReactivity), 0,
-                PracticeLiquidZoneRrsIdentityV1.CriticalityTolerance);
+                PracticeLiquidZoneRrsIdentity.CriticalityTolerance);
         }
         foreach (var bundle in session.CoreState.EnumerateBundles())
             Assert.Equal(energyBefore.TryGetValue(bundle.BundleId, out double retainedEnergy) ? retainedEnergy : 0,
@@ -92,7 +92,7 @@ public sealed class AgedPracticeSessionTests
         }
         Assert.True(session.CurrentLiquidZoneRrs.AverageFillFraction < fuelledFill);
         Assert.InRange(Math.Abs(session.CurrentLiquidZoneRrs.CompensatedNetReactivity), 0,
-            PracticeLiquidZoneRrsIdentityV1.CriticalityTolerance);
+            PracticeLiquidZoneRrsIdentity.CriticalityTolerance);
     }
 
     [Fact]

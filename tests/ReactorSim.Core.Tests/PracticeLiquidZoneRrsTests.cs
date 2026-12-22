@@ -10,7 +10,7 @@ public sealed class PracticeLiquidZoneRrsTests
     [Fact]
     public void TestedSecondCorrectionCanRetainTheFirstAcceptedMove()
     {
-        Assert.Equal("command-retained", PracticeLiquidZoneRrsV1.DescribeControllerDecision(false, true, false,
+        Assert.Equal("command-retained", PracticeLiquidZoneRrs.DescribeControllerDecision(false, true, false,
             false, Enumerable.Repeat(0.5, 14).ToArray(), Enumerable.Repeat(0.02, 14).ToArray(), correctionTested: true));
     }
 
@@ -29,7 +29,7 @@ public sealed class PracticeLiquidZoneRrsTests
         var fills = Enumerable.Repeat(0.5, 14).ToArray();
         fills[0] = fill;
         if (expected.StartsWith("exhausted", StringComparison.Ordinal)) fills = Enumerable.Repeat(fill, 14).ToArray();
-        Assert.Equal(expected, PracticeLiquidZoneRrsV1.DescribeControllerDecision(balanced, accepted, corrected,
+        Assert.Equal(expected, PracticeLiquidZoneRrs.DescribeControllerDecision(balanced, accepted, corrected,
             converged, fills, Enumerable.Repeat(command, 14).ToArray()));
     }
 
@@ -40,10 +40,10 @@ public sealed class PracticeLiquidZoneRrsTests
     [InlineData(-0.000050001, false)]
     public void ControllerAcceptsInclusivePointZeroFiveMkBand(double reactivity, bool expected)
     {
-        Assert.Equal(expected, PracticeLiquidZoneRrsV1.IsControllerConverged(new double[14], reactivity));
+        Assert.Equal(expected, PracticeLiquidZoneRrs.IsControllerConverged(new double[14], reactivity));
         var shapeErrors = new double[14];
         shapeErrors[0] = 0.010000001;
-        Assert.False(PracticeLiquidZoneRrsV1.IsControllerConverged(shapeErrors, reactivity));
+        Assert.False(PracticeLiquidZoneRrs.IsControllerConverged(shapeErrors, reactivity));
     }
 
     [Theory]
@@ -55,18 +55,18 @@ public sealed class PracticeLiquidZoneRrsTests
     {
         var shapeErrors = new double[14];
         shapeErrors[13] = error;
-        Assert.Equal(expected, PracticeLiquidZoneRrsV1.IsControllerConverged(shapeErrors, 0.00005));
-        Assert.False(PracticeLiquidZoneRrsV1.IsControllerConverged(shapeErrors, 0.000050001));
+        Assert.Equal(expected, PracticeLiquidZoneRrs.IsControllerConverged(shapeErrors, 0.00005));
+        Assert.False(PracticeLiquidZoneRrs.IsControllerConverged(shapeErrors, 0.000050001));
     }
 
     [Fact]
     public void AbsorberCompartmentCanDifferFromMeasuredRegionAndInactiveCellsRemainZero()
     {
-        var original = Require(PracticeLiquidZoneRrsMappingV1.TryCreateCandu6());
+        var original = Require(PracticeLiquidZoneRrsMapping.TryCreateCandu6());
         var selected = original.Nodes[0];
         uint compartment = (selected.LogicalZoneId + 1) % 14;
-        var edited = Require(PracticeLiquidZoneRrsMappingV1.TryCreate(original.Nodes.Select((n, i) =>
-            new PracticeLiquidZoneRrsNodeBindingV1(n.Node, n.LogicalZoneId,
+        var edited = Require(PracticeLiquidZoneRrsMapping.TryCreate(original.Nodes.Select((n, i) =>
+            new PracticeLiquidZoneRrsNodeBinding(n.Node, n.LogicalZoneId,
                 i == 0 ? 0.020 : 0, i == 0 ? 0.008 : 0, i == 0 ? compartment : n.AbsorberZoneId))));
         Assert.Equal(selected.LogicalZoneId, edited.GetLogicalZoneId(selected.Node));
         Assert.NotEqual(original.MappingDigest, edited.MappingDigest);
@@ -90,9 +90,9 @@ public sealed class PracticeLiquidZoneRrsTests
     public void TraditionalCandu6RegionsHaveTwoSideAndThreeCentreCompartments(
         int column, int row, uint plantZone)
     {
-        PracticeLiquidZoneRrsMappingV1 mapping = Require(
-            PracticeLiquidZoneRrsMappingV1.TryCreateCandu6());
-        Assert.True(Candu6CoreTopologyFactoryV1.TryGetChannelIndex(column, row, out uint channel));
+        PracticeLiquidZoneRrsMapping mapping = Require(
+            PracticeLiquidZoneRrsMapping.TryCreateCandu6());
+        Assert.True(Candu6CoreTopologyFactory.TryGetChannelIndex(column, row, out uint channel));
         for (uint bundle = 0; bundle < 12; bundle++)
         {
             uint expected = plantZone - 1U + (bundle < 6 ? 0U : 7U);
@@ -104,8 +104,8 @@ public sealed class PracticeLiquidZoneRrsTests
     [Fact]
     public void PracticeMapCoversEveryNodeOnceAndSplitsEachChannelAxially()
     {
-        PracticeLiquidZoneRrsMappingV1 mapping = Require(
-            PracticeLiquidZoneRrsMappingV1.TryCreateCandu6());
+        PracticeLiquidZoneRrsMapping mapping = Require(
+            PracticeLiquidZoneRrsMapping.TryCreateCandu6());
 
         Assert.Equal(380 * 12, mapping.Nodes.Count);
         Assert.Equal(380 * 12, mapping.Nodes.Select(node => node.Node).Distinct().Count());
@@ -133,18 +133,18 @@ public sealed class PracticeLiquidZoneRrsTests
     [Fact]
     public void IncreasingFillAddsAbsorptionForOnlyTheMappedZone()
     {
-        PracticeLiquidZoneRrsMappingV1 mapping = Require(
-            PracticeLiquidZoneRrsMappingV1.TryCreateCandu6());
+        PracticeLiquidZoneRrsMapping mapping = Require(
+            PracticeLiquidZoneRrsMapping.TryCreateCandu6());
         double[] low = Enumerable.Repeat(0.5, 14).ToArray();
         double[] high = Enumerable.Repeat(0.5, 14).ToArray();
         high[3] = 0.75;
 
-        StaticAbsorptionOverlayV1 lowOverlay = Require(mapping.TryBuildOverlay(low));
-        StaticAbsorptionOverlayV1 highOverlay = Require(mapping.TryBuildOverlay(high));
-        PracticeLiquidZoneRrsNodeBindingV1 controlled = mapping.Nodes
+        StaticAbsorptionOverlay lowOverlay = Require(mapping.TryBuildOverlay(low));
+        StaticAbsorptionOverlay highOverlay = Require(mapping.TryBuildOverlay(high));
+        PracticeLiquidZoneRrsNodeBinding controlled = mapping.Nodes
             .First(node => node.AbsorberZoneId == 3U &&
                 highOverlay.GetDeltaAbsorptionGroup2PerM(node.Node) > lowOverlay.GetDeltaAbsorptionGroup2PerM(node.Node));
-        PracticeLiquidZoneRrsNodeBindingV1 untouched = mapping.Nodes
+        PracticeLiquidZoneRrsNodeBinding untouched = mapping.Nodes
             .First(node => node.LogicalZoneId != 3U);
 
         Assert.True(
@@ -161,20 +161,20 @@ public sealed class PracticeLiquidZoneRrsTests
     [Fact]
     public void InitialStateIsDeterministicCenteredAndUsesTheInitialShapeAsReference()
     {
-        SyntheticGameCoreStateV1 inventory = SyntheticGameCoreStateV1.CreatePractice();
-        FullCoreDiffusionDataPackV1 pack = Require(
-            FullCoreDiffusionDataPackV1.TryLoadEmbeddedCandu6());
-        FullCoreDiffusionModelV1 model = Require(
-            FullCoreDiffusionModelV1.TryCreateCandu6(pack));
-        EquilibriumCoreSolverV1 solver = Require(
-            EquilibriumCoreSolverV1.TryCreate(model, inventory.EnumerateBundles(), 1.0e9));
-        PracticeLiquidZoneRrsMappingV1 mapping = Require(
-            PracticeLiquidZoneRrsMappingV1.TryCreateCandu6());
+        SyntheticGameCoreState inventory = SyntheticGameCoreState.CreatePractice();
+        FullCoreDiffusionDataPack pack = Require(
+            FullCoreDiffusionDataPack.TryLoadEmbeddedCandu6());
+        FullCoreDiffusionModel model = Require(
+            FullCoreDiffusionModel.TryCreateCandu6(pack));
+        EquilibriumCoreSolver solver = Require(
+            EquilibriumCoreSolver.TryCreate(model, inventory.EnumerateBundles(), 1.0e9));
+        PracticeLiquidZoneRrsMapping mapping = Require(
+            PracticeLiquidZoneRrsMapping.TryCreateCandu6());
 
-        PracticeLiquidZoneRrsV1 first = Require(
-            PracticeLiquidZoneRrsV1.TryCreate(mapping, solver.CurrentProjection));
-        PracticeLiquidZoneRrsV1 second = Require(
-            PracticeLiquidZoneRrsV1.TryCreate(mapping, solver.CurrentProjection));
+        PracticeLiquidZoneRrs first = Require(
+            PracticeLiquidZoneRrs.TryCreate(mapping, solver.CurrentProjection));
+        PracticeLiquidZoneRrs second = Require(
+            PracticeLiquidZoneRrs.TryCreate(mapping, solver.CurrentProjection));
 
         Assert.Equal(14, first.ZoneFills.Count);
         Assert.All(first.ZoneFills, fill => Assert.Equal(0.5, fill));
@@ -190,10 +190,10 @@ public sealed class PracticeLiquidZoneRrsTests
     {
         double[] baseline = Enumerable.Repeat(1.0 / 14.0, 14).ToArray();
 
-        PracticeLiquidZoneRrsResponseModelV1 first = Require(
-            PracticeLiquidZoneRrsResponseModelV1.TryCreate(baseline));
-        PracticeLiquidZoneRrsResponseModelV1 second = Require(
-            PracticeLiquidZoneRrsResponseModelV1.TryCreate(baseline));
+        PracticeLiquidZoneRrsResponseModel first = Require(
+            PracticeLiquidZoneRrsResponseModel.TryCreate(baseline));
+        PracticeLiquidZoneRrsResponseModel second = Require(
+            PracticeLiquidZoneRrsResponseModel.TryCreate(baseline));
 
         Assert.Equal(14, first.VariableCount);
         Assert.Equal(15, first.OutputCount);
@@ -219,19 +219,19 @@ public sealed class PracticeLiquidZoneRrsTests
     [Fact]
     public void ReferenceResponsePredictsAllFourteenCompartmentsOnAHoldoutCore()
     {
-        var inventory = SyntheticGameCoreStateV1.CreateAgedPractice(1002);
-        var pack = Require(FullCoreDiffusionDataPackV1.TryLoadEmbeddedCandu6());
+        var inventory = SyntheticGameCoreState.CreateAgedPractice(1002);
+        var pack = Require(FullCoreDiffusionDataPack.TryLoadEmbeddedCandu6());
         var mapping = pack.CreatePracticeZoneMapping();
-        var model = Require(FullCoreDiffusionModelV1.TryCreateCandu6(pack));
-        var solver = Require(EquilibriumCoreSolverV1.TryCreate(model, inventory.EnumerateBundles(), 2_064_000_000));
+        var model = Require(FullCoreDiffusionModel.TryCreateCandu6(pack));
+        var solver = Require(EquilibriumCoreSolver.TryCreate(model, inventory.EnumerateBundles(), 2_064_000_000));
         double[] fills = Enumerable.Repeat(0.5, 14).ToArray();
-        var equilibrium = Require(PracticeXenonEquilibriumV1.TryCreate(solver, inventory, fills));
-        var state = Require(PracticeLiquidZoneRrsV1.TryCreate(mapping, equilibrium.Projection));
-        Assert.Equal(PracticeLiquidZoneReferenceResponseV1.Provenance, state.ResponseModel.Provenance);
+        var equilibrium = Require(PracticeXenonEquilibrium.TryCreate(solver, inventory, fills));
+        var state = Require(PracticeLiquidZoneRrs.TryCreate(mapping, equilibrium.Projection));
+        Assert.Equal(PracticeLiquidZoneReferenceResponse.Provenance, state.ResponseModel.Provenance);
 
         // The gameplay tolerances can accept a warm start before a small fill
         // perturbation has resolved. Measure the holdout with tighter tolerances.
-        var tightPack = Require(FullCoreDiffusionDataPackV1.TryLoadPracticeOverrides(new System.Collections.Generic.Dictionary<string, double>
+        var tightPack = Require(FullCoreDiffusionDataPack.TryLoadPracticeOverrides(new System.Collections.Generic.Dictionary<string, double>
         {
             ["solver.absolute_residual_tolerance"] = 1e-12,
             ["solver.relative_residual_tolerance"] = 1e-9,
@@ -240,9 +240,9 @@ public sealed class PracticeLiquidZoneRrsTests
             ["solver.residual_tolerance"] = 2e-7,
             ["solver.source_shape_tolerance"] = 1e-7
         }));
-        var tightModel = Require(FullCoreDiffusionModelV1.TryCreateCandu6(tightPack));
-        solver = Require(EquilibriumCoreSolverV1.TryCreate(tightModel, inventory.EnumerateBundles(), 2_064_000_000));
-        equilibrium = Require(PracticeXenonEquilibriumV1.TryCreate(solver, inventory, fills));
+        var tightModel = Require(FullCoreDiffusionModel.TryCreateCandu6(tightPack));
+        solver = Require(EquilibriumCoreSolver.TryCreate(tightModel, inventory.EnumerateBundles(), 2_064_000_000));
+        equilibrium = Require(PracticeXenonEquilibrium.TryCreate(solver, inventory, fills));
         var prepared = Require(solver.TryPrepareCandidates(inventory.EnumerateBundles(), equilibrium.Poison.Overlay));
         const double fillStep = 0.025;
         for (int compartment = 0; compartment < fills.Length; compartment++)
@@ -280,14 +280,14 @@ public sealed class PracticeLiquidZoneRrsTests
     public void CalibratedZonesHaveValidPositiveAbsorptionAndApproximatelySevenMkWorth()
     {
         CreateRunFixture(out var inventory, out var solver, out _);
-        var mapping = Require(PracticeLiquidZoneRrsMappingV1.TryCreateCandu6());
+        var mapping = Require(PracticeLiquidZoneRrsMapping.TryCreateCandu6());
         double RhoAt(double fill)
         {
             var overlay = Require(mapping.TryBuildOverlay(Enumerable.Repeat(fill, 14).ToArray()));
-            var coupled = Require(PracticeXenonEquilibriumV1.TryCreate(solver, inventory, Enumerable.Repeat(.5, 14).ToArray()));
+            var coupled = Require(PracticeXenonEquilibrium.TryCreate(solver, inventory, Enumerable.Repeat(.5, 14).ToArray()));
             var xe = coupled.Poison.Overlay;
-            overlay = Require(StaticAbsorptionOverlayV1.TryCreate("fixed-xe-zone-worth-test",
-                overlay.Entries.Select(e => new StaticAbsorptionOverlayEntryV1(e.Node, e.DeltaAbsorptionGroup1PerM,
+            overlay = Require(StaticAbsorptionOverlay.TryCreate("fixed-xe-zone-worth-test",
+                overlay.Entries.Select(e => new StaticAbsorptionOverlayEntry(e.Node, e.DeltaAbsorptionGroup1PerM,
                     e.DeltaAbsorptionGroup2PerM + xe.GetDeltaAbsorptionGroup2PerM(e.Node)))));
             return Require(solver.TrySolveCandidate(inventory.EnumerateBundles(), overlay)).RelativeReactivity;
         }
@@ -296,35 +296,35 @@ public sealed class PracticeLiquidZoneRrsTests
         Assert.True(empty > half && half > full);
         Assert.InRange(1000 * (empty - full), 6.9, 7.1);
         Assert.InRange(Math.Abs(1000 * half), 0, 0.05);
-        Assert.Equal(0, PracticeLiquidZoneRrsIdentityV1.AbsorptionReferenceFillFraction);
+        Assert.Equal(0, PracticeLiquidZoneRrsIdentity.AbsorptionReferenceFillFraction);
     }
 
     [Fact]
     public void EquilibriumControllerIsDeterministicBoundedAndNeverUsesMoreThanFourCandidates()
     {
         CreateRunFixture(
-            out SyntheticGameCoreStateV1 firstInventory,
-            out EquilibriumCoreSolverV1 firstSolver,
-            out PracticeLiquidZoneRrsV1 firstInitial);
+            out SyntheticGameCoreState firstInventory,
+            out EquilibriumCoreSolver firstSolver,
+            out PracticeLiquidZoneRrs firstInitial);
         CreateRunFixture(
-            out SyntheticGameCoreStateV1 secondInventory,
-            out EquilibriumCoreSolverV1 secondSolver,
-            out PracticeLiquidZoneRrsV1 secondInitial);
+            out SyntheticGameCoreState secondInventory,
+            out EquilibriumCoreSolver secondSolver,
+            out PracticeLiquidZoneRrs secondInitial);
 
-        PracticeLiquidZoneRrsEquilibriumResultV1 first = Require(
-            PracticeLiquidZoneRrsV1.TryRunEquilibrium(
+        PracticeLiquidZoneRrsEquilibriumResult first = Require(
+            PracticeLiquidZoneRrs.TryRunEquilibrium(
                 firstSolver,
                 firstInventory.EnumerateBundles(),
                 firstInitial,
                 1.0));
-        PracticeLiquidZoneRrsEquilibriumResultV1 second = Require(
-            PracticeLiquidZoneRrsV1.TryRunEquilibrium(
+        PracticeLiquidZoneRrsEquilibriumResult second = Require(
+            PracticeLiquidZoneRrs.TryRunEquilibrium(
                 secondSolver,
                 secondInventory.EnumerateBundles(),
                 secondInitial,
                 1.0));
 
-        PracticeLiquidZoneRrsV1 state = first.State;
+        PracticeLiquidZoneRrs state = first.State;
         Assert.Equal(state.StateDigest, second.State.StateDigest);
         Assert.Equal(state.DecisionCode, second.State.DecisionCode);
         Assert.Equal(state.DecisionCode, Require(state.TryWithSimulationTime(2)).DecisionCode);
@@ -344,7 +344,7 @@ public sealed class PracticeLiquidZoneRrsTests
         Assert.InRange(
             state.TotalCandidateSolveCount,
             2,
-            PracticeLiquidZoneRrsIdentityV1.MaximumCandidateSolveCount);
+            PracticeLiquidZoneRrsIdentity.MaximumCandidateSolveCount);
         Assert.All(state.ZoneFills, fill => Assert.InRange(fill, 0.0, 1.0));
         Assert.Equal(14, state.AppliedFillCommand.Count);
         Assert.All(
@@ -352,11 +352,11 @@ public sealed class PracticeLiquidZoneRrsTests
             command => Assert.InRange(
                 Math.Abs(command),
                 0.0,
-                PracticeLiquidZoneRrsIdentityV1.MaxFillMovementPerEvent + 1.0e-12));
+                PracticeLiquidZoneRrsIdentity.MaxFillMovementPerEvent + 1.0e-12));
         Assert.True(
             state.CombinedWeightedResidual <=
             state.ControlledBaselineWeightedResidual +
-            PracticeLiquidZoneRrsIdentityV1.ResidualAcceptanceTolerance);
+            PracticeLiquidZoneRrsIdentity.ResidualAcceptanceTolerance);
         Assert.Equal(state.OverlayDigest, first.Projection.StaticAbsorptionOverlay!.OverlayDigest);
         if (state.CorrectionApplied)
         {
@@ -368,25 +368,25 @@ public sealed class PracticeLiquidZoneRrsTests
     public void ExcessFuelReactivityIsRegulatedAlongsideSpatialShape()
     {
         CreateRunFixture(out var inventory, out var solver, out var initial);
-        var coupled = Require(PracticeXenonEquilibriumV1.TryCreate(solver, inventory, Enumerable.Repeat(.5, 14).ToArray()));
+        var coupled = Require(PracticeXenonEquilibrium.TryCreate(solver, inventory, Enumerable.Repeat(.5, 14).ToArray()));
         var poison = coupled.Poison;
-        initial = Require(PracticeLiquidZoneRrsV1.TryCreate(Require(PracticeLiquidZoneRrsMappingV1.TryCreateCandu6()), coupled.Projection));
-        var settled = Require(PracticeLiquidZoneRrsV1.TryRunEquilibrium(
+        initial = Require(PracticeLiquidZoneRrs.TryCreate(Require(PracticeLiquidZoneRrsMapping.TryCreateCandu6()), coupled.Projection));
+        var settled = Require(PracticeLiquidZoneRrs.TryRunEquilibrium(
             solver, inventory.EnumerateBundles(), initial, 0.0, backgroundOverlay: poison.Overlay));
         Require(solver.TryCommitCandidate(settled.Projection));
         var fuelled = Require(inventory.TryRefuel(
-            75, GameRefuellingDirectionV1.TowardEndB, 8, "NAT-U-SYNTHETIC", 0.0)).ResultingState;
+            75, GameRefuellingDirection.TowardEndB, 8, "NAT-U-SYNTHETIC", 0.0)).ResultingState;
         var fuelPoison = poison.Rebind(fuelled);
         var uncompensated = Require(solver.TrySolveCandidate(fuelled.EnumerateBundles(), fuelPoison.Overlay));
         var retained = Require(solver.TrySolveCandidate(
             Require(solver.TryPrepareCandidates(fuelled.EnumerateBundles(), fuelPoison.Overlay)), uncompensated.SpatialSolve,
             Require(settled.State.TryBuildOverlay())));
-        var regulated = Require(PracticeLiquidZoneRrsV1.TryRunEquilibrium(
+        var regulated = Require(PracticeLiquidZoneRrs.TryRunEquilibrium(
             solver, fuelled.EnumerateBundles(), settled.State, 0.0, backgroundOverlay: fuelPoison.Overlay));
 
         Assert.True(Math.Abs(regulated.Projection.RelativeReactivity) < Math.Abs(retained.RelativeReactivity));
         Assert.InRange(Math.Abs(regulated.Projection.RelativeReactivity), 0,
-            PracticeLiquidZoneRrsIdentityV1.CriticalityTolerance);
+            PracticeLiquidZoneRrsIdentity.CriticalityTolerance);
         double frozenMaxShapeError = ShapeFractions(settled.State.Mapping, retained)
             .Zip(settled.State.TargetZonalPowerFractions, (measured, target) => Math.Abs(measured - target)).Max();
         Assert.True(regulated.State.ZonalShapeErrors.Max(Math.Abs) < frozenMaxShapeError);
@@ -396,7 +396,7 @@ public sealed class PracticeLiquidZoneRrsTests
     }
 
     private static double[] ShapeFractions(
-        PracticeLiquidZoneRrsMappingV1 mapping, EquilibriumCoreProjectionV1 projection)
+        PracticeLiquidZoneRrsMapping mapping, EquilibriumCoreProjection projection)
     {
         double total = projection.ShapeNodePowerWatts.Sum();
         return mapping.NodeIndicesByZone.Select(nodes => nodes.Sum(i => projection.ShapeNodePowerWatts[i]) / total)
@@ -404,23 +404,23 @@ public sealed class PracticeLiquidZoneRrsTests
     }
 
     private static void CreateRunFixture(
-        out SyntheticGameCoreStateV1 inventory,
-        out EquilibriumCoreSolverV1 solver,
-        out PracticeLiquidZoneRrsV1 initial)
+        out SyntheticGameCoreState inventory,
+        out EquilibriumCoreSolver solver,
+        out PracticeLiquidZoneRrs initial)
     {
         // The calibrated controller operates around the aged half-fill
         // reference; a fresh core exceeds its 6.5 mk control authority.
-        inventory = SyntheticGameCoreStateV1.CreateAgedPractice(1001);
-        FullCoreDiffusionDataPackV1 pack = Require(
-            FullCoreDiffusionDataPackV1.TryLoadEmbeddedCandu6());
-        FullCoreDiffusionModelV1 model = Require(
-            FullCoreDiffusionModelV1.TryCreateCandu6(pack));
+        inventory = SyntheticGameCoreState.CreateAgedPractice(1001);
+        FullCoreDiffusionDataPack pack = Require(
+            FullCoreDiffusionDataPack.TryLoadEmbeddedCandu6());
+        FullCoreDiffusionModel model = Require(
+            FullCoreDiffusionModel.TryCreateCandu6(pack));
         solver = Require(
-            EquilibriumCoreSolverV1.TryCreate(model, inventory.EnumerateBundles(), 2_064_000_000));
-        PracticeLiquidZoneRrsMappingV1 mapping = Require(
-            PracticeLiquidZoneRrsMappingV1.TryCreateCandu6());
+            EquilibriumCoreSolver.TryCreate(model, inventory.EnumerateBundles(), 2_064_000_000));
+        PracticeLiquidZoneRrsMapping mapping = Require(
+            PracticeLiquidZoneRrsMapping.TryCreateCandu6());
         initial = Require(
-            PracticeLiquidZoneRrsV1.TryCreate(mapping, solver.CurrentProjection));
+            PracticeLiquidZoneRrs.TryCreate(mapping, solver.CurrentProjection));
     }
 
     private static T Require<T>(ContractValidationResult<T> result)

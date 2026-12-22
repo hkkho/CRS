@@ -74,7 +74,7 @@ namespace ReactorSim.Core
     }
 
     /// <summary>
-    /// Deterministic topology-driven stencil assembly for the P2-T02 spatial
+    /// Deterministic topology-driven stencil assembly for the spatial
     /// operator. This task does not apply coefficients or perform iteration.
     /// </summary>
     public sealed class SpatialStencil

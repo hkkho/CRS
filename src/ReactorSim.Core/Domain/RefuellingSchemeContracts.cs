@@ -133,7 +133,7 @@ namespace ReactorSim.Core
                 return ContractValidationResult<RefuelSchemeDefinition>.Invalid(
                     "RefuelScheme.ShiftCount.Unsupported",
                     "shift_count",
-                    "The v1 declarative scheme count must be exactly 4 or 8.");
+                    "The declarative refuelling scheme count must be exactly 4 or 8.");
             }
 
             if (string.IsNullOrWhiteSpace(freshFuelTemplateId))
@@ -149,7 +149,7 @@ namespace ReactorSim.Core
                 return ContractValidationResult<RefuelSchemeDefinition>.Invalid(
                     "RefuelScheme.SchemaVersion.Unsupported",
                     "schema_version",
-                    "The scheme schema version is not the approved v1 version.");
+                    "The refuelling scheme schema version is unsupported.");
             }
 
             if (towardEndAInsertedSlotOrder == null)
@@ -416,7 +416,7 @@ namespace ReactorSim.Core
                 return ContractValidationResult<RefuelSchemeCatalog>.Invalid(
                     "RefuelSchemeCatalog.ShiftCount.FourMissing",
                     "definitions",
-                    "The v1 catalog must contain at least one four-bundle scheme.");
+                    "The refuelling catalog must contain at least one four-bundle scheme.");
             }
 
             if (!ordered.Any(definition => definition.ShiftCount == 8))
@@ -424,7 +424,7 @@ namespace ReactorSim.Core
                 return ContractValidationResult<RefuelSchemeCatalog>.Invalid(
                     "RefuelSchemeCatalog.ShiftCount.EightMissing",
                     "definitions",
-                    "The v1 catalog must contain at least one eight-bundle scheme.");
+                    "The refuelling catalog must contain at least one eight-bundle scheme.");
             }
 
             return ContractValidationResult<RefuelSchemeCatalog>.Valid(

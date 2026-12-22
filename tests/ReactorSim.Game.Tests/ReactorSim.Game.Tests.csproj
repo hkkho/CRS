@@ -15,6 +15,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="../../data/profiles/bundle37.json" Link="bundle37.json" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="..\..\src\ReactorSim.Core\ReactorSim.Core.csproj" />
     <ProjectReference Include="..\..\src\ReactorSim.Game\ReactorSim.Game.csproj" />
   </ItemGroup>

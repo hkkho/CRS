@@ -7,7 +7,7 @@ namespace ReactorSim.Core
 {
     /// <summary>Analytic poison integration in SI units. Constants are the fallback
     /// for historical packs without explicit kinetics.</summary>
-    public static class PracticeXenonDataV1
+    public static class PracticeXenonData
     {
         public const string Identity = "practice-iodine-xenon-analytic-v1";
         public const double GammaI = 0.063;
@@ -16,7 +16,7 @@ namespace ReactorSim.Core
         public static readonly double LambdaXe = Math.Log(2) / (9.14 * 3600);
         public const double SigmaGroup1M2 = 0;
         public const double SigmaGroup2M2 = 1.3e-24;
-        public static readonly Digest32 DataDigest = new Digest32(Phase5CanonicalBytesV1.HashBody(Identity, writer =>
+        public static readonly Digest32 DataDigest = new Digest32(CanonicalStateEncoding.HashBody(Identity, writer =>
         {
             writer.Write(GammaI); writer.Write(GammaXe); writer.Write(LambdaI); writer.Write(LambdaXe);
             writer.Write(SigmaGroup1M2); writer.Write(SigmaGroup2M2);
@@ -56,14 +56,14 @@ namespace ReactorSim.Core
     /// <summary>Immutable bundle-bound poison. Active packs replace an explicit
     /// included reference at each bundle's current burnup with live Xe exactly once.
     /// Archived undeclared packs retain their historical fixed-rebase behavior.</summary>
-    public sealed class PracticeXenonStateV1
+    public sealed class PracticeXenonState
     {
         private readonly StableId[] _bundles;
         private readonly double[] _iodine, _xenon, _reference;
-        private readonly PracticeXenonReferenceV1? _background;
+        private readonly PracticeXenonReference? _background;
         private readonly CustomPracticePhysics _physics;
         private readonly Lazy<Digest32> _stateDigest;
-        private readonly Lazy<StaticAbsorptionOverlayV1> _overlay;
+        private readonly Lazy<StaticAbsorptionOverlay> _overlay;
         public IReadOnlyList<double> Iodine { get; }
         public IReadOnlyList<double> Xenon { get; }
         public IReadOnlyList<double> IncludedReferenceXenon { get; }
@@ -73,10 +73,10 @@ namespace ReactorSim.Core
         public double ThermalAbsorptionCrossSectionM2 => _physics.SigmaThermal;
         public double ThermalCaptureCrossSectionM2 => _physics.SigmaThermalCapture;
         public Digest32 StateDigest => _stateDigest.Value;
-        public StaticAbsorptionOverlayV1 Overlay => _overlay.Value;
+        public StaticAbsorptionOverlay Overlay => _overlay.Value;
 
-        private PracticeXenonStateV1(StableId[] bundles, double[] iodine, double[] xenon,
-            double[] reference, double time, ulong version, PracticeXenonReferenceV1? background,
+        private PracticeXenonState(StableId[] bundles, double[] iodine, double[] xenon,
+            double[] reference, double time, ulong version, PracticeXenonReference? background,
             CustomPracticePhysics physics)
         {
             _background = background;
@@ -86,10 +86,10 @@ namespace ReactorSim.Core
             Iodine = new ReadOnlyCollection<double>(iodine);
             Xenon = new ReadOnlyCollection<double>(xenon);
             SimulationTimeSeconds = time; StateVersion = version;
-            _stateDigest = new Lazy<Digest32>(() => new Digest32(Phase5CanonicalBytesV1.HashBody(PracticeXenonDataV1.Identity, writer =>
+            _stateDigest = new Lazy<Digest32>(() => new Digest32(CanonicalStateEncoding.HashBody(PracticeXenonData.Identity, writer =>
             {
-                Phase5CanonicalBytesV1.WriteDigest(writer, PracticeXenonDataV1.DataDigest);
-                if (background != null) Phase5CanonicalBytesV1.WriteDigest(writer, background.ReferenceDigest);
+                CanonicalStateEncoding.WriteDigest(writer, PracticeXenonData.DataDigest);
+                if (background != null) CanonicalStateEncoding.WriteDigest(writer, background.ReferenceDigest);
                 if (!ReferenceEquals(physics, CustomPracticePhysics.Default))
                 {
                     writer.Write(physics.GammaI); writer.Write(physics.GammaXe);
@@ -101,15 +101,15 @@ namespace ReactorSim.Core
                 writer.Write(time); writer.Write(version);
                 for (int n = 0; n < bundles.Length; n++)
                 {
-                    Phase5CanonicalBytesV1.WriteStableId(writer, bundles[n]);
+                    CanonicalStateEncoding.WriteStableId(writer, bundles[n]);
                     writer.Write(iodine[n]); writer.Write(xenon[n]); writer.Write(reference[n]);
                 }
             })));
-            _overlay = new Lazy<StaticAbsorptionOverlayV1>(() => BuildOverlayCore(null));
+            _overlay = new Lazy<StaticAbsorptionOverlay>(() => BuildOverlayCore(null));
         }
 
-        public static PracticeXenonStateV1 CreateEquilibrium(SyntheticGameCoreStateV1 core,
-            EquilibriumCoreProjectionV1 projection, double time)
+        public static PracticeXenonState CreateEquilibrium(SyntheticGameCoreState core,
+            EquilibriumCoreProjection projection, double time)
         {
             if (core == null || projection == null) throw new ArgumentNullException(nameof(core));
             if (!ContractValidation.IsFinite(time) || time < 0) throw new ArgumentOutOfRangeException(nameof(time));
@@ -128,11 +128,11 @@ namespace ReactorSim.Core
             var background = projection.DataPack.XenonReference;
             double[] reference = background == null ? (double[])xenon.Clone() :
                 bundles.Select(b => background.At(b.CurrentBurnupJPerKgHm)).ToArray();
-            return new PracticeXenonStateV1(bundles.Select(b => b.BundleId).ToArray(), iodine, xenon,
+            return new PracticeXenonState(bundles.Select(b => b.BundleId).ToArray(), iodine, xenon,
                 reference, time, 0, background, physics);
         }
 
-        public PracticeXenonStateV1 Advance(EquilibriumCoreProjectionV1 projection, double amplitude, double seconds)
+        public PracticeXenonState Advance(EquilibriumCoreProjection projection, double amplitude, double seconds)
         {
 #if RUNTIME_PROFILE
             using var profileScope = ReactorSim.Core.RuntimeProfile.Measure("isotopes");
@@ -147,14 +147,14 @@ namespace ReactorSim.Core
             for (int n = 0; n < iodine.Length; n++)
             {
                 double f = FissionRate(projection, n) * amplitude;
-                (iodine[n], xenon[n]) = PracticeXenonDataV1.Advance(_iodine[n], _xenon[n], f,
+                (iodine[n], xenon[n]) = PracticeXenonData.Advance(_iodine[n], _xenon[n], f,
                     projection.ShapeGroup1[n] * amplitude, projection.ShapeGroup2[n] * amplitude, seconds, _physics);
             }
-            return new PracticeXenonStateV1(_bundles, iodine, xenon, _reference,
+            return new PracticeXenonState(_bundles, iodine, xenon, _reference,
                 SimulationTimeSeconds + seconds, checked(StateVersion + 1), _background, _physics);
         }
 
-        public PracticeXenonStateV1 Rebind(SyntheticGameCoreStateV1 core)
+        public PracticeXenonState Rebind(SyntheticGameCoreState core)
         {
             BundleState[] bundles = core.EnumerateBundles().ToArray();
             var indices = new Dictionary<StableId, int>(_bundles.Length);
@@ -166,48 +166,48 @@ namespace ReactorSim.Core
             // Included reference poison belongs to the current fuel burnup, not its old spatial slot.
             double[] reference = _background == null ? _reference :
                 bundles.Select(b => _background.At(b.CurrentBurnupJPerKgHm)).ToArray();
-            return new PracticeXenonStateV1(bundles.Select(b => b.BundleId).ToArray(), iodine, xenon,
+            return new PracticeXenonState(bundles.Select(b => b.BundleId).ToArray(), iodine, xenon,
                 reference, SimulationTimeSeconds, checked(StateVersion + 1), _background, _physics);
         }
 
-        public PracticeXenonStateV1 BindBurnupReference(SyntheticGameCoreStateV1 core)
+        public PracticeXenonState BindBurnupReference(SyntheticGameCoreState core)
         {
             if (_background == null) return this;
             BundleState[] bundles = core.EnumerateBundles().ToArray();
             if (bundles.Length != _bundles.Length || bundles.Where((b, n) => b.BundleId != _bundles[n]).Any())
                 throw new ArgumentException("Burnup binding must retain the exact poison bundle identities.", nameof(core));
-            return new PracticeXenonStateV1(_bundles, _iodine, _xenon,
+            return new PracticeXenonState(_bundles, _iodine, _xenon,
                 bundles.Select(b => _background.At(b.CurrentBurnupJPerKgHm)).ToArray(),
                 SimulationTimeSeconds, StateVersion, _background, _physics);
         }
 
-        private static double FissionRate(EquilibriumCoreProjectionV1 projection, int n)
+        private static double FissionRate(EquilibriumCoreProjection projection, int n)
         {
             var row = projection.SpatialSolve.Coefficients.Nodes[n];
             return row.FissionGroup1PerM * projection.ShapeGroup1[n] +
                 row.FissionGroup2PerM * projection.ShapeGroup2[n];
         }
 
-        public StaticAbsorptionOverlayV1 BuildOverlay(IEnumerable<NodeKey>? nonfuel = null)
+        public StaticAbsorptionOverlay BuildOverlay(IEnumerable<NodeKey>? nonfuel = null)
         {
             return nonfuel == null || !nonfuel.Any() ? Overlay : BuildOverlayCore(nonfuel);
         }
 
-        private StaticAbsorptionOverlayV1 BuildOverlayCore(IEnumerable<NodeKey>? nonfuel)
+        private StaticAbsorptionOverlay BuildOverlayCore(IEnumerable<NodeKey>? nonfuel)
         {
 #if RUNTIME_PROFILE
             using var profileScope = ReactorSim.Core.RuntimeProfile.Measure("poison-overlay");
 #endif
             var excluded = nonfuel == null ? null : new HashSet<NodeKey>(nonfuel);
-            var entries = new StaticAbsorptionOverlayEntryV1[_xenon.Length];
+            var entries = new StaticAbsorptionOverlayEntry[_xenon.Length];
             for (int n = 0; n < entries.Length; n++)
             {
                 var node = new NodeKey(new ChannelId((uint)(n / 12)), new BundlePosition((uint)(n % 12)));
                 double difference = excluded != null && excluded.Contains(node) ? 0 : _xenon[n] - _reference[n];
                 double fast = _physics.SigmaFast * difference, thermal = _physics.SigmaThermal * difference;
-                entries[n] = new StaticAbsorptionOverlayEntryV1(node, fast == 0 ? 0 : fast, thermal == 0 ? 0 : thermal);
+                entries[n] = new StaticAbsorptionOverlayEntry(node, fast == 0 ? 0 : fast, thermal == 0 ? 0 : thermal);
             }
-            var result = StaticAbsorptionOverlayV1.TryCreate(PracticeXenonDataV1.Identity + (_background == null ? "/fixed-reference-calibration" : "/burnup-reference-replacement"), entries);
+            var result = StaticAbsorptionOverlay.TryCreate(PracticeXenonData.Identity + (_background == null ? "/fixed-reference-calibration" : "/burnup-reference-replacement"), entries);
             if (!result.IsValid) throw new InvalidOperationException(result.FirstDiagnostic.ToString());
             return result.Value;
         }

@@ -94,7 +94,7 @@ export interface CanduXenonChannelSnapshot {
 }
 
 export interface CanduXenonSnapshot {
-  /** Current atoms/m³, indexed by channelIndex * 12 + bundle position. Optional for older v2 hosts. */
+  /** Current atoms/m³, indexed by channelIndex * 12 + bundle position. Optional for older browser hosts. */
   nodeI135NumberDensityM3?: number[];
   nodeXe135NumberDensityM3?: number[];
   coupledSimulationTimeSeconds?: number;
@@ -382,7 +382,7 @@ export interface CanduSnapshot {
   rrsReserveFraction: number;
   deviceAvailableFraction: number;
   pendingActionCount: number;
-  /** Optional for older v2 hosts. All objective rules come from Game. */
+  /** Optional for older browser hosts. All objective rules come from Game. */
   shift?: ShiftProgress;
   provenance?: RunProvenance;
   refuellingPlans?: RefuellingPlan[];
@@ -396,7 +396,7 @@ export interface CanduSnapshot {
   completedDays?: number;
   lastDayResult?: DailyTurnResult | null;
   isPaused: boolean;
-  /** Optional only for older v2 hosts. New hosts publish authoritative run state. */
+  /** Optional only for older browser hosts. New hosts publish authoritative run state. */
   runStatus?: "running" | "paused" | "completed" | "ended";
   runEndReason?: string;
   playbackModeId: PlaybackModeId;

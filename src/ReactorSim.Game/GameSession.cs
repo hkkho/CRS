@@ -16,11 +16,11 @@ namespace ReactorSim.Game
         private bool _executingDay;
         private uint _completedDays;
         private DailyTurnResult? _lastDayResult;
-        private readonly IReadOnlyDictionary<string, Phase8PlaybackModeV1> _playbackModes;
+        private readonly IReadOnlyDictionary<string, PracticePlaybackMode> _playbackModes;
         private readonly uint _wallControlTickMilliseconds;
-        private EquilibriumCoreSolverV1 _equilibriumSolver;
-        private PracticeLiquidZoneRrsV1 _practiceRrs;
-        private SyntheticGameCoreStateV1 _coreState;
+        private EquilibriumCoreSolver _equilibriumSolver;
+        private PracticeLiquidZoneRrs _practiceRrs;
+        private SyntheticGameCoreState _coreState;
         private double _lastFullCoreSolveSimulationTime;
         private double _syntheticScore;
         private readonly bool _challenge;
@@ -38,21 +38,21 @@ namespace ReactorSim.Game
         private double? _lastDischargedMaximumBurnupMwDayPerKg;
         private double? _maximumDischargedBurnupMwDayPerKg;
         private ulong _powerProjectionVersion;
-        private PracticeXenonStateV1 _xenon;
-        private PracticeXenonStateV1 _coupledXenon;
+        private PracticeXenonState _xenon;
+        private PracticeXenonState _coupledXenon;
         private IReadOnlyList<NodeKey> _nonfuelNodes;
         private IReadOnlyDictionary<NodeKey, IReadOnlyList<TopologyFace>>
             _reflectiveFaceOverrides;
 
         internal GameSession(
             PracticeRunClock runtime,
-            IReadOnlyDictionary<string, Phase8PlaybackModeV1> playbackModes,
+            IReadOnlyDictionary<string, PracticePlaybackMode> playbackModes,
             uint wallControlTickMilliseconds,
-            SyntheticGameCoreStateV1 coreState,
-            EquilibriumCoreSolverV1 equilibriumSolver,
-            PracticeLiquidZoneRrsV1 practiceRrs,
+            SyntheticGameCoreState coreState,
+            EquilibriumCoreSolver equilibriumSolver,
+            PracticeLiquidZoneRrs practiceRrs,
             bool challenge = false,
-            PracticeXenonStateV1? initialXenon = null,
+            PracticeXenonState? initialXenon = null,
             string? objectiveId = null,
             PracticeChannelPowerReference? customReference = null)
         {
@@ -66,7 +66,7 @@ namespace ReactorSim.Game
             _coreState = coreState ?? throw new ArgumentNullException(nameof(coreState));
             _equilibriumSolver = equilibriumSolver ?? throw new ArgumentNullException(nameof(equilibriumSolver));
             _practiceRrs = practiceRrs ?? throw new ArgumentNullException(nameof(practiceRrs));
-            _xenon = initialXenon ?? PracticeXenonStateV1.CreateEquilibrium(coreState, equilibriumSolver.CurrentProjection,
+            _xenon = initialXenon ?? PracticeXenonState.CreateEquilibrium(coreState, equilibriumSolver.CurrentProjection,
                 _runtime.SimulationTimeSeconds);
             _coupledXenon = _xenon;
             _lastFullCoreSolveSimulationTime = _runtime.SimulationTimeSeconds;
@@ -81,27 +81,27 @@ namespace ReactorSim.Game
             get { return CreateSnapshot(); }
         }
 
-        public SyntheticGameCoreStateV1 CoreState
+        public SyntheticGameCoreState CoreState
         {
             get { return _coreState; }
         }
 
-        public EquilibriumCoreProjectionV1 CurrentSpatialCandidate
+        public EquilibriumCoreProjection CurrentSpatialCandidate
         {
             get { return _equilibriumSolver.CurrentProjection; }
         }
 
-        public EquilibriumCoreProjectionV1 CurrentEquilibriumProjection
+        public EquilibriumCoreProjection CurrentEquilibriumProjection
         {
             get { return _equilibriumSolver.CurrentProjection; }
         }
 
-        public PracticeLiquidZoneRrsV1 CurrentLiquidZoneRrs
+        public PracticeLiquidZoneRrs CurrentLiquidZoneRrs
         {
             get { return _practiceRrs; }
         }
 
-        public PracticeXenonStateV1 CurrentXenonState => _xenon;
+        public PracticeXenonState CurrentXenonState => _xenon;
         public string PacingMode => _demo ? "demo" : _dailyTurns ? "daily-turn" : "real-time";
         public const string DailyIntegrationId = "practice-daily-one-step-reference-zones-v2";
         public const string DemoIntegrationId = "practice-demo-batch-refuelling-v1";
@@ -127,8 +127,8 @@ namespace ReactorSim.Game
             if (IsRunTerminal) return RejectGameOver();
             if (!_dailyTurns) return Rejected("GameSession.Day.Mode.Invalid", "Daily turns require daily pacing.");
             if (expectedCompletedDays != _completedDays) return Rejected("GameSession.Day.Stale", "This day has already changed. Review the current core.");
-            if (channelIndices == null || channelIndices.Count > SyntheticGameCoreStateV1.ChannelCount ||
-                channelIndices.Any(c => c >= SyntheticGameCoreStateV1.ChannelCount) || channelIndices.Distinct().Count() != channelIndices.Count)
+            if (channelIndices == null || channelIndices.Count > SyntheticGameCoreState.ChannelCount ||
+                channelIndices.Any(c => c >= SyntheticGameCoreState.ChannelCount) || channelIndices.Distinct().Count() != channelIndices.Count)
                 return Rejected("GameSession.Day.Channels.Invalid", "Supply unique channel indices from 0 through 379.");
             uint[] ordered = channelIndices.OrderBy(c => c).ToArray();
             foreach (uint channel in ordered)
@@ -176,7 +176,7 @@ namespace ReactorSim.Game
         private ContractDiagnostic? ApplyFuelBatch(uint[] channels, List<RefuellingMovement> movements)
         {
             // Stage every inventory change before binding poison and solving the combined core.
-            var moves = new GameRefuellingResultV1[channels.Length];
+            var moves = new GameRefuellingResult[channels.Length];
             var inventory = _coreState;
             for (int index = 0; index < channels.Length; index++)
             {
@@ -213,8 +213,8 @@ namespace ReactorSim.Game
             private readonly double start, end;
             private readonly PracticeRunClock? originalClock;
             private readonly ulong originalGeneration;
-            private readonly SyntheticGameCoreStateV1? originalCore;
-            private readonly EquilibriumCoreProjectionV1? originalProjection;
+            private readonly SyntheticGameCoreState? originalCore;
+            private readonly EquilibriumCoreProjection? originalProjection;
             public GameSessionCommandResult? Result { get; private set; }
             public double SimulationSecondsAdvanced => candidate == null ? 0 : candidate._runtime.SimulationTimeSeconds - start;
             public double RequestedSimulationSeconds { get; }
@@ -379,10 +379,10 @@ namespace ReactorSim.Game
         /// <summary>Replace regional membership and homogenized absorber footprints atomically.
         /// Retains fuel, clock, score and zone levels; rebuilds spatial references for the new layout.</summary>
         public GameSessionCommandResult ConfigureZoneLayout(
-            IEnumerable<PracticeLiquidZoneRrsNodeBindingV1> nodes)
+            IEnumerable<PracticeLiquidZoneRrsNodeBinding> nodes)
         {
             if (IsRunTerminal) return RejectGameOver();
-            var mapping = PracticeLiquidZoneRrsMappingV1.TryCreate(nodes);
+            var mapping = PracticeLiquidZoneRrsMapping.TryCreate(nodes);
             if (!mapping.IsValid) return Rejected(mapping.FirstDiagnostic.Code, mapping.FirstDiagnostic.Message);
             var design = new ConfiguredCoreDesign(_nonfuelNodes,
                 _reflectiveFaceOverrides.Select(entry =>
@@ -456,7 +456,7 @@ namespace ReactorSim.Game
                 }
             }
 
-            EquilibriumCoreProjectionV1 previousProjection =
+            EquilibriumCoreProjection previousProjection =
                 _equilibriumSolver.CurrentProjection;
             bool projectionChanged =
                 !ReferenceEquals(previousProjection, transaction.Value.SpatialCandidate);
@@ -511,7 +511,7 @@ namespace ReactorSim.Game
             }
 
             if (string.IsNullOrWhiteSpace(playbackModeId) ||
-                !_playbackModes.TryGetValue(playbackModeId, out Phase8PlaybackModeV1 playbackMode))
+                !_playbackModes.TryGetValue(playbackModeId, out PracticePlaybackMode playbackMode))
             {
                 return Rejected(
                     "GameSession.PlaybackMode.NotFound",
@@ -618,9 +618,9 @@ namespace ReactorSim.Game
 
             if (shiftCount != 8)
                 return Rejected("GameRefuelling.ShiftCount.Unsupported", "Refuelling uses eight fresh bundles per move.");
-            if (channelIndex >= SyntheticGameCoreStateV1.ChannelCount)
+            if (channelIndex >= SyntheticGameCoreState.ChannelCount)
                 return Rejected("GameRefuelling.Channel.OutOfRange", "Choose a channel from 0 through 379.");
-            ContractValidationResult<GameRefuellingResultV1> result = TryRefuel(
+            ContractValidationResult<GameRefuellingResult> result = TryRefuel(
                 channelIndex,
                 RefuellingDirection(channelIndex),
                 shiftCount,
@@ -661,13 +661,13 @@ namespace ReactorSim.Game
         }
 
         // Adjacent channels have opposite flow. Always fuel with the selected channel's flow.
-        private static GameRefuellingDirectionV1 RefuellingDirection(uint channelIndex) =>
-            Candu6CoreTopologyFactoryV1.GetFlowDirection(
-                Candu6CoreTopologyFactoryV1.GetPosition(channelIndex)) == FlowDirection.EndAtoEndB
-                ? GameRefuellingDirectionV1.TowardEndB : GameRefuellingDirectionV1.TowardEndA;
+        private static GameRefuellingDirection RefuellingDirection(uint channelIndex) =>
+            Candu6CoreTopologyFactory.GetFlowDirection(
+                Candu6CoreTopologyFactory.GetPosition(channelIndex)) == FlowDirection.EndAtoEndB
+                ? GameRefuellingDirection.TowardEndB : GameRefuellingDirection.TowardEndA;
 
-        private void RecordFuelMovement(SyntheticGameCoreStateV1 previousCore,
-            GameRefuellingResultV1 result, RefuellingScoreBreakdown score)
+        private void RecordFuelMovement(SyntheticGameCoreState previousCore,
+            GameRefuellingResult result, RefuellingScoreBreakdown score)
         {
             _lastRefuellingScore = score;
             _lastFuelMovement = new RefuellingMovement(previousCore, result, score);
@@ -792,14 +792,14 @@ namespace ReactorSim.Game
             _runtime.NormalizedPowerFraction) ||
             _runtime.Outcome != PracticeRunOutcome.Running;
 
-        private static string OperatingEndReason(PracticeLiquidZoneRrsV1 rrs, EquilibriumCoreProjectionV1 projection,
+        private static string OperatingEndReason(PracticeLiquidZoneRrs rrs, EquilibriumCoreProjection projection,
             double powerAmplitude)
             => PracticeOperatingLimits.EndReason(rrs.AverageFillFraction,
                 GamePresentationProjector.ComputeSignedAxialTiltFraction(projection.SpatialSolve.Group2Flux),
                 projection.ShapeChannelPowerWatts.Max() * Clamp(powerAmplitude, 0, 1.5),
                 projection.ShapeNodePowerWatts.Max() * Clamp(powerAmplitude, 0, 1.5));
 
-        private static bool HasOperatingLoss(PracticeLiquidZoneRrsV1 rrs, EquilibriumCoreProjectionV1 projection,
+        private static bool HasOperatingLoss(PracticeLiquidZoneRrs rrs, EquilibriumCoreProjection projection,
             double powerAmplitude)
             => rrs.IsGameOver || OperatingEndReason(rrs, projection, powerAmplitude).Length > 0;
 
@@ -830,9 +830,9 @@ namespace ReactorSim.Game
                 ? "This channel contains configured nonfuel cells and cannot be refuelled."
                 : string.Empty;
 
-        private ContractValidationResult<GameRefuellingResultV1> TryRefuel(
+        private ContractValidationResult<GameRefuellingResult> TryRefuel(
             uint channelIndex,
-            GameRefuellingDirectionV1 direction,
+            GameRefuellingDirection direction,
             ushort shiftCount,
             string fuelTypeId)
         {
@@ -845,7 +845,7 @@ namespace ReactorSim.Game
         }
 
         private ContractValidationResult<PracticeCandidate> TryBuildRefuellingTransaction(
-            GameRefuellingResultV1[] moves, out RefuellingScoreBreakdown[] scores)
+            GameRefuellingResult[] moves, out RefuellingScoreBreakdown[] scores)
         {
             scores = Array.Empty<RefuellingScoreBreakdown>();
             double simulationTimeSeconds = _runtime.SimulationTimeSeconds;
@@ -860,8 +860,8 @@ namespace ReactorSim.Game
             }
 
             var inventory = moves[moves.Length - 1].ResultingState;
-            PracticeXenonStateV1 xenon = _xenon.Rebind(inventory);
-            ContractValidationResult<PracticeLiquidZoneRrsEquilibriumResultV1> regulated =
+            PracticeXenonState xenon = _xenon.Rebind(inventory);
+            ContractValidationResult<PracticeLiquidZoneRrsEquilibriumResult> regulated =
                 TryBuildRrsEquilibrium(
                     inventory,
                     _practiceRrs,
@@ -911,13 +911,13 @@ namespace ReactorSim.Game
                     xenon, thermalEnergyJoules: _thermalEnergyJoules));
         }
 
-        private ContractValidationResult<EquilibriumCoreProjectionV1> TryBuildEquilibriumCandidate(
-            SyntheticGameCoreStateV1 coreState,
-            FullCoreDiffusionSolveResultV1? initialSpatialSolve = null)
+        private ContractValidationResult<EquilibriumCoreProjection> TryBuildEquilibriumCandidate(
+            SyntheticGameCoreState coreState,
+            FullCoreDiffusionSolveResult? initialSpatialSolve = null)
         {
             if (coreState == null)
             {
-                return ContractValidationResult<EquilibriumCoreProjectionV1>.Invalid(
+                return ContractValidationResult<EquilibriumCoreProjection>.Invalid(
                     "GameSession.SpatialCandidate.Input.Missing",
                     "candidate",
                     "An equilibrium spatial candidate requires a validated inventory candidate.");
@@ -936,13 +936,14 @@ namespace ReactorSim.Game
             => GameGeometryTransactions.BuildDesign(channelIndex, position, hasFuel, reflectiveFaces,
                 _nonfuelNodes, _reflectiveFaceOverrides);
         private ContractValidationResult<ConfiguredCoreTransaction> TryBuildConfiguredCoreTransaction(
-            ConfiguredCoreDesign design, PracticeLiquidZoneRrsMappingV1? zoneMapping = null)
+            ConfiguredCoreDesign design, PracticeLiquidZoneRrsMapping? zoneMapping = null)
         {
             var time = ValidateCommittedTime(_runtime.SimulationTimeSeconds);
             if (!time.IsValid) return ContractValidationResult<ConfiguredCoreTransaction>.Invalid(
                 time.FirstDiagnostic.Code, time.FirstDiagnostic.Path, time.FirstDiagnostic.Message);
             return GameGeometryTransactions.Build(design, zoneMapping, _equilibriumSolver, _coreState,
-                _practiceRrs, _xenon, _runtime.SimulationTimeSeconds, _powerProjectionVersion);
+                _practiceRrs, _xenon, _runtime.SimulationTimeSeconds, _powerProjectionVersion,
+                (_customReference ?? PracticeGameSessionFactory.ReferenceChannelPower).NodePowerWatts);
         }
 
         private void ApplyConfiguredCoreTransaction(
@@ -983,17 +984,17 @@ namespace ReactorSim.Game
             return flux[_equilibriumSolver.SpatialModel.Topology.GetFlatIndex(node)];
         }
 
-        private ContractValidationResult<PracticeLiquidZoneRrsEquilibriumResultV1>
+        private ContractValidationResult<PracticeLiquidZoneRrsEquilibriumResult>
             TryBuildRrsEquilibrium(
-                SyntheticGameCoreStateV1 coreState,
-                PracticeLiquidZoneRrsV1 previousRrs,
+                SyntheticGameCoreState coreState,
+                PracticeLiquidZoneRrs previousRrs,
                 double simulationTimeSeconds,
-                FullCoreDiffusionSolveResultV1? warmStart = null,
-                PracticeXenonStateV1? xenon = null)
+                FullCoreDiffusionSolveResult? warmStart = null,
+                PracticeXenonState? xenon = null)
         {
             if (coreState == null)
             {
-                return ContractValidationResult<PracticeLiquidZoneRrsEquilibriumResultV1>.Invalid(
+                return ContractValidationResult<PracticeLiquidZoneRrsEquilibriumResult>.Invalid(
                     "GameSession.Rrs.Input.Missing",
                     "candidate",
                     "An RRS event requires a validated inventory candidate.");
@@ -1001,19 +1002,19 @@ namespace ReactorSim.Game
 
             if (previousRrs == null)
             {
-                return ContractValidationResult<PracticeLiquidZoneRrsEquilibriumResultV1>.Invalid(
+                return ContractValidationResult<PracticeLiquidZoneRrsEquilibriumResult>.Invalid(
                     "GameSession.Rrs.State.Missing",
                     "rrs",
                     "An RRS event requires the last accepted RRS state.");
             }
 
-            return PracticeLiquidZoneRrsV1.TryRunEquilibrium(
+            return PracticeLiquidZoneRrs.TryRunEquilibrium(
                 _equilibriumSolver,
                 coreState.EnumerateBundles(),
                 previousRrs,
                 simulationTimeSeconds,
                 warmStart,
-                (xenon ?? _xenon).BuildOverlay(_nonfuelNodes));
+                (xenon ?? _xenon).BuildOverlay(_nonfuelNodes), settleReferenceShape: true);
         }
 
         /// <summary>One frozen-power/flux exposure interval and one end-of-day
@@ -1183,7 +1184,7 @@ namespace ReactorSim.Game
                             integratedPowerScale;
                     }
 
-                    ContractValidationResult<SyntheticGameCoreStateV1> integrated =
+                    ContractValidationResult<SyntheticGameCoreState> integrated =
                         transaction.CoreState.TryAddFissionEnergy(deltaEnergy);
                     if (!integrated.IsValid)
                     {
@@ -1196,7 +1197,7 @@ namespace ReactorSim.Game
                     transaction.CoreState = integrated.Value;
                     transaction.Xenon = transaction.Xenon.BindBurnupReference(transaction.CoreState);
                     transaction.ThermalEnergyJoules += deltaEnergy.Sum();
-                    ContractValidationResult<PracticeLiquidZoneRrsV1> advancedRrs =
+                    ContractValidationResult<PracticeLiquidZoneRrs> advancedRrs =
                         transaction.Rrs.TryWithSimulationTime(stepEnd);
                     if (!advancedRrs.IsValid)
                     {
@@ -1317,7 +1318,7 @@ namespace ReactorSim.Game
                     "A scheduled equilibrium shape must bind the exact candidate simulation time.");
             }
 
-            ContractValidationResult<PracticeLiquidZoneRrsEquilibriumResultV1> regulated =
+            ContractValidationResult<PracticeLiquidZoneRrsEquilibriumResult> regulated =
                 TryBuildRrsEquilibrium(
                     transaction.CoreState,
                     transaction.Rrs,
@@ -1363,8 +1364,8 @@ namespace ReactorSim.Game
             _powerProjectionVersion = transaction.PowerProjectionVersion;
         }
 
-        private GameCorePresentationSnapshot CreateCorePresentationSnapshot(SyntheticGameCoreStateV1 state,
-            double powerAmplitude, EquilibriumCoreProjectionV1 projection, PracticeLiquidZoneRrsV1 rrs)
+        private GameCorePresentationSnapshot CreateCorePresentationSnapshot(SyntheticGameCoreState state,
+            double powerAmplitude, EquilibriumCoreProjection projection, PracticeLiquidZoneRrs rrs)
             => GamePresentationProjector.Build(state, powerAmplitude, projection, rrs,
                 CreateXenonPresentationSnapshot(state.RefuellingOperationCount == 0 ? -1 : state.LastRefuelledChannel,
                     _runtime.SimulationTimeSeconds), _runtime.NormalizedPowerFraction,
@@ -1375,7 +1376,7 @@ namespace ReactorSim.Game
                 _equilibriumSolver, _nonfuelNodes);
 
         private GameCorePresentationSnapshot CreateCorePresentationSnapshot(
-            SyntheticGameCoreStateV1 state)
+            SyntheticGameCoreState state)
         {
             return CreateCorePresentationSnapshot(
                 state,
@@ -1385,9 +1386,9 @@ namespace ReactorSim.Game
         }
 
         private string FormatRefuellingMessage(
-            GameRefuellingResultV1 result)
+            GameRefuellingResult result)
         {
-            string endName = result.Direction == GameRefuellingDirectionV1.TowardEndA
+            string endName = result.Direction == GameRefuellingDirection.TowardEndA
                 ? "End A"
                 : "End B";
             double averageDischargedBurnup = result.DischargedBundles.Count == 0
@@ -1483,27 +1484,27 @@ namespace ReactorSim.Game
 
         private static bool TryParseDirection(
             string directionId,
-            out GameRefuellingDirectionV1 direction)
+            out GameRefuellingDirection direction)
         {
             if (string.Equals(directionId, "toward-end-a", StringComparison.OrdinalIgnoreCase))
             {
-                direction = GameRefuellingDirectionV1.TowardEndA;
+                direction = GameRefuellingDirection.TowardEndA;
                 return true;
             }
 
             if (string.Equals(directionId, "toward-end-b", StringComparison.OrdinalIgnoreCase))
             {
-                direction = GameRefuellingDirectionV1.TowardEndB;
+                direction = GameRefuellingDirection.TowardEndB;
                 return true;
             }
 
-            direction = default(GameRefuellingDirectionV1);
+            direction = default(GameRefuellingDirection);
             return false;
         }
 
-        private static string DirectionId(GameRefuellingDirectionV1 direction)
+        private static string DirectionId(GameRefuellingDirection direction)
         {
-            return direction == GameRefuellingDirectionV1.TowardEndA
+            return direction == GameRefuellingDirection.TowardEndA
                 ? "toward-end-a"
                 : "toward-end-b";
         }

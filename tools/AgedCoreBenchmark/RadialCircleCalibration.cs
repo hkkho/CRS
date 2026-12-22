@@ -36,10 +36,10 @@ internal static class RadialCircleCalibration
             ["core_radius_m"] = 3.35,
             ["extrapolation_distance_m"] = distance
         };
-        var core = SyntheticGameCoreStateV1.CreateAgedPractice(1001);
+        var core = SyntheticGameCoreState.CreateAgedPractice(1001);
         if (probe)
         {
-            var reference = PracticeChannelPowerReference.Create(Require(FullCoreDiffusionDataPackV1.TryLoadJson(proposal.ToJsonString())), 2_064_000_000);
+            var reference = PracticeChannelPowerReference.Create(Require(FullCoreDiffusionDataPack.TryLoadJson(proposal.ToJsonString())), 2_064_000_000);
             File.WriteAllText(Path.Combine(directory, "reference.json"), JsonSerializer.Serialize(new
             {
                 distance,
@@ -49,8 +49,8 @@ internal static class RadialCircleCalibration
                 {
                     index = i,
                     kw = p / 1000,
-                    x = Candu6CoreTopologyFactoryV1.GetPosition((uint)i).Column,
-                    y = Candu6CoreTopologyFactoryV1.GetPosition((uint)i).CartesianY
+                    x = Candu6CoreTopologyFactory.GetPosition((uint)i).Column,
+                    y = Candu6CoreTopologyFactory.GetPosition((uint)i).CartesianY
                 })
             }, Pretty));
             Console.WriteLine($"distance={distance} minimum={reference.ChannelPowerWatts.Min() / 1000:F2} maximum={reference.ChannelPowerWatts.Max() / 1000:F2}");
@@ -58,10 +58,10 @@ internal static class RadialCircleCalibration
         }
         double production = 1.0;
         double rod = source["adjusters"]!["inner_absorption_group2_per_m"]!.GetValue<double>();
-        // Archived v8 starting strength makes the offline fit independent of
+        // Archived axial-boundary starting strength makes the offline fit independent of
         // whichever calibrated pack is currently embedded in this checkout.
         double water = fitDiffusion ? 0.05711305057785501 : 0.05934480366805991;
-        PracticeXenonStateV1? poison = null;
+        PracticeXenonState? poison = null;
         var trials = new List<object>();
         JsonNode Candidate(bool tight, bool noRods = false)
         {
@@ -90,26 +90,26 @@ internal static class RadialCircleCalibration
             }
             return candidate;
         }
-        FullCoreDiffusionModelV1 Model(bool tight, bool noRods = false) => Require(
-            FullCoreDiffusionModelV1.TryCreateCandu6(Require(FullCoreDiffusionDataPackV1.TryLoadJson(Candidate(tight, noRods).ToJsonString()))));
-        StaticAbsorptionOverlayV1 Overlay(SyntheticGameCoreStateV1 inventory, double fill)
+        FullCoreDiffusionModel Model(bool tight, bool noRods = false) => Require(
+            FullCoreDiffusionModel.TryCreateCandu6(Require(FullCoreDiffusionDataPack.TryLoadJson(Candidate(tight, noRods).ToJsonString()))));
+        StaticAbsorptionOverlay Overlay(SyntheticGameCoreState inventory, double fill)
         {
-            var mapping = Require(PracticeLiquidZoneRrsMappingV1.TryCreateCandu6(water * .1, water));
+            var mapping = Require(PracticeLiquidZoneRrsMapping.TryCreateCandu6(water * .1, water));
             var zones = Require(mapping.TryBuildOverlay(Enumerable.Repeat(fill, 14).ToArray()));
             var xe = poison?.BindBurnupReference(inventory).Overlay;
-            return Require(StaticAbsorptionOverlayV1.TryCreate("radial-circle-fit-frozen-xe",
-                zones.Entries.Select(e => new StaticAbsorptionOverlayEntryV1(e.Node, e.DeltaAbsorptionGroup1PerM,
+            return Require(StaticAbsorptionOverlay.TryCreate("radial-circle-fit-frozen-xe",
+                zones.Entries.Select(e => new StaticAbsorptionOverlayEntry(e.Node, e.DeltaAbsorptionGroup1PerM,
                     e.DeltaAbsorptionGroup2PerM + (xe?.GetDeltaAbsorptionGroup2PerM(e.Node) ?? 0)))));
         }
-        FullCoreDiffusionSolveResultV1 Solve(double fill, bool tight, bool noRods = false, SyntheticGameCoreStateV1? inventory = null) =>
+        FullCoreDiffusionSolveResult Solve(double fill, bool tight, bool noRods = false, SyntheticGameCoreState? inventory = null) =>
             Require(Model(tight, noRods).TrySolve((inventory ?? core).EnumerateBundles(), Overlay(inventory ?? core, fill), 2_064_000_000));
-        EquilibriumCoreProjectionV1 Projection(bool tight)
+        EquilibriumCoreProjection Projection(bool tight)
         {
-            var solver = Require(EquilibriumCoreSolverV1.TryCreate(Model(tight), core.EnumerateBundles(), 2_064_000_000));
+            var solver = Require(EquilibriumCoreSolver.TryCreate(Model(tight), core.EnumerateBundles(), 2_064_000_000));
             return Require(solver.TrySolveCandidate(core.EnumerateBundles(), Overlay(core, .5)));
         }
         static double Worth(double kin, double kout) => 1000 * (1 / kin - 1 / kout);
-        poison = PracticeXenonStateV1.CreateEquilibrium(core, Projection(false), 0);
+        poison = PracticeXenonState.CreateEquilibrium(core, Projection(false), 0);
         for (int pass = 0; pass < 20; pass++)
         {
             var half = Projection(false);
@@ -120,7 +120,7 @@ internal static class RadialCircleCalibration
             double k = Solve(.5, false).EffectiveK;
             production /= k;
             half = Projection(false);
-            var next = PracticeXenonStateV1.CreateEquilibrium(core, half, 0);
+            var next = PracticeXenonState.CreateEquilibrium(core, half, 0);
             double error = next.Xenon.Select((x, n) => Math.Abs(x - poison.Xenon[n]) / Math.Max(1, x)).Max();
             poison = next;
             double critical = Solve(.5, false).EffectiveK;
@@ -134,7 +134,7 @@ internal static class RadialCircleCalibration
         var tightHalf = Projection(true);
         for (int pass = 0; pass < 12; pass++)
         {
-            var next = PracticeXenonStateV1.CreateEquilibrium(core, tightHalf, 0);
+            var next = PracticeXenonState.CreateEquilibrium(core, tightHalf, 0);
             double error = next.Xenon.Select((x, n) => Math.Abs(x - poison.Xenon[n]) / Math.Max(1, x)).Max();
             poison = next; tightHalf = Projection(true);
             if (error < 1e-8) break;

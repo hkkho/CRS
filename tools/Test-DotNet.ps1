@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('Core', 'Game', 'Browser', 'All')]
+    [ValidateSet('Core', 'Game', 'Browser', 'Lattice', 'All')]
     [string]$Suite = 'All',
     [ValidateSet('Debug', 'Release')]
     [string]$Configuration = 'Debug'
@@ -14,9 +14,10 @@ $projects = @{
     Core = Join-Path $repoRoot 'tests\ReactorSim.Core.Tests\ReactorSim.Core.Tests.csproj'
     Game = Join-Path $repoRoot 'tests\ReactorSim.Game.Tests\ReactorSim.Game.Tests.csproj'
     Browser = Join-Path $repoRoot 'tests\ReactorSim.Browser.Tests\ReactorSim.Browser.Tests.csproj'
+    Lattice = Join-Path $repoRoot 'tests\LatticeGenerator.Tests\LatticeGenerator.Tests.csproj'
 }
 
-$selectedSuites = if ($Suite -eq 'All') { @('Core', 'Game', 'Browser') } else { @($Suite) }
+$selectedSuites = if ($Suite -eq 'All') { @('Core', 'Game', 'Browser', 'Lattice') } else { @($Suite) }
 
 foreach ($selectedSuite in $selectedSuites) {
     $projectPath = $projects[$selectedSuite]

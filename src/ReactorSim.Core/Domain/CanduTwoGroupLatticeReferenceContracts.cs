@@ -13,12 +13,12 @@ namespace ReactorSim.Core
     /// Sigma_f and a separate neutron yield are intentionally not members of
     /// this contract: nuSigma_f is the authoritative eigenproblem source.
     /// </summary>
-    public sealed class CanduTwoGroupLatticeReferenceStateV1
+    public sealed class CanduTwoGroupLatticeReferenceState
     {
         public const double HKilowattCmFluxToWattMFlux = 0.1;
         public const double CentimetresPerMetre = 100.0;
 
-        private CanduTwoGroupLatticeReferenceStateV1(
+        private CanduTwoGroupLatticeReferenceState(
             double irradiationNkb,
             double diffusionGroup1Cm,
             double diffusionGroup2Cm,
@@ -194,7 +194,7 @@ namespace ReactorSim.Core
             }
         }
 
-        public static ContractValidationResult<CanduTwoGroupLatticeReferenceStateV1> TryCreate(
+        public static ContractValidationResult<CanduTwoGroupLatticeReferenceState> TryCreate(
             double irradiationNkb,
             double diffusionGroup1Cm,
             double diffusionGroup2Cm,
@@ -264,8 +264,8 @@ namespace ReactorSim.Core
                     "Fast removal must be finite and strictly positive.");
             }
 
-            return ContractValidationResult<CanduTwoGroupLatticeReferenceStateV1>.Valid(
-                new CanduTwoGroupLatticeReferenceStateV1(
+            return ContractValidationResult<CanduTwoGroupLatticeReferenceState>.Valid(
+                new CanduTwoGroupLatticeReferenceState(
                     irradiationNkb,
                     diffusionGroup1Cm,
                     diffusionGroup2Cm,
@@ -280,16 +280,16 @@ namespace ReactorSim.Core
                     hGroup2KilowattPerFluxCm2Second));
         }
 
-        internal ContractValidationResult<SpatialFluxPowerResponseV1> TryCreatePowerResponse()
+        internal ContractValidationResult<SpatialFluxPowerResponse> TryCreatePowerResponse()
         {
-            return SpatialFluxPowerResponseV1.TryCreate(
+            return SpatialFluxPowerResponse.TryCreate(
                 HGroup1WattsPerFluxM2Second,
                 HGroup2WattsPerFluxM2Second);
         }
 
-        internal static ContractValidationResult<CanduTwoGroupLatticeReferenceStateV1> Interpolate(
-            CanduTwoGroupLatticeReferenceStateV1 lower,
-            CanduTwoGroupLatticeReferenceStateV1 upper,
+        internal static ContractValidationResult<CanduTwoGroupLatticeReferenceState> Interpolate(
+            CanduTwoGroupLatticeReferenceState lower,
+            CanduTwoGroupLatticeReferenceState upper,
             double fraction,
             double irradiationNkb)
         {
@@ -313,25 +313,25 @@ namespace ReactorSim.Core
                 Blend(lower.HGroup2KilowattPerFluxCm2Second, upper.HGroup2KilowattPerFluxCm2Second));
         }
 
-        private static ContractValidationResult<CanduTwoGroupLatticeReferenceStateV1> Invalid(
+        private static ContractValidationResult<CanduTwoGroupLatticeReferenceState> Invalid(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<CanduTwoGroupLatticeReferenceStateV1>.Invalid(
+            return ContractValidationResult<CanduTwoGroupLatticeReferenceState>.Invalid(
                 code,
                 path,
                 message);
         }
     }
 
-    public sealed class CanduTwoGroupLatticeLookupResultV1
+    public sealed class CanduTwoGroupLatticeLookupResult
     {
-        internal CanduTwoGroupLatticeLookupResultV1(
+        internal CanduTwoGroupLatticeLookupResult(
             int lowerIndex,
             int upperIndex,
             double interpolationFraction,
-            CanduTwoGroupLatticeReferenceStateV1 state)
+            CanduTwoGroupLatticeReferenceState state)
         {
             BracketLowerIndex = lowerIndex;
             BracketUpperIndex = upperIndex;
@@ -345,10 +345,10 @@ namespace ReactorSim.Core
 
         public double InterpolationFraction { get; }
 
-        public CanduTwoGroupLatticeReferenceStateV1 State { get; }
+        public CanduTwoGroupLatticeReferenceState State { get; }
     }
 
-    public sealed class CanduTwoGroupLatticeReferenceV1
+    public sealed class CanduTwoGroupLatticeReference
     {
         public const uint CurrentSchemaVersion = 1;
         public const double RequiredThermalCutoffElectronVolts = 0.625;
@@ -359,20 +359,20 @@ namespace ReactorSim.Core
         // decimal places; 5e-4 is a conservative relative bound for that rounding.
         private const double RoundedTransportDiffusionRelativeTolerance = 5.0e-4;
 
-        private readonly ReadOnlyCollection<CanduTwoGroupLatticeReferenceStateV1> _states;
+        private readonly ReadOnlyCollection<CanduTwoGroupLatticeReferenceState> _states;
         private readonly string _energyGroupOrder;
 
-        private CanduTwoGroupLatticeReferenceV1(
+        private CanduTwoGroupLatticeReference(
             string referenceId,
             string sourceProvenance,
             double thermalCutoffElectronVolts,
-            IEnumerable<CanduTwoGroupLatticeReferenceStateV1> states)
+            IEnumerable<CanduTwoGroupLatticeReferenceState> states)
         {
             ReferenceId = referenceId;
             SourceProvenance = sourceProvenance;
             ThermalCutoffElectronVolts = thermalCutoffElectronVolts;
             _energyGroupOrder = EnergyGroupOrderId;
-            _states = new ReadOnlyCollection<CanduTwoGroupLatticeReferenceStateV1>(
+            _states = new ReadOnlyCollection<CanduTwoGroupLatticeReferenceState>(
                 states.ToArray());
         }
 
@@ -387,7 +387,7 @@ namespace ReactorSim.Core
             get { return _energyGroupOrder; }
         }
 
-        public IReadOnlyList<CanduTwoGroupLatticeReferenceStateV1> States
+        public IReadOnlyList<CanduTwoGroupLatticeReferenceState> States
         {
             get { return _states; }
         }
@@ -396,10 +396,10 @@ namespace ReactorSim.Core
         /// Builds the exact four-row reference supplied for this task. It is
         /// kept separate from the active game pack and remains unverified.
         /// </summary>
-        public static ContractValidationResult<CanduTwoGroupLatticeReferenceV1>
+        public static ContractValidationResult<CanduTwoGroupLatticeReference>
             TryCreateUserSupplied()
         {
-            var states = new List<CanduTwoGroupLatticeReferenceStateV1>();
+            var states = new List<CanduTwoGroupLatticeReferenceState>();
             double[][] rows =
             {
                 new[] { 0.0, 1.2850, 0.8240, 0.2594, 0.4045, 0.00845, 0.00495, 0.00385, 0.00582, 0.01420, 1.25e-12, 2.11e-11 },
@@ -410,8 +410,8 @@ namespace ReactorSim.Core
 
             foreach (double[] row in rows)
             {
-                ContractValidationResult<CanduTwoGroupLatticeReferenceStateV1> state =
-                    CanduTwoGroupLatticeReferenceStateV1.TryCreate(
+                ContractValidationResult<CanduTwoGroupLatticeReferenceState> state =
+                    CanduTwoGroupLatticeReferenceState.TryCreate(
                         row[0], row[1], row[2], row[3], row[4], row[5],
                         row[6], row[7], row[8], row[9], row[10], row[11]);
                 if (!state.IsValid)
@@ -432,11 +432,11 @@ namespace ReactorSim.Core
                 states);
         }
 
-        public static ContractValidationResult<CanduTwoGroupLatticeReferenceV1> TryCreate(
+        public static ContractValidationResult<CanduTwoGroupLatticeReference> TryCreate(
             string referenceId,
             string sourceProvenance,
             double thermalCutoffElectronVolts,
-            IEnumerable<CanduTwoGroupLatticeReferenceStateV1> states)
+            IEnumerable<CanduTwoGroupLatticeReferenceState> states)
         {
             if (string.IsNullOrWhiteSpace(referenceId) || string.IsNullOrWhiteSpace(sourceProvenance))
             {
@@ -463,7 +463,7 @@ namespace ReactorSim.Core
                     "The four irradiation states are required.");
             }
 
-            CanduTwoGroupLatticeReferenceStateV1[] records = states.ToArray();
+            CanduTwoGroupLatticeReferenceState[] records = states.ToArray();
             double[] expectedIrradiations = { 0.0, 0.3, 1.0, 1.8 };
             if (records.Length != expectedIrradiations.Length)
             {
@@ -484,15 +484,15 @@ namespace ReactorSim.Core
                 }
             }
 
-            return ContractValidationResult<CanduTwoGroupLatticeReferenceV1>.Valid(
-                new CanduTwoGroupLatticeReferenceV1(
+            return ContractValidationResult<CanduTwoGroupLatticeReference>.Valid(
+                new CanduTwoGroupLatticeReference(
                     referenceId,
                     sourceProvenance,
                     thermalCutoffElectronVolts,
                     records));
         }
 
-        public ContractValidationResult<CanduTwoGroupLatticeLookupResultV1> TryLookup(
+        public ContractValidationResult<CanduTwoGroupLatticeLookupResult> TryLookup(
             double irradiationNkb)
         {
             if (!ContractValidation.IsFinite(irradiationNkb) || irradiationNkb < 0.0)
@@ -511,8 +511,8 @@ namespace ReactorSim.Core
                 .First();
             if (exact >= 0)
             {
-                return ContractValidationResult<CanduTwoGroupLatticeLookupResultV1>.Valid(
-                    new CanduTwoGroupLatticeLookupResultV1(exact, exact, 0.0, _states[exact]));
+                return ContractValidationResult<CanduTwoGroupLatticeLookupResult>.Valid(
+                    new CanduTwoGroupLatticeLookupResult(exact, exact, 0.0, _states[exact]));
             }
 
             if (irradiationNkb < _states[0].IrradiationNkb ||
@@ -533,8 +533,8 @@ namespace ReactorSim.Core
             int lower = upper - 1;
             double denominator = _states[upper].IrradiationNkb - _states[lower].IrradiationNkb;
             double fraction = (irradiationNkb - _states[lower].IrradiationNkb) / denominator;
-            ContractValidationResult<CanduTwoGroupLatticeReferenceStateV1> interpolated =
-                CanduTwoGroupLatticeReferenceStateV1.Interpolate(
+            ContractValidationResult<CanduTwoGroupLatticeReferenceState> interpolated =
+                CanduTwoGroupLatticeReferenceState.Interpolate(
                     _states[lower],
                     _states[upper],
                     fraction,
@@ -547,17 +547,17 @@ namespace ReactorSim.Core
                     interpolated.FirstDiagnostic.Message);
             }
 
-            return ContractValidationResult<CanduTwoGroupLatticeLookupResultV1>.Valid(
-                new CanduTwoGroupLatticeLookupResultV1(
+            return ContractValidationResult<CanduTwoGroupLatticeLookupResult>.Valid(
+                new CanduTwoGroupLatticeLookupResult(
                     lower,
                     upper,
                     fraction,
                     interpolated.Value));
         }
 
-        public ContractValidationResult<CanduTwoGroupLatticeAuditV1> TryAudit()
+        public ContractValidationResult<CanduTwoGroupLatticeAudit> TryAudit()
         {
-            var checks = new List<CanduTwoGroupLatticeAuditCheckV1>();
+            var checks = new List<CanduTwoGroupLatticeAuditCheck>();
             AddCheck(
                 checks,
                 "cutoff",
@@ -566,7 +566,7 @@ namespace ReactorSim.Core
                 ThermalCutoffElectronVolts,
                 "The two-group cutoff is exactly 0.625 eV.");
 
-            foreach (CanduTwoGroupLatticeReferenceStateV1 state in _states)
+            foreach (CanduTwoGroupLatticeReferenceState state in _states)
             {
                 double expectedD1 = 1.0 / (3.0 * state.TransportGroup1PerCm);
                 double expectedD2 = 1.0 / (3.0 * state.TransportGroup2PerCm);
@@ -591,20 +591,20 @@ namespace ReactorSim.Core
                     "state." + state.IrradiationNkb.ToString(CultureInfo.InvariantCulture) + ".H1",
                     state.HGroup1WattsPerFluxM2Second ==
                         state.HGroup1KilowattPerFluxCm2Second *
-                        CanduTwoGroupLatticeReferenceStateV1.HKilowattCmFluxToWattMFlux,
+                        CanduTwoGroupLatticeReferenceState.HKilowattCmFluxToWattMFlux,
                     state.HGroup1WattsPerFluxM2Second,
                     state.HGroup1KilowattPerFluxCm2Second *
-                    CanduTwoGroupLatticeReferenceStateV1.HKilowattCmFluxToWattMFlux,
+                    CanduTwoGroupLatticeReferenceState.HKilowattCmFluxToWattMFlux,
                     "H1 uses the explicit 0.1 SI flux/unit conversion.");
                 AddCheck(
                     checks,
                     "state." + state.IrradiationNkb.ToString(CultureInfo.InvariantCulture) + ".H2",
                     state.HGroup2WattsPerFluxM2Second ==
                         state.HGroup2KilowattPerFluxCm2Second *
-                        CanduTwoGroupLatticeReferenceStateV1.HKilowattCmFluxToWattMFlux,
+                        CanduTwoGroupLatticeReferenceState.HKilowattCmFluxToWattMFlux,
                     state.HGroup2WattsPerFluxM2Second,
                     state.HGroup2KilowattPerFluxCm2Second *
-                    CanduTwoGroupLatticeReferenceStateV1.HKilowattCmFluxToWattMFlux,
+                    CanduTwoGroupLatticeReferenceState.HKilowattCmFluxToWattMFlux,
                     "H2 uses the explicit 0.1 SI flux/unit conversion.");
                 double directK =
                     (state.NuFissionGroup1PerCm +
@@ -620,19 +620,19 @@ namespace ReactorSim.Core
                     "k_infinite uses nuSigma_f directly and no invented Sigma_f or nu.");
             }
 
-            return ContractValidationResult<CanduTwoGroupLatticeAuditV1>.Valid(
-                new CanduTwoGroupLatticeAuditV1(checks));
+            return ContractValidationResult<CanduTwoGroupLatticeAudit>.Valid(
+                new CanduTwoGroupLatticeAudit(checks));
         }
 
         private static void AddCheck(
-            List<CanduTwoGroupLatticeAuditCheckV1> checks,
+            List<CanduTwoGroupLatticeAuditCheck> checks,
             string id,
             bool passed,
             double actual,
             double expected,
             string message)
         {
-            checks.Add(new CanduTwoGroupLatticeAuditCheckV1(id, passed, actual, expected, message));
+            checks.Add(new CanduTwoGroupLatticeAuditCheck(id, passed, actual, expected, message));
         }
 
         private static double RelativeDifference(double left, double right)
@@ -641,32 +641,32 @@ namespace ReactorSim.Core
             return scale == 0.0 ? 0.0 : Math.Abs(left - right) / scale;
         }
 
-        private static ContractValidationResult<CanduTwoGroupLatticeReferenceV1> Invalid(
+        private static ContractValidationResult<CanduTwoGroupLatticeReference> Invalid(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<CanduTwoGroupLatticeReferenceV1>.Invalid(
+            return ContractValidationResult<CanduTwoGroupLatticeReference>.Invalid(
                 code,
                 path,
                 message);
         }
 
-        private static ContractValidationResult<CanduTwoGroupLatticeLookupResultV1> LookupInvalid(
+        private static ContractValidationResult<CanduTwoGroupLatticeLookupResult> LookupInvalid(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<CanduTwoGroupLatticeLookupResultV1>.Invalid(
+            return ContractValidationResult<CanduTwoGroupLatticeLookupResult>.Invalid(
                 code,
                 path,
                 message);
         }
     }
 
-    public sealed class CanduTwoGroupLatticeAuditCheckV1
+    public sealed class CanduTwoGroupLatticeAuditCheck
     {
-        internal CanduTwoGroupLatticeAuditCheckV1(
+        internal CanduTwoGroupLatticeAuditCheck(
             string id,
             bool passed,
             double actual,
@@ -691,17 +691,17 @@ namespace ReactorSim.Core
         public string Message { get; }
     }
 
-    public sealed class CanduTwoGroupLatticeAuditV1
+    public sealed class CanduTwoGroupLatticeAudit
     {
-        private readonly ReadOnlyCollection<CanduTwoGroupLatticeAuditCheckV1> _checks;
+        private readonly ReadOnlyCollection<CanduTwoGroupLatticeAuditCheck> _checks;
 
-        internal CanduTwoGroupLatticeAuditV1(
-            IEnumerable<CanduTwoGroupLatticeAuditCheckV1> checks)
+        internal CanduTwoGroupLatticeAudit(
+            IEnumerable<CanduTwoGroupLatticeAuditCheck> checks)
         {
-            _checks = new ReadOnlyCollection<CanduTwoGroupLatticeAuditCheckV1>(checks.ToArray());
+            _checks = new ReadOnlyCollection<CanduTwoGroupLatticeAuditCheck>(checks.ToArray());
         }
 
-        public IReadOnlyList<CanduTwoGroupLatticeAuditCheckV1> Checks
+        public IReadOnlyList<CanduTwoGroupLatticeAuditCheck> Checks
         {
             get { return _checks; }
         }
@@ -712,9 +712,9 @@ namespace ReactorSim.Core
         }
     }
 
-    public sealed class CanduTwoGroupLeakageResultV1
+    public sealed class CanduTwoGroupLeakageResult
     {
-        internal CanduTwoGroupLeakageResultV1(
+        internal CanduTwoGroupLeakageResult(
             double geometricBucklingPerM2,
             double fastNonLeakage,
             double thermalNonLeakage,
@@ -739,10 +739,10 @@ namespace ReactorSim.Core
         public double KEffective { get; }
     }
 
-    public sealed class CanduTwoGroupReflectiveLatticeV1
+    public sealed class CanduTwoGroupReflectiveLattice
     {
-        private CanduTwoGroupReflectiveLatticeV1(
-            CanduTwoGroupLatticeReferenceStateV1 state,
+        private CanduTwoGroupReflectiveLattice(
+            CanduTwoGroupLatticeReferenceState state,
             CoreTopology topology,
             SpatialStencil stencil,
             SpatialCoefficientSet coefficients)
@@ -753,7 +753,7 @@ namespace ReactorSim.Core
             Coefficients = coefficients;
         }
 
-        public CanduTwoGroupLatticeReferenceStateV1 State { get; }
+        public CanduTwoGroupLatticeReferenceState State { get; }
 
         public CoreTopology Topology { get; }
 
@@ -761,8 +761,8 @@ namespace ReactorSim.Core
 
         public SpatialCoefficientSet Coefficients { get; }
 
-        public static ContractValidationResult<CanduTwoGroupReflectiveLatticeV1> TryCreate(
-            CanduTwoGroupLatticeReferenceStateV1 state,
+        public static ContractValidationResult<CanduTwoGroupReflectiveLattice> TryCreate(
+            CanduTwoGroupLatticeReferenceState state,
             double nodeVolumeM3 = 1.0)
         {
             if (state == null)
@@ -817,7 +817,7 @@ namespace ReactorSim.Core
                 return Invalid(stencil.FirstDiagnostic);
             }
 
-            ContractValidationResult<SpatialFluxPowerResponseV1> response = state.TryCreatePowerResponse();
+            ContractValidationResult<SpatialFluxPowerResponse> response = state.TryCreatePowerResponse();
             if (!response.IsValid)
             {
                 return Invalid(response.FirstDiagnostic);
@@ -856,15 +856,15 @@ namespace ReactorSim.Core
                 return Invalid(coefficients.FirstDiagnostic);
             }
 
-            return ContractValidationResult<CanduTwoGroupReflectiveLatticeV1>.Valid(
-                new CanduTwoGroupReflectiveLatticeV1(
+            return ContractValidationResult<CanduTwoGroupReflectiveLattice>.Valid(
+                new CanduTwoGroupReflectiveLattice(
                     state,
                     topology.Value,
                     stencil.Value,
                     coefficients.Value));
         }
 
-        public CanduTwoGroupLeakageResultV1 CalculateFourFactorLeakage(
+        public CanduTwoGroupLeakageResult CalculateFourFactorLeakage(
             double geometricBucklingPerM2)
         {
             double fastRemovalPerM = State.AbsorptionGroup1PerM + State.DownscatterGroup1To2PerM;
@@ -872,7 +872,7 @@ namespace ReactorSim.Core
                 (fastRemovalPerM + (State.DiffusionGroup1M * geometricBucklingPerM2));
             double thermalNonLeakage = State.AbsorptionGroup2PerM /
                 (State.AbsorptionGroup2PerM + (State.DiffusionGroup2M * geometricBucklingPerM2));
-            return new CanduTwoGroupLeakageResultV1(
+            return new CanduTwoGroupLeakageResult(
                 geometricBucklingPerM2,
                 fastNonLeakage,
                 thermalNonLeakage,
@@ -880,21 +880,21 @@ namespace ReactorSim.Core
                 State.KInfinite * fastNonLeakage * thermalNonLeakage);
         }
 
-        private static ContractValidationResult<CanduTwoGroupReflectiveLatticeV1> Invalid(
+        private static ContractValidationResult<CanduTwoGroupReflectiveLattice> Invalid(
             ContractDiagnostic diagnostic)
         {
-            return ContractValidationResult<CanduTwoGroupReflectiveLatticeV1>.Invalid(
+            return ContractValidationResult<CanduTwoGroupReflectiveLattice>.Invalid(
                 diagnostic.Code,
                 diagnostic.Path,
                 diagnostic.Message);
         }
 
-        private static ContractValidationResult<CanduTwoGroupReflectiveLatticeV1> Invalid(
+        private static ContractValidationResult<CanduTwoGroupReflectiveLattice> Invalid(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<CanduTwoGroupReflectiveLatticeV1>.Invalid(
+            return ContractValidationResult<CanduTwoGroupReflectiveLattice>.Invalid(
                 code,
                 path,
                 message);

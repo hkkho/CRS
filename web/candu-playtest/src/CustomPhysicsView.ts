@@ -1,4 +1,5 @@
 import pack from "../../../data/packs/candu6-two-group-diffusion-pack-v1.json";
+import bundleExample from "../../../data/profiles/bundle37.json";
 import type { CustomPhysics } from "./customPhysics";
 import { makePhysicsProfile, maxProfileBytes, readPhysicsProfile } from "./physicsProfile";
 import "./customPhysics.css";
@@ -26,7 +27,7 @@ function labelFor(key: string): string {
 }
 
 type SectionId = "operating" | "geometry" | "fuel" | "solver";
-type Field = { input: HTMLInputElement; section: SectionId; name: string };
+type Field = { input: HTMLInputElement | HTMLSelectElement; baseline: number; section: SectionId; name: string };
 
 const sections: [SectionId, string][] = [
   ["operating", "Power and poisons"],
@@ -130,6 +131,47 @@ export class CustomPhysicsView {
     }
 
     const geometry = this.panels.get("geometry")!;
+    const bundle = this.group(geometry, "DRAGON · 37-element fuel");
+    const branch = document.createElement("select");
+    branch.name = "practice.bundle37_branch";
+    branch.required = true;
+    branch.setAttribute("aria-label", "Fuel library");
+    branch.style.width = "100%";
+    [
+      "Built-in game fuel", "Reference · local feedback", "Hot fuel", "Cold fuel",
+      "Hot coolant", "Cold coolant", "Hot moderator", "Cold moderator", "Dense coolant",
+      "Dilute coolant", "Dense moderator", "Dilute moderator", "Moderator boron",
+      "Moderator purity", "Xe-135 removed from reference", "Sm-149 removed", "Np-239 removed",
+      "Hot fuel + dilute coolant", "Hot dilute coolant", "High power history", "Intermediate power history",
+      "Low power history", "Cold fuel + dilute moderator", "Cold fuel + dense moderator",
+      "Hot fuel + dilute moderator", "Hot fuel + dense moderator", "Coolant purity",
+      "Moderator gadolinium", "Moderate tube creep", "High tube creep",
+    ].forEach((name, id) => branch.add(new Option(name, String(id))));
+    this.fields.set(branch.name, { input: branch, baseline: 0, section: "geometry", name: "Fuel library" });
+    const note = document.createElement("p");
+    note.textContent = "DRAGON replaces the fuel and xenon tables. Start at 0.9× thermal power under Power and poisons to leave room for bundle peaks. Reset manual edits, illustrative feedback, uniform poison and the sensitivity grid first. Only Reference uses the four power settings below.";
+    const example = document.createElement("button");
+    example.type = "button";
+    example.dataset.bundleExample = "";
+    example.textContent = "Load DRAGON example · full power";
+    example.addEventListener("click", () => {
+      this.loadGeneration++;
+      this.writeFields(readPhysicsProfile(JSON.stringify(bundleExample), this.fields.keys()));
+      this.showStatus("Loaded 37-element reference with local feedback at full power.");
+    });
+    bundle.append(branch, note, example);
+    this.addRow(bundle, "practice.bundle37_fuel_zero_k", "Fuel at zero power (K)", 960.15, "geometry", 303.15, 2073.15);
+    this.addRow(bundle, "practice.bundle37_fuel_double_k", "Fuel at 2× mean power (K)", 960.15, "geometry", 303.15, 2073.15);
+    this.addRow(bundle, "practice.bundle37_density_zero", "Moderator at zero power (kg/m³)", 1082.88, "geometry", 758.016, 1191.168);
+    this.addRow(bundle, "practice.bundle37_density_double", "Moderator at 2× mean power (kg/m³)", 1082.88, "geometry", 758.016, 1191.168);
+    branch.addEventListener("change", () => {
+      if (branch.value !== "1") {
+        for (const [key, { input, baseline }] of this.fields) {
+          if (key.startsWith("practice.bundle37_") && input !== branch) input.value = String(baseline);
+        }
+      }
+      this.updateCount();
+    });
     const diffusion = this.group(geometry, "Diffusion geometry");
     for (const [key, value] of Object.entries(pack.geometry)) {
       if (key === "vacuum_boundary_conductance_m2") continue;
@@ -137,6 +179,20 @@ export class CustomPhysicsView {
       else this.record(this.group(geometry, labelFor(key)), `geometry.${key}`, value, "geometry");
     }
     this.record(this.group(geometry, "Fixed adjusters"), "adjusters", pack.adjusters, "geometry");
+    const grid = this.group(geometry, "Lattice sensitivity grid · set illustrative strengths to zero");
+    this.addRow(grid, "practice.grid_fuel_zero_k", "Fuel at zero local power (K)", 960.2, "geometry", 960.2, 965.2);
+    this.addRow(grid, "practice.grid_fuel_double_k", "Fuel at 2× nominal mean power (K)", 960.2, "geometry", 960.2, 965.2);
+    this.addRow(grid, "practice.grid_density_zero", "Relative moderator density at zero power", 1, "geometry", 0.99, 1.01);
+    this.addRow(grid, "practice.grid_density_double", "Relative moderator density at 2× power", 1, "geometry", 0.99, 1.01);
+    const feedback = this.group(geometry, "Local feedback · illustrative curves");
+    this.addRow(feedback, "practice.fuel_temperature_feedback", "Fuel temperature response (0 off, 1 full)", 0, "geometry", 0, 1);
+    this.addRow(feedback, "practice.moderator_density_feedback", "Moderator density response (0 off, 1 full)", 0, "geometry", 0, 1);
+    this.addRow(feedback, "practice.moderator_poison_per_m", "Uniform moderator poison · thermal (m⁻¹)", 0, "geometry", 0, 0.01);
+    const rods = this.group(geometry, "Static absorbers · synthetic pair at mid-core");
+    this.addRow(rods, "practice.left_rod_fraction", "Left insertion from top (0–1)", 0, "geometry", 0, 1);
+    this.addRow(rods, "practice.right_rod_fraction", "Right insertion from top (0–1)", 0, "geometry", 0, 1);
+    this.addRow(rods, "practice.rod_fast_per_m", "Rod absorption increment · fast (m⁻¹)", 0.003, "geometry", 0, 1);
+    this.addRow(rods, "practice.rod_thermal_per_m", "Rod absorption increment · thermal (m⁻¹)", 0.03, "geometry", 0, 1);
     this.fuelTable(this.panels.get("fuel")!);
     this.record(this.group(this.panels.get("solver")!, "Convergence settings"), "solver", pack.solver, "solver");
 
@@ -212,7 +268,7 @@ export class CustomPhysicsView {
       const overrides = readPhysicsProfile(text, this.fields.keys());
       for (const [path, value] of Object.entries(overrides)) {
         const { input, name } = this.fields.get(path)!;
-        const check = input.cloneNode() as HTMLInputElement;
+        const check = input.cloneNode(true) as typeof input;
         check.value = String(value);
         if (!check.validity.valid) throw new Error(name + ". " + check.validationMessage);
       }
@@ -235,27 +291,37 @@ export class CustomPhysicsView {
 
   private readFields(): CustomPhysics | undefined {
     const overrides: Record<string, number> = {};
-    for (const [path, { input, section }] of this.fields) {
+    for (const [path, { input, section, baseline }] of this.fields) {
       if (!input.validity.valid) {
         if (this.active !== section) this.showSection(section);
         input.reportValidity();
         return;
       }
-      const value = input.valueAsNumber || 0;
-      if (value !== Number(input.defaultValue)) overrides[path] = value;
+      const value = Number(input.value);
+      if (value !== baseline) overrides[path] = value;
+    }
+    if (Object.keys(overrides).some(key => key.startsWith("practice.grid_")) &&
+        (overrides["practice.fuel_temperature_feedback"] || overrides["practice.moderator_density_feedback"])) {
+      this.showSection("geometry");
+      this.status.textContent = "Set both illustrative response strengths to zero before using the lattice grid.";
+      return;
     }
     return overrides;
   }
 
   private writeFields(physics: CustomPhysics): void {
-    for (const [key, { input }] of this.fields) input.value = String(physics[key] ?? input.defaultValue);
+    for (const [key, { input, baseline }] of this.fields) input.value = String(physics[key] ?? baseline);
     this.updateCount();
   }
 
   private updateCount(): void {
     let changed = 0;
-    for (const { input } of this.fields.values()) {
-      const edited = input.valueAsNumber !== Number(input.defaultValue);
+    const reference = this.fields.get("practice.bundle37_branch")!.input.value === "1";
+    for (const [key, { input, baseline }] of this.fields) {
+      if (key.startsWith("practice.bundle37_") && key !== "practice.bundle37_branch") {
+        input.disabled = !reference;
+      }
+      const edited = Number(input.value) !== baseline;
       input.classList.toggle("physics-edited", edited);
       if (edited) changed++;
     }
@@ -356,7 +422,7 @@ export class CustomPhysicsView {
     input.defaultValue = String(value);
     input.setAttribute("aria-label", name);
     input.title = "Default " + value + " · Min " + min + (max === undefined ? "" : " · Max " + max);
-    this.fields.set(path, { input, section, name });
+    this.fields.set(path, { input, section, name, baseline: value });
     return input;
   }
 }

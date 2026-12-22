@@ -30,9 +30,9 @@ namespace ReactorSim.Core
                 heavyMetalMassKg,
                 insertedAtSeconds,
                 null,
-                OptionalPowerWattsV1.NotApplicable,
+                OptionalPowerWatts.NotApplicable,
                 OptionalStableId.NotApplicable,
-                Array.Empty<PowerHistoryRecordV1>(),
+                Array.Empty<PowerHistoryRecord>(),
                 null,
                 0)
         {
@@ -47,11 +47,11 @@ namespace ReactorSim.Core
             double cumulativeFissionEnergyJ,
             double heavyMetalMassKg,
             double insertedAtSeconds,
-            NuclideStateEnvelopeV1? nuclideState,
-            OptionalPowerWattsV1? powerWatts,
+            NuclideStateEnvelope? nuclideState,
+            OptionalPowerWatts? powerWatts,
             OptionalStableId? powerSnapshotId,
-            IEnumerable<PowerHistoryRecordV1>? powerHistory,
-            BundleCoefficientBindingV1? coefficientBinding,
+            IEnumerable<PowerHistoryRecord>? powerHistory,
+            BundleCoefficientBinding? coefficientBinding,
             ulong stateVersion)
         {
             BundleId = bundleId;
@@ -63,15 +63,15 @@ namespace ReactorSim.Core
             HeavyMetalMassKg = heavyMetalMassKg;
             InsertedAtSeconds = insertedAtSeconds;
             NuclideState = nuclideState;
-            PowerWatts = powerWatts ?? OptionalPowerWattsV1.NotApplicable;
+            PowerWatts = powerWatts ?? OptionalPowerWatts.NotApplicable;
             PowerSnapshotId = powerSnapshotId ?? OptionalStableId.NotApplicable;
-            _powerHistory = new ReadOnlyCollection<PowerHistoryRecordV1>(
-                (powerHistory ?? Array.Empty<PowerHistoryRecordV1>()).ToArray());
+            _powerHistory = new ReadOnlyCollection<PowerHistoryRecord>(
+                (powerHistory ?? Array.Empty<PowerHistoryRecord>()).ToArray());
             CoefficientBinding = coefficientBinding;
             StateVersion = stateVersion;
         }
 
-        private readonly ReadOnlyCollection<PowerHistoryRecordV1> _powerHistory;
+        private readonly ReadOnlyCollection<PowerHistoryRecord> _powerHistory;
 
         public StableId BundleId { get; }
 
@@ -90,21 +90,21 @@ namespace ReactorSim.Core
         public double InsertedAtSeconds { get; }
 
         /// <summary>
-        /// Complete P2-T04 I/Xe ownership. Legacy basic fixtures may leave it
-        /// absent; every P5-T09 complete-state transition requires it.
+        /// Complete I/Xe ownership. Legacy basic fixtures may leave it
+        /// absent; every complete-state transition requires it.
         /// </summary>
-        public NuclideStateEnvelopeV1? NuclideState { get; }
+        public NuclideStateEnvelope? NuclideState { get; }
 
-        public OptionalPowerWattsV1 PowerWatts { get; }
+        public OptionalPowerWatts PowerWatts { get; }
 
         public OptionalStableId PowerSnapshotId { get; }
 
-        public IReadOnlyList<PowerHistoryRecordV1> PowerHistory
+        public IReadOnlyList<PowerHistoryRecord> PowerHistory
         {
             get { return _powerHistory; }
         }
 
-        public BundleCoefficientBindingV1? CoefficientBinding { get; }
+        public BundleCoefficientBinding? CoefficientBinding { get; }
 
         public ulong StateVersion { get; }
 
@@ -163,7 +163,7 @@ namespace ReactorSim.Core
                     WithLocation(channelId, position));
             }
 
-            ContractValidationResult<NuclideStateEnvelopeV1> moved =
+            ContractValidationResult<NuclideStateEnvelope> moved =
                 NuclideState.TryMoveToVolume(nodeVolumeM3);
             if (!moved.IsValid)
             {
@@ -209,7 +209,7 @@ namespace ReactorSim.Core
                 HeavyMetalMassKg,
                 InsertedAtSeconds,
                 NuclideState,
-                OptionalPowerWattsV1.NotApplicable,
+                OptionalPowerWatts.NotApplicable,
                 OptionalStableId.NotApplicable,
                 PowerHistory,
                 null,
@@ -224,7 +224,7 @@ namespace ReactorSim.Core
         /// </summary>
         public BundleState WithEnergyAndCoefficientBinding(
             double cumulativeFissionEnergyJ,
-            BundleCoefficientBindingV1 coefficientBinding)
+            BundleCoefficientBinding coefficientBinding)
         {
             if (coefficientBinding == null)
             {
@@ -241,7 +241,7 @@ namespace ReactorSim.Core
                 HeavyMetalMassKg,
                 InsertedAtSeconds,
                 NuclideState,
-                OptionalPowerWattsV1.NotApplicable,
+                OptionalPowerWatts.NotApplicable,
                 OptionalStableId.NotApplicable,
                 PowerHistory,
                 coefficientBinding,
@@ -254,7 +254,7 @@ namespace ReactorSim.Core
         /// the strict complete refuelling boundary after the destination
         /// locations and node volumes have been validated.
         /// </summary>
-        public BundleState WithCoefficientBinding(BundleCoefficientBindingV1 coefficientBinding)
+        public BundleState WithCoefficientBinding(BundleCoefficientBinding coefficientBinding)
         {
             if (coefficientBinding == null)
             {
@@ -271,7 +271,7 @@ namespace ReactorSim.Core
                 HeavyMetalMassKg,
                 InsertedAtSeconds,
                 NuclideState,
-                OptionalPowerWattsV1.NotApplicable,
+                OptionalPowerWatts.NotApplicable,
                 OptionalStableId.NotApplicable,
                 PowerHistory,
                 coefficientBinding,
@@ -279,13 +279,13 @@ namespace ReactorSim.Core
         }
 
         /// <summary>
-        /// Adds one accepted P2-T02 power record while retaining all other
+        /// Adds one accepted power record while retaining all other
         /// authoritative bundle state.
         /// </summary>
         public ContractValidationResult<BundleState> TryWithAcceptedPowerSnapshot(
             StableId powerSnapshotId,
-            PowerHistoryRecordV1 historyRecord,
-            BundleCoefficientBindingV1 coefficientBinding)
+            PowerHistoryRecord historyRecord,
+            BundleCoefficientBinding coefficientBinding)
         {
             if (powerSnapshotId.IsEmpty || historyRecord == null || coefficientBinding == null)
             {
@@ -295,8 +295,8 @@ namespace ReactorSim.Core
                     "An accepted bundle power requires snapshot, history, and coefficient identities.");
             }
 
-            ContractValidationResult<OptionalPowerWattsV1> power =
-                OptionalPowerWattsV1.TryApplicable(historyRecord.PowerWatts);
+            ContractValidationResult<OptionalPowerWatts> power =
+                OptionalPowerWatts.TryApplicable(historyRecord.PowerWatts);
             if (!power.IsValid)
             {
                 return ContractValidationResult<BundleState>.Invalid(
@@ -334,7 +334,7 @@ namespace ReactorSim.Core
                     StateVersion));
         }
 
-        public BundleState WithNuclideState(NuclideStateEnvelopeV1 nuclideState)
+        public BundleState WithNuclideState(NuclideStateEnvelope nuclideState)
         {
             return new BundleState(
                 BundleId,
@@ -371,7 +371,7 @@ namespace ReactorSim.Core
                 HeavyMetalMassKg,
                 InsertedAtSeconds,
                 NuclideState,
-                OptionalPowerWattsV1.NotApplicable,
+                OptionalPowerWatts.NotApplicable,
                 OptionalStableId.NotApplicable,
                 PowerHistory,
                 null,
@@ -379,8 +379,8 @@ namespace ReactorSim.Core
         }
 
         private static int ComparePowerHistory(
-            PowerHistoryRecordV1 left,
-            PowerHistoryRecordV1 right)
+            PowerHistoryRecord left,
+            PowerHistoryRecord right)
         {
             int result = left.SnapshotTimeSeconds.CompareTo(right.SnapshotTimeSeconds);
             if (result != 0) return result;
@@ -560,7 +560,7 @@ namespace ReactorSim.Core
                         "Current power and PowerSnapshotId must use the same applicability state.");
                 }
 
-                PowerHistoryRecordV1[] powerHistory = bundle.PowerHistory.ToArray();
+                PowerHistoryRecord[] powerHistory = bundle.PowerHistory.ToArray();
                 for (int historyIndex = 0; historyIndex < powerHistory.Length; historyIndex++)
                 {
                     if (powerHistory[historyIndex] == null ||
@@ -619,8 +619,8 @@ namespace ReactorSim.Core
         }
 
         private static int ComparePowerHistory(
-            PowerHistoryRecordV1 left,
-            PowerHistoryRecordV1 right)
+            PowerHistoryRecord left,
+            PowerHistoryRecord right)
         {
             int result = left.SnapshotTimeSeconds.CompareTo(right.SnapshotTimeSeconds);
             if (result != 0) return result;

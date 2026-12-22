@@ -1,7 +1,7 @@
 namespace ReactorSim.Browser
 {
     /// <summary>WASM exports use one explicit runtime; tests/tools may own independent runtimes.</summary>
-    public static class PlaytestBridgeV2
+    public static class PlaytestBridge
     {
         private static readonly PlaytestRuntime DefaultRuntime = new PlaytestRuntime();
         public static string GetCapabilities() => PlaytestRuntime.GetCapabilities();

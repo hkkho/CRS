@@ -9,7 +9,7 @@ public sealed class DiffusionDataPackAuditTests
     [Fact]
     public void ActivePackUsesMetricCellVolumeAndConsistentInteriorDiffusion()
     {
-        var pack = Require(FullCoreDiffusionDataPackV1.TryLoadEmbeddedCandu6());
+        var pack = Require(FullCoreDiffusionDataPack.TryLoadEmbeddedCandu6());
         const double pitch = .28575, length = .4953;
         Assert.Equal(pitch * pitch * length, pack.NodeVolumeM3, 14);
         Assert.Equal(.015, pack.AxialConductance.Group1M2 * length / (pitch * pitch), 12);
@@ -26,63 +26,63 @@ public sealed class DiffusionDataPackAuditTests
     [Fact]
     public void EmbeddedPackAuditClassifiesCurrentSyntheticRepresentation()
     {
-        FullCoreDiffusionDataPackV1 pack = Require(
-            FullCoreDiffusionDataPackV1.TryLoadEmbeddedCandu6());
-        DiffusionDataPackAuditV1 audit = Require(
-            DiffusionDataPackAuditV1.TryAudit(pack));
-        DiffusionCoefficientTableAuditV1 table = Assert.Single(audit.Tables);
+        FullCoreDiffusionDataPack pack = Require(
+            FullCoreDiffusionDataPack.TryLoadEmbeddedCandu6());
+        DiffusionDataPackAudit audit = Require(
+            DiffusionDataPackAudit.TryAudit(pack));
+        DiffusionCoefficientTableAudit table = Assert.Single(audit.Tables);
 
         Assert.Equal(ExpectedBurnupKnotsMwDayPerKgHm.Length, table.BurnupKnotsMwDayPerKgHm.Count);
         for (int index = 0; index < ExpectedBurnupKnotsMwDayPerKgHm.Length; index++)
             Assert.Equal(ExpectedBurnupKnotsMwDayPerKgHm[index], table.BurnupKnotsMwDayPerKgHm[index], 12);
         Assert.Equal(
-            30.0 * InfiniteCellDiffusionModelV1.JoulesPerMegaWattDayPerKilogramHm,
+            30.0 * InfiniteCellDiffusionModel.JoulesPerMegaWattDayPerKilogramHm,
             table.BurnupKnotsJPerKgHm[table.BurnupKnotsJPerKgHm.Count - 1],
             6);
 
         AssertClassification(
             table,
-            DiffusionAuditFieldV1.D1,
-            CoefficientAuditClassificationV1.IndirectConstant);
+            DiffusionAuditField.D1,
+            CoefficientAuditClassification.IndirectConstant);
         AssertClassification(
             table,
-            DiffusionAuditFieldV1.D2,
-            CoefficientAuditClassificationV1.IndirectConstant);
+            DiffusionAuditField.D2,
+            CoefficientAuditClassification.IndirectConstant);
 
-        DiffusionAuditFieldV1[] explicitConstants =
+        DiffusionAuditField[] explicitConstants =
         {
-            DiffusionAuditFieldV1.SigmaA1,
-            DiffusionAuditFieldV1.SigmaA2,
-            DiffusionAuditFieldV1.SigmaS1To2,
-            DiffusionAuditFieldV1.SigmaF1,
-            DiffusionAuditFieldV1.NuSigmaF1,
-            DiffusionAuditFieldV1.Chi1,
-            DiffusionAuditFieldV1.EnergyPerFission
+            DiffusionAuditField.SigmaA1,
+            DiffusionAuditField.SigmaA2,
+            DiffusionAuditField.SigmaS1To2,
+            DiffusionAuditField.SigmaF1,
+            DiffusionAuditField.NuSigmaF1,
+            DiffusionAuditField.Chi1,
+            DiffusionAuditField.EnergyPerFission
         };
-        foreach (DiffusionAuditFieldV1 field in explicitConstants)
+        foreach (DiffusionAuditField field in explicitConstants)
         {
             AssertClassification(
                 table,
                 field,
-                CoefficientAuditClassificationV1.ExplicitConstant);
+                CoefficientAuditClassification.ExplicitConstant);
         }
 
         AssertClassification(
             table,
-            DiffusionAuditFieldV1.SigmaF2,
-            CoefficientAuditClassificationV1.ExplicitBurnupDependent);
+            DiffusionAuditField.SigmaF2,
+            CoefficientAuditClassification.ExplicitBurnupDependent);
         AssertClassification(
             table,
-            DiffusionAuditFieldV1.NuSigmaF2,
-            CoefficientAuditClassificationV1.ExplicitBurnupDependent);
+            DiffusionAuditField.NuSigmaF2,
+            CoefficientAuditClassification.ExplicitBurnupDependent);
         AssertClassification(
             table,
-            DiffusionAuditFieldV1.Chi2,
-            CoefficientAuditClassificationV1.Derived);
+            DiffusionAuditField.Chi2,
+            CoefficientAuditClassification.Derived);
 
-        DiffusionPackAuditFindingV1 xenonBasis = audit.GetFinding(
-            DiffusionAuditFieldV1.XenonBasis);
-        Assert.Equal(CoefficientAuditClassificationV1.ExplicitBurnupDependent, xenonBasis.Classification);
+        DiffusionPackAuditFinding xenonBasis = audit.GetFinding(
+            DiffusionAuditField.XenonBasis);
+        Assert.Equal(CoefficientAuditClassification.ExplicitBurnupDependent, xenonBasis.Classification);
         Assert.True(xenonBasis.IsPackLevel);
         Assert.Contains("burnup-bound Xe-135 reference", xenonBasis.Message, StringComparison.OrdinalIgnoreCase);
 
@@ -97,13 +97,13 @@ public sealed class DiffusionDataPackAuditTests
     [Fact]
     public void EmbeddedPackAuditProvesExactKnotsInterpolationAndClosedDomain()
     {
-        FullCoreDiffusionDataPackV1 pack = Require(
-            FullCoreDiffusionDataPackV1.TryLoadEmbeddedCandu6());
-        BurnupCoefficientTableV1 table = Assert.Single(pack.CoefficientTables);
+        FullCoreDiffusionDataPack pack = Require(
+            FullCoreDiffusionDataPack.TryLoadEmbeddedCandu6());
+        BurnupCoefficientTable table = Assert.Single(pack.CoefficientTables);
 
         for (int index = 0; index < table.Rows.Count; index++)
         {
-            ContractValidationResult<BurnupCoefficientLookupResultV1> lookup =
+            ContractValidationResult<BurnupCoefficientLookupResult> lookup =
                 table.TryLookup(table.Rows[index].BurnupJPerKgHm);
 
             Assert.True(lookup.IsValid, lookup.IsValid ? string.Empty : lookup.FirstDiagnostic.ToString());
@@ -121,7 +121,7 @@ public sealed class DiffusionDataPackAuditTests
 
         double midpoint = table.Rows[1].BurnupJPerKgHm +
                           ((table.Rows[2].BurnupJPerKgHm - table.Rows[1].BurnupJPerKgHm) * 0.5);
-        ContractValidationResult<BurnupCoefficientLookupResultV1> interpolated =
+        ContractValidationResult<BurnupCoefficientLookupResult> interpolated =
             table.TryLookup(midpoint);
         Assert.True(interpolated.IsValid, interpolated.IsValid ? string.Empty : interpolated.FirstDiagnostic.ToString());
         Assert.Equal(1, interpolated.Value.BracketLowerIndex);
@@ -143,9 +143,9 @@ public sealed class DiffusionDataPackAuditTests
     }
 
     private static void AssertClassification(
-        DiffusionCoefficientTableAuditV1 table,
-        DiffusionAuditFieldV1 field,
-        CoefficientAuditClassificationV1 expected)
+        DiffusionCoefficientTableAudit table,
+        DiffusionAuditField field,
+        CoefficientAuditClassification expected)
     {
         Assert.Equal(expected, table.GetFinding(field).Classification);
     }

@@ -52,7 +52,7 @@ namespace ReactorSim.Game
             return 0.5 * Math.Max(0.0, 1.0 - Math.Abs(axialTiltFraction) / 0.20);
         }
 
-        internal static double OperatingPoints(double simulationSeconds, EquilibriumCoreProjectionV1 projection,
+        internal static double OperatingPoints(double simulationSeconds, EquilibriumCoreProjection projection,
             double amplitude, PracticeChannelPowerReference? customReference)
         {
             double maximumRipple = 0.0;
@@ -80,7 +80,7 @@ namespace ReactorSim.Game
             return Math.Sqrt(sum / channelPowerWatts.Count);
         }
 
-        internal static RefuellingScoreBreakdown DescribeRefuelling(GameRefuellingResultV1 result, PracticeLiquidZoneRrsV1 rrs)
+        internal static RefuellingScoreBreakdown DescribeRefuelling(GameRefuellingResult result, PracticeLiquidZoneRrs rrs)
         {
             double meanDistance = rrs.FillFractions.Average(fill => Math.Abs(fill - 0.5));
             double zoneBalanceBonus = 2.0 * (1.0 - meanDistance / 0.5);

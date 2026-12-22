@@ -94,9 +94,9 @@ namespace ReactorSim.Game
         public ChannelRippleSnapshot Ripple { get; }
         public ShiftProgress Shift { get; }
         public RefuellingMovement? LastFuelMovement { get; }
-        public IReadOnlyList<GameRefuellingPlanV1> RefuellingPlans { get; } = System.Array.AsReadOnly(new[] {
-            new GameRefuellingPlanV1(GameRefuellingDirectionV1.TowardEndA, 8),
-            new GameRefuellingPlanV1(GameRefuellingDirectionV1.TowardEndB, 8) });
+        public IReadOnlyList<GameRefuellingPlan> RefuellingPlans { get; } = System.Array.AsReadOnly(new[] {
+            new GameRefuellingPlan(GameRefuellingDirection.TowardEndA, 8),
+            new GameRefuellingPlan(GameRefuellingDirection.TowardEndB, 8) });
 
         public string ScenarioId { get; }
 

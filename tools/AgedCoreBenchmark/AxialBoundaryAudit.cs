@@ -13,7 +13,7 @@ internal static class AxialBoundaryAudit
         var inventory = session.CoreState.EnumerateBundles().ToArray();
         var zones = Require(session.CurrentLiquidZoneRrs.TryBuildOverlay());
         var xe = session.CurrentXenonState.Overlay;
-        using var stream = typeof(FullCoreDiffusionDataPackV1).Assembly.GetManifestResourceStream(FullCoreDiffusionDataPackV1.EmbeddedResourceName)!;
+        using var stream = typeof(FullCoreDiffusionDataPack).Assembly.GetManifestResourceStream(FullCoreDiffusionDataPack.EmbeddedResourceName)!;
         using var reader = new StreamReader(stream);
         var source = JsonNode.Parse(reader.ReadToEnd())!.AsObject();
         var solver = source["solver"]!;
@@ -25,15 +25,15 @@ internal static class AxialBoundaryAudit
         solver["residual_tolerance"] = 2e-7;
         solver["source_shape_tolerance"] = 1e-7;
         solver["maximum_iterations"] = 5000;
-        var activePack = Require(FullCoreDiffusionDataPackV1.TryLoadJson(source.ToJsonString()));
+        var activePack = Require(FullCoreDiffusionDataPack.TryLoadJson(source.ToJsonString()));
         // Use the legacy end-face diagonal as a mathematical baseline so every
         // explored end loss is a positive addition, even when the active pack
         // already uses Marshak. Radial boundaries are identical in both packs.
         source["geometry"]!.AsObject().Remove("axial_boundary");
-        var insertedPack = Require(FullCoreDiffusionDataPackV1.TryLoadJson(source.ToJsonString()));
+        var insertedPack = Require(FullCoreDiffusionDataPack.TryLoadJson(source.ToJsonString()));
         var removed = source.DeepClone().AsObject(); removed.Remove("adjusters");
-        var withdrawnPack = Require(FullCoreDiffusionDataPackV1.TryLoadJson(removed.ToJsonString()));
-        double h = PracticeAdjustersV1.BundleLengthM, area = insertedPack.NodeVolumeM3 / h;
+        var withdrawnPack = Require(FullCoreDiffusionDataPack.TryLoadJson(removed.ToJsonString()));
+        double h = PracticeAdjusters.BundleLengthM, area = insertedPack.NodeVolumeM3 / h;
         double d1 = insertedPack.AxialConductance.Group1M2 * h / area;
         double d2 = insertedPack.AxialConductance.Group2M2 * h / area;
         double old1 = insertedPack.VacuumBoundaryConductance.Group1M2;
@@ -49,17 +49,17 @@ internal static class AxialBoundaryAudit
         foreach (var variant in variants)
         {
             double c1 = d1 * area / (h / 2 + variant.D1), c2 = d2 * area / (h / 2 + variant.D2);
-            var overlay = Require(StaticAbsorptionOverlayV1.TryCreate("offline-axial-leakage-equivalent-diagonal-sink",
+            var overlay = Require(StaticAbsorptionOverlay.TryCreate("offline-axial-leakage-equivalent-diagonal-sink",
                 zones.Entries.Select(e =>
                 {
                     bool end = e.Node.Position.Value is 0 or 11;
-                    return new StaticAbsorptionOverlayEntryV1(e.Node,
+                    return new StaticAbsorptionOverlayEntry(e.Node,
                         e.DeltaAbsorptionGroup1PerM + xe.GetDeltaAbsorptionGroup1PerM(e.Node) + (end ? (c1 - old1) / insertedPack.NodeVolumeM3 : 0),
                         e.DeltaAbsorptionGroup2PerM + xe.GetDeltaAbsorptionGroup2PerM(e.Node) + (end ? (c2 - old2) / insertedPack.NodeVolumeM3 : 0));
                 })));
             foreach (var mode in new[] { (Name: "in", Pack: insertedPack), (Name: "out", Pack: withdrawnPack) })
             {
-                var solved = Require(Require(FullCoreDiffusionModelV1.TryCreateCandu6(mode.Pack)).TrySolve(inventory, overlay,
+                var solved = Require(Require(FullCoreDiffusionModel.TryCreateCandu6(mode.Pack)).TrySolve(inventory, overlay,
                     PracticeGameSessionFactory.PracticeReferenceThermalPowerWatts, initial.EffectiveK, initial.Group1Flux, initial.Group2Flux));
                 if (Math.Abs(solved.TotalPowerWatts - 2_064_000_000) > .01) throw new InvalidOperationException("Normalization failed.");
                 var power = solved.NodePowerWatts.Skip(200 * 12).Take(12).Select(p => p / 1000).ToArray();

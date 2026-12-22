@@ -16,7 +16,7 @@ public sealed class DischargeBurnupHistoryTests
         Assert.Equal(PracticeScoring.PolicyId, session.Snapshot.ScorePolicyId);
         Assert.Null(session.Snapshot.LastDischargedMaximumBurnupMwDayPerKg);
         Assert.Null(session.Snapshot.MaximumDischargedBurnupMwDayPerKg);
-        var expected = session.CoreState.TryRefuel(189, GameRefuellingDirectionV1.TowardEndA,
+        var expected = session.CoreState.TryRefuel(189, GameRefuellingDirection.TowardEndA,
             8, "NAT-U-SYNTHETIC", 0.0);
         Assert.True(expected.IsValid);
         double peak = expected.Value.DischargedBundles.Max(bundle =>

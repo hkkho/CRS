@@ -28,4 +28,4 @@ steps:
   explanation: "Continue the managed operation until it produces the final response. Later requests remain queued."
 ```
 
-The [protocol parser](../../web/candu-playtest/src/protocol.ts) materializes a compact patch only against its declared base sequence. A mismatch requests a full snapshot. WASM load failure disables operating controls. See the [wire protocol](../spec/browser-playtest-protocol-v2.md) for identities and failure semantics.
+The [protocol parser](../../web/candu-playtest/src/protocol.ts) materializes a compact patch only against its declared base sequence. A mismatch requests a full snapshot. WASM load failure disables operating controls. See the [wire protocol](../spec/browser-playtest-protocol.md) for identities and failure semantics.

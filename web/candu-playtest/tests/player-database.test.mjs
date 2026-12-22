@@ -86,7 +86,7 @@ it('accepts and publishes a negative total under its scoring policy', async () =
     .toEqual([{ display_name: 'bob', score: -24.5, seconds: 3600 }]);
 });
 
-it('accepts daily v2 saves, rejects invalid pacing and keeps pacing immutable', async () => {
+it('accepts daily saves, rejects invalid pacing and keeps pacing immutable', async () => {
   await asUser(alice);
   const daily = payload({ id: '44444444-4444-4444-8444-444444444444', version: 2, pacingMode: 'daily-turn', draftChannels: [210, 211],
     commands: [{ command: { type: 'commit-day', expectedCompletedDays: 0, channelIndices: [] }, accepted: true, responseMode: 'compact' }] });

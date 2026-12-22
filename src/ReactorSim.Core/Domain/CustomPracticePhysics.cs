@@ -13,24 +13,26 @@ namespace ReactorSim.Core
     {
         public static readonly CustomPracticePhysics Default = new CustomPracticePhysics(new JObject());
 
-        public CustomPracticePhysics(JObject values, double iodineYield = PracticeXenonDataV1.GammaI,
-            double xenonYield = PracticeXenonDataV1.GammaXe, double thermalCaptureM2 = PracticeXenonDataV1.SigmaGroup2M2,
+        public CustomPracticePhysics(JObject values, double iodineYield = PracticeXenonData.GammaI,
+            double xenonYield = PracticeXenonData.GammaXe, double thermalCaptureM2 = PracticeXenonData.SigmaGroup2M2,
             double thermalWorthScale = 1)
         {
             double Scale(string name) => values.Value<double?>(name) ?? 1;
+            Local = new PracticeLocalResponse(values);
             ThermalPowerMultiplier = Scale("thermal_power_multiplier");
-            ZoneFastAbsorption = PracticeLiquidZoneRrsIdentityV1.Group1AbsorptionPerMPerFillFraction * Scale("lzc_fast_absorption_multiplier");
-            ZoneThermalAbsorption = PracticeLiquidZoneRrsIdentityV1.Group2AbsorptionPerMPerFillFraction * Scale("lzc_thermal_absorption_multiplier");
+            ZoneFastAbsorption = PracticeLiquidZoneRrsIdentity.Group1AbsorptionPerMPerFillFraction * Scale("lzc_fast_absorption_multiplier");
+            ZoneThermalAbsorption = PracticeLiquidZoneRrsIdentity.Group2AbsorptionPerMPerFillFraction * Scale("lzc_thermal_absorption_multiplier");
             GammaI = iodineYield * Scale("iodine_yield_multiplier");
             GammaXe = xenonYield * Scale("xenon_yield_multiplier");
-            LambdaI = PracticeXenonDataV1.LambdaI / Scale("iodine_half_life_multiplier");
-            LambdaXe = PracticeXenonDataV1.LambdaXe / Scale("xenon_half_life_multiplier");
-            SigmaFast = values.Value<double?>("xenon_fast_absorption_m2") ?? PracticeXenonDataV1.SigmaGroup1M2;
+            LambdaI = PracticeXenonData.LambdaI / Scale("iodine_half_life_multiplier");
+            LambdaXe = PracticeXenonData.LambdaXe / Scale("xenon_half_life_multiplier");
+            SigmaFast = values.Value<double?>("xenon_fast_absorption_m2") ?? PracticeXenonData.SigmaGroup1M2;
             SigmaThermalCapture = thermalCaptureM2 * Scale("xenon_thermal_absorption_multiplier");
             // The compact diffusion group's reaction worth is an independently fitted surrogate.
             SigmaThermal = SigmaThermalCapture * thermalWorthScale;
         }
 
+        internal PracticeLocalResponse Local { get; }
         public double ThermalPowerMultiplier { get; }
         public double ZoneFastAbsorption { get; }
         public double ZoneThermalAbsorption { get; }
@@ -43,15 +45,18 @@ namespace ReactorSim.Core
         public double SigmaThermalCapture { get; }
     }
 
-    public sealed partial class FullCoreDiffusionDataPackV1
+    public sealed partial class FullCoreDiffusionDataPack
     {
         public const string CustomPracticeVersionPrefix = "custom-practice-v1-";
         internal CustomPracticePhysics PracticePhysics { get; }
+        internal static byte[] BundleDigest(string text) => Sha256(text);
+        public bool UsesReferenceLattice => PracticePhysics.Local.Library?.IsReference == true;
+        public bool UsesBundleLibrary => PracticePhysics.Local.Library != null;
         public double PracticeThermalPowerMultiplier => PracticePhysics.ThermalPowerMultiplier;
 
-        public PracticeLiquidZoneRrsMappingV1 CreatePracticeZoneMapping()
+        public PracticeLiquidZoneRrsMapping CreatePracticeZoneMapping()
         {
-            var result = PracticeLiquidZoneRrsMappingV1.TryCreateCandu6(
+            var result = PracticeLiquidZoneRrsMapping.TryCreateCandu6(
                 PracticePhysics.ZoneFastAbsorption, PracticePhysics.ZoneThermalAbsorption);
             if (!result.IsValid) throw new InvalidOperationException(result.FirstDiagnostic.ToString());
             return result.Value;
@@ -59,13 +64,13 @@ namespace ReactorSim.Core
 
         // Numeric overrides can only address existing active fields. Matching Xe
         // burnup knots are derived from the fuel knots, as required by the loader.
-        public static ContractValidationResult<FullCoreDiffusionDataPackV1> TryLoadPracticeOverrides(
+        public static ContractValidationResult<FullCoreDiffusionDataPack> TryLoadPracticeOverrides(
             IReadOnlyDictionary<string, double> overrides) => TryLoadPracticeOverrides(overrides, null);
 
-        private static ContractValidationResult<FullCoreDiffusionDataPackV1> TryLoadPracticeOverrides(
+        private static ContractValidationResult<FullCoreDiffusionDataPack> TryLoadPracticeOverrides(
             IReadOnlyDictionary<string, double> overrides, string? requiredBasePack)
         {
-            using var stream = typeof(FullCoreDiffusionDataPackV1).Assembly.GetManifestResourceStream(EmbeddedResourceName);
+            using var stream = typeof(FullCoreDiffusionDataPack).Assembly.GetManifestResourceStream(EmbeddedResourceName);
             if (stream == null) return TryLoadEmbeddedCandu6();
             using var reader = new StreamReader(stream, Encoding.UTF8, true);
             var root = JObject.Parse(reader.ReadToEnd());
@@ -85,6 +90,21 @@ namespace ReactorSim.Core
                 ["xenon_fast_absorption_m2"] = 0.0,
                 ["xenon_thermal_absorption_multiplier"] = 1.0
             };
+            // Keep existing custom pack hashes stable. Serialize extensions in
+            // canonical order only when their values differ from the defaults.
+            foreach (var field in PracticeLocalResponse.Fields)
+            {
+                string path = "practice." + field.Key;
+                if (!overrides.TryGetValue(path, out double value)) continue;
+                double min = field.Key.StartsWith("bundle37_fuel_", StringComparison.Ordinal) ? 303.15 :
+                    field.Key.StartsWith("bundle37_density_", StringComparison.Ordinal) ? 758.016 :
+                    field.Key.StartsWith("grid_fuel_", StringComparison.Ordinal) ? PracticeLatticeGrid.ReferenceK :
+                    field.Key.StartsWith("grid_density_", StringComparison.Ordinal) ? PracticeLatticeGrid.MinDensity : 0;
+                if (!ContractValidation.IsFinite(value) || value < min || value > field.Max ||
+                    (value == 0 && BitConverter.DoubleToInt64Bits(value) < 0))
+                    return Invalid("CustomPhysics.PracticeRange.Invalid", path, "Outside the local response range.");
+                if (value != field.Default) practice[field.Key] = value;
+            }
             root["practice"] = practice;
             var fuelRows = (JArray)root["coefficient_tables"]![0]!["rows"]!;
             var xenonRows = (JArray)root["xenon_reference"]!["rows"]!;
@@ -102,6 +122,7 @@ namespace ReactorSim.Core
             {
                 string path = edit.Key;
                 double value = edit.Value;
+                if (PracticeLocalResponse.Fields.Any(f => path == "practice." + f.Key)) continue;
                 if (!fields.TryGetValue(path, out JValue field) || !ContractValidation.IsFinite(value) ||
                     value < 0 || (value == 0 && BitConverter.DoubleToInt64Bits(value) < 0))
                     return Invalid("CustomPhysics.Parameter.Invalid", path, "Use a supported physics parameter and a finite nonnegative value.");
@@ -126,18 +147,49 @@ namespace ReactorSim.Core
                 field.Replace(new JValue(value));
             }
 
+            if (practice.Properties().Any(p => p.Name.StartsWith("grid_", StringComparison.Ordinal)) &&
+                (practice["fuel_temperature_feedback"] != null || practice["moderator_density_feedback"] != null))
+                return Invalid("CustomPhysics.Grid.Conflict", "practice",
+                    "Set both illustrative feedback strengths to zero before using the lattice grid.");
+
             for (int n = 0; n < xenonRows.Count; n++)
                 xenonRows[n]["burnup_j_per_kg_hm"] = fuelRows[n]["burnup_j_per_kg_hm"]!.DeepClone();
 
+            double branch = practice.Value<double?>("bundle37_branch") ?? 0;
+            if (branch != Math.Truncate(branch) || (branch != 1 && practice.Properties().Any(p =>
+                p.Name.StartsWith("bundle37_", StringComparison.Ordinal) && p.Name != "bundle37_branch")))
+                return Invalid("CustomPhysics.Bundle.Branch", "practice.bundle37_branch",
+                    "Choose a whole branch number. Local temperature and density require the reference branch.");
+            if (practice["radial_reflector_m"] != null && branch == 0)
+                return Invalid("CustomPhysics.Reflector.Lattice", "practice.radial_reflector_m",
+                    "The explicit reflector requires bundle diffusion coefficients.");
+            if (branch > 0)
+            {
+                if (practice.Properties().Any(p => p.Name.StartsWith("grid_", StringComparison.Ordinal)) ||
+                    practice["fuel_temperature_feedback"] != null || practice["moderator_density_feedback"] != null ||
+                    practice["moderator_poison_per_m"] != null || overrides.Keys.Any(k =>
+                        k.StartsWith("coefficient_tables", StringComparison.Ordinal) ||
+                        k.StartsWith("xenon_reference", StringComparison.Ordinal)))
+                    return Invalid("CustomPhysics.Bundle.Conflict", "practice",
+                        "Reset fuel and xenon rows, illustrative feedback, uniform poison and the sensitivity grid before selecting DRAGON.");
+                new BundleLibrary(practice).Bind(root);
+                if (practice["radial_reflector_m"] != null)
+                {
+                    // Bind the condensed material and mesh to the opt-in pack identity.
+                    root["reflector_material"] = new JArray(RadialReflector.Layers, RadialReflector.D1,
+                        RadialReflector.D2, RadialReflector.A1, RadialReflector.A2,
+                        RadialReflector.S12, RadialReflector.S21);
+                }
+            }
             string version = CustomPracticeVersionPrefix + BitConverter.ToString(Sha256(root.ToString(Formatting.None)))
                 .Replace("-", string.Empty).ToLowerInvariant();
             var table = root["coefficient_tables"]![0]!;
             table["data_version"] = version;
-            table["source_provenance"] = "Player-configured practice fuel table based on the embedded CANDU-6 pack.";
+            table["source_provenance"] = branch > 0 ? root["source_provenance"]!.DeepClone() : "Player-configured practice fuel table based on the embedded CANDU-6 pack.";
             table["checksum"] = BitConverter.ToString(Sha256(fuelRows.ToString(Formatting.None))).Replace("-", string.Empty);
             root["data_pack_version"] = version;
             root["evidence_class"] = "custom-practice";
-            root["source_provenance"] = "Player-configured practice physics based on the embedded CANDU-6 pack.";
+            if (branch == 0) root["source_provenance"] = "Player-configured practice physics based on the embedded CANDU-6 pack.";
             return TryLoadJson(root.ToString(Formatting.None), practice);
         }
     }

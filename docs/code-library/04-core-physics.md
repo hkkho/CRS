@@ -8,7 +8,7 @@
 path: src/ReactorSim.Core/Domain/GameRefuellingContracts.cs
 title: One authoritative refuelling position map
 language: csharp
-start: public GameRefuellingPlanV1(GameRefuellingDirectionV1 direction, ushort shiftCount)
+start: public GameRefuellingPlan(GameRefuellingDirection direction, ushort shiftCount)
 end: 'RetainedToPositions = Array.AsReadOnly(RetainedFromPositions.Select(i => towardB ? i + shiftCount : i - shiftCount).ToArray());
 
   }'
@@ -90,7 +90,7 @@ path: src/ReactorSim.Core/Domain/SpatialEigenIterationContracts.cs
 title: Correct flux and test the numerical residual
 language: csharp
 start: for (int innerIteration = 0;
-end: 'Array.Copy(candidate, solution, solution.Length);
+end: '(solution, candidate) = (candidate, solution);
 
   }'
 steps:
@@ -135,10 +135,10 @@ steps:
   explanation: '**Normalize the residual.** If both terms have zero scale, relative error is defined as zero. Otherwise divide
     worst absolute residual by the scale and require a finite result. This makes a relative tolerance meaningful across different
     source magnitudes.'
-- through: "Array.Copy(candidate, solution, solution.Length);\n            }"
-  explanation: '**Accept convergence or continue.** Meeting either the absolute or relative policy tolerance copies the candidate
-    into the output, clears the diagnostic and returns success. Otherwise copy it as the next starting guess and repeat. If
-    the bounded loop exhausts, the following code reports nonconvergence rather than accepting an unconverged answer.'
+- through: "(solution, candidate) = (candidate, solution);\n            }"
+  explanation: '**Accept convergence or rotate buffers.** When either tolerance is met, copy the candidate only if it
+    is outside the output buffer. Otherwise swap the roles of the two arrays for the next sweep. Exhausting the
+    iteration budget reports nonconvergence.'
 ```
 
 Game tests the liquid-zone response using the shared solver and commits accepted results. Custom runs validate overrides and compute their own time-average reference at startup.

@@ -19,9 +19,9 @@ namespace ReactorSim.Core
     /// Sigma_f/E_fission path, they already represent the node power response
     /// and are therefore not multiplied by node volume.
     /// </summary>
-    public sealed class SpatialFluxPowerResponseV1
+    public sealed class SpatialFluxPowerResponse
     {
-        private SpatialFluxPowerResponseV1(
+        private SpatialFluxPowerResponse(
             double group1WattsPerFluxDensity,
             double group2WattsPerFluxDensity)
         {
@@ -33,7 +33,7 @@ namespace ReactorSim.Core
 
         public double Group2WattsPerFluxDensity { get; }
 
-        public static ContractValidationResult<SpatialFluxPowerResponseV1> TryCreate(
+        public static ContractValidationResult<SpatialFluxPowerResponse> TryCreate(
             double group1WattsPerFluxDensity,
             double group2WattsPerFluxDensity)
         {
@@ -42,7 +42,7 @@ namespace ReactorSim.Core
                 group1WattsPerFluxDensity < 0.0 ||
                 group2WattsPerFluxDensity < 0.0)
             {
-                return ContractValidationResult<SpatialFluxPowerResponseV1>.Invalid(
+                return ContractValidationResult<SpatialFluxPowerResponse>.Invalid(
                     "SpatialFluxPowerResponse.NonFiniteOrNegative",
                     "power_response",
                     "Direct flux-to-power factors must be finite and nonnegative SI values.");
@@ -51,14 +51,14 @@ namespace ReactorSim.Core
             if (group1WattsPerFluxDensity <= 0.0 &&
                 group2WattsPerFluxDensity <= 0.0)
             {
-                return ContractValidationResult<SpatialFluxPowerResponseV1>.Invalid(
+                return ContractValidationResult<SpatialFluxPowerResponse>.Invalid(
                     "SpatialFluxPowerResponse.Zero",
                     "power_response",
                     "A direct flux-to-power response must have positive support in at least one group.");
             }
 
-            return ContractValidationResult<SpatialFluxPowerResponseV1>.Valid(
-                new SpatialFluxPowerResponseV1(
+            return ContractValidationResult<SpatialFluxPowerResponse>.Valid(
+                new SpatialFluxPowerResponse(
                     group1WattsPerFluxDensity,
                     group2WattsPerFluxDensity));
         }
@@ -140,7 +140,7 @@ namespace ReactorSim.Core
             double chiGroup1,
             double chiGroup2,
             double energyPerFissionJ,
-            SpatialFluxPowerResponseV1? powerResponse)
+            SpatialFluxPowerResponse? powerResponse)
             : this(
                 node,
                 volumeM3,
@@ -172,14 +172,15 @@ namespace ReactorSim.Core
             double chiGroup1,
             double chiGroup2,
             double energyPerFissionJ,
-            SpatialFluxPowerResponseV1? powerResponse,
-            bool hasFissionCrossSections)
+            SpatialFluxPowerResponse? powerResponse,
+            bool hasFissionCrossSections, double upscatterGroup2To1PerM = 0)
         {
             Node = node;
             VolumeM3 = volumeM3;
             AbsorptionGroup1PerM = absorptionGroup1PerM;
             AbsorptionGroup2PerM = absorptionGroup2PerM;
             DownscatterGroup1To2PerM = downscatterGroup1To2PerM;
+            UpscatterGroup2To1PerM = upscatterGroup2To1PerM;
             FissionGroup1PerM = fissionGroup1PerM;
             FissionGroup2PerM = fissionGroup2PerM;
             NuFissionGroup1PerM = nuFissionGroup1PerM;
@@ -198,6 +199,8 @@ namespace ReactorSim.Core
         public double AbsorptionGroup1PerM { get; }
 
         public double AbsorptionGroup2PerM { get; }
+
+        public double UpscatterGroup2To1PerM { get; }
 
         public double DownscatterGroup1To2PerM { get; }
 
@@ -220,7 +223,7 @@ namespace ReactorSim.Core
         /// not provide Sigma_f.  It is mutually exclusive with the legacy
         /// Sigma_f times energy-per-fission path.
         /// </summary>
-        public SpatialFluxPowerResponseV1? PowerResponse { get; }
+        public SpatialFluxPowerResponse? PowerResponse { get; }
 
         /// <summary>
         /// True for legacy rows that provide Sigma_f explicitly. A reference
@@ -285,13 +288,13 @@ namespace ReactorSim.Core
     /// <summary>
     /// Validated immutable in-memory coefficients bound to one stencil.
     /// </summary>
-    public sealed class SpatialCoefficientSet
+    public sealed partial class SpatialCoefficientSet
     {
         private readonly ReadOnlyCollection<SpatialNodeCoefficients> _nodes;
         private readonly Dictionary<SpatialEdgeKey, SpatialConductancePair> _edges;
         private readonly Dictionary<SpatialBoundaryKey, SpatialConductancePair> _boundaries;
         private readonly SpatialStencil _stencil;
-        private readonly XenonBasisV1 _xenonBasis;
+        private readonly XenonBasis _xenonBasis;
         private readonly double _referenceXeNumberDensityM3;
 
         private SpatialCoefficientSet(
@@ -299,9 +302,12 @@ namespace ReactorSim.Core
             IReadOnlyList<SpatialNodeCoefficients> nodes,
             Dictionary<SpatialEdgeKey, SpatialConductancePair> edges,
             Dictionary<SpatialBoundaryKey, SpatialConductancePair> boundaries,
-            XenonBasisV1 xenonBasis,
-            double referenceXeNumberDensityM3)
+            XenonBasis xenonBasis,
+            double referenceXeNumberDensityM3,
+            ReflectorFace[]? reflectorFaces = null, CircularBoundary? circular = null)
         {
+            _reflectorFaces = reflectorFaces;
+            Circular = circular;
             _stencil = stencil;
             _nodes = new ReadOnlyCollection<SpatialNodeCoefficients>(nodes.ToArray());
             _edges = edges;
@@ -333,10 +339,10 @@ namespace ReactorSim.Core
         /// <summary>
         /// Explicit xenon basis marker carried with the coefficient identity.
         /// Existing callers that do not provide P7 metadata remain
-        /// <see cref="XenonBasisV1.Unspecified"/> and cannot enter the
+        /// <see cref="XenonBasis.Unspecified"/> and cannot enter the
         /// dynamic-Xe coupling boundary.
         /// </summary>
-        public XenonBasisV1 XenonBasis
+        public XenonBasis XenonBasis
         {
             get { return _xenonBasis; }
         }
@@ -357,7 +363,7 @@ namespace ReactorSim.Core
                 nodeCoefficients,
                 edgeConductances,
                 boundaryConductances,
-                XenonBasisV1.Unspecified,
+                XenonBasis.Unspecified,
                 0.0);
         }
 
@@ -366,7 +372,7 @@ namespace ReactorSim.Core
             IEnumerable<SpatialNodeCoefficients> nodeCoefficients,
             IEnumerable<SpatialEdgeConductance> edgeConductances,
             IEnumerable<SpatialBoundaryConductance> boundaryConductances,
-            XenonBasisV1 xenonBasis,
+            XenonBasis xenonBasis,
             double referenceXeNumberDensityM3)
         {
             return TryCreateCore(
@@ -383,13 +389,13 @@ namespace ReactorSim.Core
             IEnumerable<SpatialNodeCoefficients> nodeCoefficients,
             IEnumerable<SpatialEdgeConductance> edgeConductances,
             IEnumerable<SpatialBoundaryConductance> boundaryConductances,
-            XenonBasisV1 xenonBasis,
+            XenonBasis xenonBasis,
             double referenceXeNumberDensityM3)
         {
-            if (xenonBasis != XenonBasisV1.Excluded &&
-                xenonBasis != XenonBasisV1.Included &&
-                xenonBasis != XenonBasisV1.Equilibrium &&
-                xenonBasis != XenonBasisV1.Unspecified)
+            if (xenonBasis != XenonBasis.Excluded &&
+                xenonBasis != XenonBasis.Included &&
+                xenonBasis != XenonBasis.Equilibrium &&
+                xenonBasis != XenonBasis.Unspecified)
             {
                 return ContractValidationResult<SpatialCoefficientSet>.Invalid(
                     "SpatialCoefficients.XenonBasis.Invalid",
@@ -797,7 +803,74 @@ namespace ReactorSim.Core
                     _edges,
                     _boundaries,
                     _xenonBasis,
-                    _referenceXeNumberDensityM3));
+                    _referenceXeNumberDensityM3, _reflectorFaces, Circular));
+        }
+
+        // Reuse the validated topology. Material changes affect the two face
+        // currents, never the membership, ordering or classification of faces.
+        internal ContractValidationResult<SpatialCoefficientSet> WithDiffusionFactors(
+            (double Fast, double Thermal)[] factors, RadialReflector? reflector = null, double pitch = 0,
+            CircularBoundary? circular = null)
+        {
+            static double Harmonic(double a, double b) => 2 * a * b / (a + b);
+            var edges = new Dictionary<SpatialEdgeKey, SpatialConductancePair>(_edges.Count);
+            foreach (var edge in _edges)
+            {
+                var a = factors[_stencil.Topology.GetFlatIndex(edge.Key.First)];
+                var b = factors[_stencil.Topology.GetFlatIndex(edge.Key.Second)];
+                double fast = edge.Value.Group1 * Harmonic(a.Fast, b.Fast);
+                double thermal = edge.Value.Group2 * Harmonic(a.Thermal, b.Thermal);
+                var error = ValidatePositiveConductances(fast, thermal, "diffusion.edge");
+                if (error != null)
+                    return ContractValidationResult<SpatialCoefficientSet>.Invalid(error.Code, error.Path, error.Message);
+                edges.Add(edge.Key, new SpatialConductancePair(fast, thermal));
+            }
+            var nodes = reflector == null && circular?.Ends == null ? null : _nodes.ToArray();
+            var responses = nodes == null ? null : new List<ReflectorFace>();
+            var boundaries = new Dictionary<SpatialBoundaryKey, SpatialConductancePair>(_boundaries.Count);
+            foreach (var face in _boundaries)
+            {
+                int index = _stencil.Topology.GetFlatIndex(face.Key.Node);
+                var a = factors[index];
+                double fast = face.Value.Group1 * a.Fast;
+                double thermal = face.Value.Group2 * a.Thermal;
+                bool axial = face.Key.Face == TopologyFace.EndA || face.Key.Face == TopologyFace.EndB;
+                if (!axial && circular != null)
+                {
+                    (fast, thermal) = circular.Diagonal(index);
+                }
+                else if (axial ? circular?.Ends != null : reflector != null)
+                {
+                    var node = nodes![index];
+                    double width = axial ? PracticeAdjusters.BundleLengthM : pitch;
+                    double area = node.VolumeM3 / width;
+                    var response = axial
+                        ? circular!.Ends!.Bind(face.Key.Face, width, a.Fast * 0.015, a.Thermal * 0.0075)
+                        : reflector!.Bind(width, a.Fast * 0.015, a.Thermal * 0.0075);
+                    responses!.Add(new ReflectorFace(index, area, response));
+                    // Column sums give irreversible losses. Off-diagonal returns
+                    // enter the same source and removal operators as scattering.
+                    var current = response.Current;
+                    fast = area * (current.FF + current.TF);
+                    thermal = area * (current.TT + current.FT);
+                    nodes[index] = new SpatialNodeCoefficients(node.Node, node.VolumeM3,
+                        node.AbsorptionGroup1PerM, node.AbsorptionGroup2PerM,
+                        node.DownscatterGroup1To2PerM - current.TF / width,
+                        node.FissionGroup1PerM, node.FissionGroup2PerM, node.NuFissionGroup1PerM,
+                        node.NuFissionGroup2PerM, node.ChiGroup1, node.ChiGroup2, node.EnergyPerFissionJ,
+                        node.PowerResponse, node.HasFissionCrossSections, node.UpscatterGroup2To1PerM - current.FT / width);
+                }
+                if (face.Value.Group1 != 0 || face.Value.Group2 != 0)
+                {
+                    var error = ValidatePositiveConductances(fast, thermal, "diffusion.boundary");
+                    if (error != null)
+                        return ContractValidationResult<SpatialCoefficientSet>.Invalid(error.Code, error.Path, error.Message);
+                }
+                boundaries.Add(face.Key, new SpatialConductancePair(fast, thermal));
+            }
+            return ContractValidationResult<SpatialCoefficientSet>.Valid(
+                new SpatialCoefficientSet(_stencil, (IReadOnlyList<SpatialNodeCoefficients>?)nodes ?? _nodes,
+                    edges, boundaries, _xenonBasis, _referenceXeNumberDensityM3, responses?.ToArray(), circular));
         }
 
         private static ContractDiagnostic? ValidateNodeCoefficients(SpatialNodeCoefficients record)
@@ -806,6 +879,7 @@ namespace ReactorSim.Core
             if (!ContractValidation.IsFinite(record.VolumeM3) ||
                 !ContractValidation.IsFinite(record.AbsorptionGroup1PerM) ||
                 !ContractValidation.IsFinite(record.AbsorptionGroup2PerM) ||
+                !ContractValidation.IsFinite(record.UpscatterGroup2To1PerM) ||
                 !ContractValidation.IsFinite(record.DownscatterGroup1To2PerM) ||
                 !ContractValidation.IsFinite(record.FissionGroup1PerM) ||
                 !ContractValidation.IsFinite(record.FissionGroup2PerM) ||
@@ -866,6 +940,7 @@ namespace ReactorSim.Core
 
             if (record.AbsorptionGroup1PerM < 0 ||
                 record.AbsorptionGroup2PerM < 0 ||
+                record.UpscatterGroup2To1PerM < 0 ||
                 record.DownscatterGroup1To2PerM < 0 ||
                 record.FissionGroup1PerM < 0 ||
                 record.FissionGroup2PerM < 0 ||
@@ -1179,11 +1254,37 @@ namespace ReactorSim.Core
                 }
             }
 
+            return TryApplyValidated(group, flux, destination, out diagnostic);
+        }
+
+        // Only for solver-owned, distinct, stencil-sized buffers whose flux was
+        // already checked for finiteness and nonnegativity during construction.
+        internal bool TryApplyValidated(SpatialEnergyGroup group, double[] flux,
+            double[] destination, out ContractDiagnostic diagnostic)
+        {
             bool success = WorkerCount == 1
                 ? TryApplyRange(group, flux, destination, 0, _nodes.Length, out diagnostic)
                 : TryApplyParallel(group, flux, destination, out diagnostic);
             if (!success) Array.Clear(destination, 0, destination.Length);
             return success;
+        }
+
+        // Sum physical losses directly. Internal face currents cancel in pairs,
+        // and downscatter transfers neutrons between groups without removing them.
+        internal double ComputeNeutronLossRate(double[] fast, double[] thermal)
+        {
+            double loss = 0;
+            for (int i = 0; i < _nodes.Length; i++)
+            {
+                CompiledNode node = _nodes[i];
+                SpatialNodeCoefficients c = node.Coefficients;
+                loss += c.VolumeM3 * (c.AbsorptionGroup1PerM * fast[i] +
+                                     c.AbsorptionGroup2PerM * thermal[i]);
+                foreach (CompiledBoundary face in node.Boundaries)
+                    loss += face.Group1 * fast[i] + face.Group2 * thermal[i];
+            }
+
+            return loss;
         }
 
         private bool TryApplyParallel(SpatialEnergyGroup group, double[] flux,
@@ -1218,7 +1319,7 @@ namespace ReactorSim.Core
                 CompiledNode node = _nodes[nodeIndex];
                 double removal = group == SpatialEnergyGroup.Group1
                     ? node.Coefficients.AbsorptionGroup1PerM + node.Coefficients.DownscatterGroup1To2PerM
-                    : node.Coefficients.AbsorptionGroup2PerM;
+                    : node.Coefficients.AbsorptionGroup2PerM + node.Coefficients.UpscatterGroup2To1PerM;
                 double result = removal * flux[nodeIndex];
                 double leakage = 0.0;
 
@@ -1231,6 +1332,8 @@ namespace ReactorSim.Core
                         out diagnostic);
                 }
 
+                // IEEE non-finite terms propagate through the ordered sum.
+                // Check once per face set to retain the failing category.
                 foreach (CompiledNeighbor neighbor in node.Neighbors)
                 {
                     double difference = flux[nodeIndex] - flux[neighbor.TargetFlatIndex];
@@ -1239,14 +1342,14 @@ namespace ReactorSim.Core
                         : neighbor.Group2;
                     double term = conductance * difference;
                     leakage += term;
-                    if (!ContractValidation.IsFinite(term) || !ContractValidation.IsFinite(leakage))
-                    {
-                        return FailRow(
-                            ContractValidation.NodePath(_stencil.Nodes[nodeIndex].Node, ".operator"),
-                            "SpatialOperator.Leakage.NonFinite",
-                            "The interior leakage contribution became non-finite.",
-                            out diagnostic);
-                    }
+                }
+                if (!ContractValidation.IsFinite(leakage))
+                {
+                    return FailRow(
+                        ContractValidation.NodePath(_stencil.Nodes[nodeIndex].Node, ".operator"),
+                        "SpatialOperator.Leakage.NonFinite",
+                        "The interior leakage contribution became non-finite.",
+                        out diagnostic);
                 }
 
                 foreach (CompiledBoundary boundary in node.Boundaries)
@@ -1256,14 +1359,14 @@ namespace ReactorSim.Core
                         : boundary.Group2;
                     double term = conductance * flux[nodeIndex];
                     leakage += term;
-                    if (!ContractValidation.IsFinite(term) || !ContractValidation.IsFinite(leakage))
-                    {
-                        return FailRow(
-                            ContractValidation.NodePath(_stencil.Nodes[nodeIndex].Node, ".operator"),
-                            "SpatialOperator.BoundaryLeakage.NonFinite",
-                            "The boundary leakage contribution became non-finite.",
-                            out diagnostic);
-                    }
+                }
+                if (!ContractValidation.IsFinite(leakage))
+                {
+                    return FailRow(
+                        ContractValidation.NodePath(_stencil.Nodes[nodeIndex].Node, ".operator"),
+                        "SpatialOperator.BoundaryLeakage.NonFinite",
+                        "The boundary leakage contribution became non-finite.",
+                        out diagnostic);
                 }
 
                 double leakageContribution = leakage / node.Coefficients.VolumeM3;
@@ -1384,7 +1487,7 @@ namespace ReactorSim.Core
                 CompiledNode node = _nodes[nodeIndex];
                 double removal = group == SpatialEnergyGroup.Group1
                     ? node.Coefficients.AbsorptionGroup1PerM + node.Coefficients.DownscatterGroup1To2PerM
-                    : node.Coefficients.AbsorptionGroup2PerM;
+                    : node.Coefficients.AbsorptionGroup2PerM + node.Coefficients.UpscatterGroup2To1PerM;
                 double conductanceSum = 0.0;
                 foreach (CompiledNeighbor neighbor in node.Neighbors)
                 {
@@ -1497,7 +1600,7 @@ namespace ReactorSim.Core
             public CompiledBoundary[] Boundaries { get; }
         }
 
-        private sealed class CompiledNeighbor
+        private readonly struct CompiledNeighbor
         {
             public CompiledNeighbor(int targetFlatIndex, double group1, double group2)
             {
@@ -1513,7 +1616,7 @@ namespace ReactorSim.Core
             public double Group2 { get; }
         }
 
-        private sealed class CompiledBoundary
+        private readonly struct CompiledBoundary
         {
             public CompiledBoundary(double group1, double group2)
             {

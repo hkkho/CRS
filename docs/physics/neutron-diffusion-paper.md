@@ -324,7 +324,7 @@ response carries an authoritative snapshot patch and may also carry a
 core replacement when the core changes. This reduces avoidable wire and
 presentation work.
 [6](#ref-6) · [Pages build](../../.github/workflows/deploy-candu-playtest.yml) ·
-[Wire protocol](../spec/browser-playtest-protocol-v2.md)
+[Wire protocol](../spec/browser-playtest-protocol.md)
 
 The client computes at most one endpoint ahead and blends accepted
 readings for presentation over 7.5 s by default, 10 s at slow speed, or

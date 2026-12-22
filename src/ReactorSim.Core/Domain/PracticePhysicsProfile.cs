@@ -8,12 +8,12 @@ using Newtonsoft.Json.Linq;
 
 namespace ReactorSim.Core
 {
-    public sealed partial class FullCoreDiffusionDataPackV1
+    public sealed partial class FullCoreDiffusionDataPack
     {
         public const string PracticeProfileFormat = "crs-physics-profile";
         public const int MaximumPracticeProfileBytes = 64 * 1024;
 
-        public static ContractValidationResult<FullCoreDiffusionDataPackV1> TryLoadPracticeProfile(string json)
+        public static ContractValidationResult<FullCoreDiffusionDataPack> TryLoadPracticeProfile(string json)
         {
             if (Encoding.UTF8.GetByteCount(json) > MaximumPracticeProfileBytes)
                 return Invalid("CustomPhysics.Profile.Size", "profile", "Use a physics profile under 64 KiB.");

@@ -7,7 +7,7 @@ using ReactorSim.Game;
 
 internal static class ReactivityScaleCalibration
 {
-    // Archived powerlimits-v2 zone slopes make this fit reproducible after
+    // Archived power-limit zone slopes make this fit reproducible after
     // the calibrated runtime constants have been updated.
     private const double SourceGroup1Slope = 0.0015964146304331297;
     private const double SourceGroup2Slope = 0.0006385658521732518;
@@ -16,10 +16,10 @@ internal static class ReactivityScaleCalibration
         Directory.CreateDirectory(outputDirectory);
         var source = JsonNode.Parse(File.ReadAllText(sourcePath))!;
         if (source["data_pack_version"]!.GetValue<string>() != "candu6-two-group-diffusion-v1-cycle190-650mwe-powerlimits-v2")
-            throw new InvalidOperationException("Use the archived powerlimits-v2 source pack for this fit.");
+            throw new InvalidOperationException("Use the archived power-limit source pack for this fit.");
         File.WriteAllText(Path.Combine(outputDirectory, "source-pack.json"), source.ToJsonString());
-        var initial = SyntheticGameCoreStateV1.CreateAgedPractice(1001);
-        var mapping = Require(PracticeLiquidZoneRrsMappingV1.TryCreateCandu6());
+        var initial = SyntheticGameCoreState.CreateAgedPractice(1001);
+        var mapping = Require(PracticeLiquidZoneRrsMapping.TryCreateCandu6());
         double contrast = 1, zoneScale = 1;
         var trials = new List<object>();
         for (int pass = 0; pass < 8; pass++)
@@ -38,10 +38,10 @@ internal static class ReactivityScaleCalibration
                     rows[i]![fission] = old * factor;
                     rows[i]![production] = original[i]![production]!.GetValue<double>() * factor;
                 }
-            var solver = Require(EquilibriumCoreSolverV1.TryCreate(Model(proposal), initial.EnumerateBundles(),
+            var solver = Require(EquilibriumCoreSolver.TryCreate(Model(proposal), initial.EnumerateBundles(),
                 PracticeGameSessionFactory.PracticeReferenceThermalPowerWatts));
-            StaticAbsorptionOverlayV1 Overlay(double fill) => Require(StaticAbsorptionOverlayV1.TryCreate(
-                "offline-reactivity-scale-fit", mapping.Nodes.Select(n => new StaticAbsorptionOverlayEntryV1(n.Node,
+            StaticAbsorptionOverlay Overlay(double fill) => Require(StaticAbsorptionOverlay.TryCreate(
+                "offline-reactivity-scale-fit", mapping.Nodes.Select(n => new StaticAbsorptionOverlayEntry(n.Node,
                     SourceGroup1Slope * fill * zoneScale,
                     SourceGroup2Slope * fill * zoneScale))));
             var half = Require(solver.TrySolveCandidate(initial.EnumerateBundles(), Overlay(.5)));
@@ -101,14 +101,14 @@ internal static class ReactivityScaleCalibration
         _ => node.GetValueKind() == JsonValueKind.Number ? node.ToJsonString().Replace('E', 'e') : node.ToJsonString(),
     };
 
-    private static FullCoreDiffusionModelV1 Model(JsonNode proposal)
+    private static FullCoreDiffusionModel Model(JsonNode proposal)
     {
         var json = proposal.DeepClone(); var options = json["solver"]!;
         options["k_absolute_tolerance"] = 1e-8; options["k_relative_tolerance"] = 1e-7;
         options["residual_tolerance"] = 2e-6; options["source_shape_tolerance"] = 1e-6;
         options["absolute_residual_tolerance"] = 1e-12; options["relative_residual_tolerance"] = 1e-9;
         options["maximum_inner_iterations"] = 256; options["maximum_iterations"] = 4000;
-        return Require(FullCoreDiffusionModelV1.TryCreateCandu6(Require(FullCoreDiffusionDataPackV1.TryLoadJson(json.ToJsonString()))));
+        return Require(FullCoreDiffusionModel.TryCreateCandu6(Require(FullCoreDiffusionDataPack.TryLoadJson(json.ToJsonString()))));
     }
     private static T Require<T>(ContractValidationResult<T> result) => result.IsValid
         ? result.Value : throw new InvalidOperationException(result.FirstDiagnostic.ToString());

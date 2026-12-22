@@ -107,7 +107,7 @@ namespace ReactorSim.Browser
                 }
             };
 
-            return PlaytestProtocolV2.Serialize(capabilities);
+            return PlaytestProtocol.Serialize(capabilities);
         }
 
         /// <summary>
@@ -119,7 +119,7 @@ namespace ReactorSim.Browser
         {
             lock (Sync)
             {
-                if (_pendingDay != null) return SerializeError("initialize", PlaytestProtocolV2.Diagnostic("Browser.Day.Pending", "command", "Wait until the day finishes."), _runtime);
+                if (_pendingDay != null) return SerializeError("initialize", PlaytestProtocol.Diagnostic("Browser.Day.Pending", "command", "Wait until the day finishes."), _runtime);
                 if (!TryParseObject(requestJson, out JsonDocument? document, out BridgeDiagnosticDto? parseFailure))
                 {
                     return SerializeError("initialize", parseFailure!, _runtime);
@@ -133,12 +133,12 @@ namespace ReactorSim.Browser
                         protocol.ValueKind != JsonValueKind.String ||
                         !string.Equals(
                             protocol.GetString(),
-                            PlaytestProtocolV2.ProtocolId,
+                            PlaytestProtocol.ProtocolId,
                             StringComparison.Ordinal))
                     {
                         return SerializeError(
                             "initialize",
-                            PlaytestProtocolV2.Diagnostic(
+                            PlaytestProtocol.Diagnostic(
                                 "Browser.Initialize.Protocol.Unsupported",
                                 "protocol",
                                 "Initialization must use candu-playtest-v2."),
@@ -156,7 +156,7 @@ namespace ReactorSim.Browser
                         {
                             return SerializeError(
                                 "initialize",
-                                PlaytestProtocolV2.Diagnostic(
+                                PlaytestProtocol.Diagnostic(
                                     "Browser.Initialize.Mode.Invalid",
                                     "mode",
                                     "mode must be the string play."),
@@ -170,24 +170,24 @@ namespace ReactorSim.Browser
                     {
                         return SerializeError(
                             "initialize",
-                            PlaytestProtocolV2.Diagnostic(
+                            PlaytestProtocol.Diagnostic(
                                 "Browser.Initialize.Mode.Unsupported",
                                 "mode",
                                 "The browser bridge supports only play mode."),
                             _runtime);
                     }
 
-                    if (!TryReadSeed(root, PlaytestProtocolV2.PracticeSeed, out ulong seed))
+                    if (!TryReadSeed(root, PlaytestProtocol.PracticeSeed, out ulong seed))
                     {
-                        return SerializeError("initialize", PlaytestProtocolV2.Diagnostic(
+                        return SerializeError("initialize", PlaytestProtocol.Diagnostic(
                             "Browser.Seed.Invalid", "seed", "seed must be an integer from 0 to 4294967295."), _runtime);
                     }
                     if (!TryReadShiftId(root, ShiftProgress.PracticeId, out string shiftId))
-                        return SerializeError("initialize", PlaytestProtocolV2.Diagnostic(
+                        return SerializeError("initialize", PlaytestProtocol.Diagnostic(
                             "Browser.Shift.Invalid", "shiftId", "Unknown shift objective."), _runtime);
                     if (!TryReadPacing(root, _defaultPacing, out string pacing))
-                        return SerializeError("initialize", PlaytestProtocolV2.Diagnostic("Browser.Pacing.Invalid", "pacingMode", "Use daily-turn, demo or real-time."), _runtime);
-                    FullCoreDiffusionDataPackV1? customPack = null;
+                        return SerializeError("initialize", PlaytestProtocol.Diagnostic("Browser.Pacing.Invalid", "pacingMode", "Use daily-turn, demo or real-time."), _runtime);
+                    FullCoreDiffusionDataPack? customPack = null;
                     string? customPhysicsJson = null;
                     if (PlaytestInput.TryGetProperty(root, out JsonElement physics, "customPhysics"))
                     {
@@ -197,10 +197,10 @@ namespace ReactorSim.Browser
                             return CustomPhysicsError("initialize", "Custom physics must be a physics profile or an object of numeric overrides.");
                         try
                         {
-                            ContractValidationResult<FullCoreDiffusionDataPackV1> pack;
+                            ContractValidationResult<FullCoreDiffusionDataPack> pack;
                             if (physics.TryGetProperty("format", out _))
                             {
-                                pack = FullCoreDiffusionDataPackV1.TryLoadPracticeProfile(physics.GetRawText());
+                                pack = FullCoreDiffusionDataPack.TryLoadPracticeProfile(physics.GetRawText());
                             }
                             else
                             {
@@ -213,11 +213,11 @@ namespace ReactorSim.Browser
                                         !overrides.TryAdd(field.Name, value))
                                         return CustomPhysicsError("initialize", "Invalid or duplicate custom physics parameter: " + field.Name);
                                 }
-                                pack = FullCoreDiffusionDataPackV1.TryLoadPracticeOverrides(overrides);
+                                pack = FullCoreDiffusionDataPack.TryLoadPracticeOverrides(overrides);
                             }
                             if (!pack.IsValid) return CustomPhysicsError("initialize", pack.FirstDiagnostic.ToString());
                             customPack = pack.Value;
-                            customPhysicsJson = PlaytestProtocolV2.CanonicalizeJson(physics);
+                            customPhysicsJson = PlaytestProtocol.CanonicalizeJson(physics);
                         }
                         catch (Exception error) when (IsCustomStartupFailure(error))
                         {
@@ -235,7 +235,7 @@ namespace ReactorSim.Browser
                     PlaytestSnapshotDto snapshot = CreateSnapshot(_runtime, game, 0.0);
                     CacheGameSnapshot(_runtime, game);
                     string stateDigest = ComputeStateDigest(_runtime, snapshot);
-                    return PlaytestProtocolV2.Serialize(
+                    return PlaytestProtocol.Serialize(
                         new PlaytestResponseDto
                         {
                             Operation = "initialize",
@@ -264,7 +264,7 @@ namespace ReactorSim.Browser
             {
                 GameSessionSnapshot game = GetCurrentGameSnapshot(_runtime);
                 PlaytestSnapshotDto snapshot = CreateSnapshot(_runtime, game, 0.0);
-                return PlaytestProtocolV2.Serialize(snapshot);
+                return PlaytestProtocol.Serialize(snapshot);
             }
         }
 
@@ -279,7 +279,7 @@ namespace ReactorSim.Browser
 #endif
             lock (Sync)
             {
-                if (_pendingDay != null) return SerializeError("dispatch", PlaytestProtocolV2.Diagnostic("Browser.Day.Pending", "command", "Wait until the day finishes."), _runtime);
+                if (_pendingDay != null) return SerializeError("dispatch", PlaytestProtocol.Diagnostic("Browser.Day.Pending", "command", "Wait until the day finishes."), _runtime);
                 if (!TryParseObject(commandJson, out JsonDocument? document, out BridgeDiagnosticDto? parseFailure))
                 {
                     return SerializeError("dispatch", parseFailure!, _runtime);
@@ -293,12 +293,12 @@ namespace ReactorSim.Browser
                         protocol.ValueKind != JsonValueKind.String ||
                         !string.Equals(
                             protocol.GetString(),
-                            PlaytestProtocolV2.ProtocolId,
+                            PlaytestProtocol.ProtocolId,
                             StringComparison.Ordinal))
                     {
                         return SerializeError(
                             "dispatch",
-                            PlaytestProtocolV2.Diagnostic(
+                            PlaytestProtocol.Diagnostic(
                                 "Browser.Dispatch.Protocol.Unsupported",
                                 "protocol",
                                 "The command must use candu-playtest-v2."),
@@ -324,7 +324,7 @@ namespace ReactorSim.Browser
                         {
                             return SerializeError(
                                 "dispatch",
-                                PlaytestProtocolV2.Diagnostic(
+                                PlaytestProtocol.Diagnostic(
                                     "Browser.Dispatch.BaseSequence.Invalid",
                                     "baseSequence",
                                     "baseSequence must be a nonnegative integer."),
@@ -341,7 +341,7 @@ namespace ReactorSim.Browser
                     {
                         return SerializeError(
                             "dispatch",
-                            PlaytestProtocolV2.Diagnostic(
+                            PlaytestProtocol.Diagnostic(
                                 "Browser.Dispatch.Command.Invalid",
                                 "payload.type",
                                 "A command payload requires a non-empty type string."),
@@ -349,7 +349,7 @@ namespace ReactorSim.Browser
                     }
 
                     string commandType = PlaytestInput.NormalizeType(typeValue.GetString()!);
-                    string canonicalCommand = PlaytestProtocolV2.CanonicalizeJson(payload);
+                    string canonicalCommand = PlaytestProtocol.CanonicalizeJson(payload);
                     // Engineering commands update the live full-core session.
                     // Keep those responses materialized even when the caller
                     // asks for compact play responses; ordinary game commands
@@ -378,13 +378,13 @@ namespace ReactorSim.Browser
                     if (commandType == "reset")
                     {
                         if (!TryReadSeed(payload, previousGame.Seed, out ulong resetSeed))
-                            return SerializeError("dispatch", PlaytestProtocolV2.Diagnostic(
+                            return SerializeError("dispatch", PlaytestProtocol.Diagnostic(
                                 "Browser.Seed.Invalid", "seed", "seed must be an integer from 0 to 4294967295."), _runtime);
                         if (!TryReadShiftId(payload, previousGame.Shift.Id, out string shiftId))
-                            return SerializeError("dispatch", PlaytestProtocolV2.Diagnostic(
+                            return SerializeError("dispatch", PlaytestProtocol.Diagnostic(
                                 "Browser.Shift.Invalid", "shiftId", "Unknown shift objective."), _runtime);
                         if (!TryReadPacing(payload, previousGame.PacingMode, out string pacing))
-                            return SerializeError("dispatch", PlaytestProtocolV2.Diagnostic("Browser.Pacing.Invalid", "pacingMode", "Use daily-turn, demo or real-time."), _runtime);
+                            return SerializeError("dispatch", PlaytestProtocol.Diagnostic("Browser.Pacing.Invalid", "pacingMode", "Use daily-turn, demo or real-time."), _runtime);
                         var customPack = _runtime.CustomPack;
                         var customPhysicsJson = _runtime.CustomPhysicsJson;
                         if (customPack != null && (pacing != "demo" || shiftId != ShiftProgress.PracticeId))
@@ -499,7 +499,7 @@ namespace ReactorSim.Browser
 
                     if (!returnCompact)
                     {
-                        return PlaytestProtocolV2.Serialize(
+                        return PlaytestProtocol.Serialize(
                             new PlaytestResponseDto
                             {
                                 Operation = "dispatch",
@@ -518,7 +518,7 @@ namespace ReactorSim.Browser
                             });
                     }
 
-                    return PlaytestProtocolV2.Serialize(
+                    return PlaytestProtocol.Serialize(
                         new PlaytestResponseDto
                         {
                             Operation = "dispatch",
@@ -579,9 +579,9 @@ namespace ReactorSim.Browser
         private static BridgeRuntime CreateRuntime(
             string mode,
             string initializationJson,
-            ulong seed = PlaytestProtocolV2.PracticeSeed,
+            ulong seed = PlaytestProtocol.PracticeSeed,
             string shiftId = ShiftProgress.PracticeId, string pacing = "daily-turn",
-            FullCoreDiffusionDataPackV1? customPack = null, string? customPhysicsJson = null)
+            FullCoreDiffusionDataPack? customPack = null, string? customPhysicsJson = null)
         {
             return new BridgeRuntime(
                 mode,
@@ -594,7 +594,7 @@ namespace ReactorSim.Browser
             error is InvalidOperationException || error is ArgumentException || error is ArithmeticException;
 
         private string CustomPhysicsError(string operation, string message) =>
-            SerializeError(operation, PlaytestProtocolV2.Diagnostic(
+            SerializeError(operation, PlaytestProtocol.Diagnostic(
                 "Browser.CustomPhysics.Invalid", "customPhysics", message), _runtime);
 
         private static bool TryReadPacing(JsonElement payload, string fallback, out string pacing)
@@ -634,7 +634,7 @@ namespace ReactorSim.Browser
                 if (!PlaytestInput.TryGetProperty(payload, out JsonElement nodes, "nodes") ||
                     nodes.ValueKind != JsonValueKind.Array || nodes.GetArrayLength() != 4560)
                     return InvalidCommand("Browser.ZoneLayout.Nodes.Invalid", "nodes", "Supply exactly 4560 zone node bindings.");
-                var bindings = new List<PracticeLiquidZoneRrsNodeBindingV1>();
+                var bindings = new List<PracticeLiquidZoneRrsNodeBinding>();
                 foreach (JsonElement node in nodes.EnumerateArray())
                 {
                     if (!TryGetUInt32(node, out uint channel, "channelIndex") || channel >= 380 ||
@@ -653,7 +653,7 @@ namespace ReactorSim.Browser
                     var waterColumn = original.LogicalZoneId == zone && original.AbsorberZoneId == absorberZone &&
                         original.Group1AbsorptionPerMPerFillFraction == a1 && original.Group2AbsorptionPerMPerFillFraction == a2
                         ? original.WaterColumn : null;
-                    bindings.Add(new PracticeLiquidZoneRrsNodeBindingV1(
+                    bindings.Add(new PracticeLiquidZoneRrsNodeBinding(
                         new NodeKey(new ChannelId(channel), new BundlePosition(position)), zone,
                         a1 == 0 ? 0 : a1, a2 == 0 ? 0 : a2, absorberZone, waterColumn));
                 }
@@ -707,7 +707,7 @@ namespace ReactorSim.Browser
 
             if (!TryGetUInt32(payload, out channelIndex, "channelIndex", "channel_index"))
             {
-                diagnostic = PlaytestProtocolV2.Diagnostic(
+                diagnostic = PlaytestProtocol.Diagnostic(
                     "Browser.ConfigureCell.ChannelIndex.Invalid",
                     "channelIndex",
                     "channelIndex must be a nonnegative integer.");
@@ -716,7 +716,7 @@ namespace ReactorSim.Browser
 
             if (!TryGetUInt32(payload, out position, "position"))
             {
-                diagnostic = PlaytestProtocolV2.Diagnostic(
+                diagnostic = PlaytestProtocol.Diagnostic(
                     "Browser.ConfigureCell.Position.Invalid",
                     "position",
                     "position must be a nonnegative integer.");
@@ -726,7 +726,7 @@ namespace ReactorSim.Browser
             if (!PlaytestInput.TryGetProperty(payload, out JsonElement fuel, "hasFuel", "has_fuel") ||
                 (fuel.ValueKind != JsonValueKind.True && fuel.ValueKind != JsonValueKind.False))
             {
-                diagnostic = PlaytestProtocolV2.Diagnostic(
+                diagnostic = PlaytestProtocol.Diagnostic(
                     "Browser.ConfigureCell.HasFuel.Invalid",
                     "hasFuel",
                     "hasFuel must be a JSON boolean.");
@@ -741,7 +741,7 @@ namespace ReactorSim.Browser
                     "reflective_faces") ||
                 faces.ValueKind != JsonValueKind.Array)
             {
-                diagnostic = PlaytestProtocolV2.Diagnostic(
+                diagnostic = PlaytestProtocol.Diagnostic(
                     "Browser.ConfigureCell.ReflectiveFaces.Invalid",
                     "reflectiveFaces",
                     "reflectiveFaces must be an array of face strings.");
@@ -754,7 +754,7 @@ namespace ReactorSim.Browser
                 if (faceValue.ValueKind != JsonValueKind.String ||
                     !TryParseTopologyFace(faceValue.GetString(), out TopologyFace face))
                 {
-                    diagnostic = PlaytestProtocolV2.Diagnostic(
+                    diagnostic = PlaytestProtocol.Diagnostic(
                         "Browser.ConfigureCell.ReflectiveFaces.Invalid",
                         "reflectiveFaces",
                         "Each reflective face must be one of north, east, south, west, end-a, or end-b.");
@@ -763,7 +763,7 @@ namespace ReactorSim.Browser
 
                 if (parsedFaces.Contains(face))
                 {
-                    diagnostic = PlaytestProtocolV2.Diagnostic(
+                    diagnostic = PlaytestProtocol.Diagnostic(
                         "Browser.ConfigureCell.ReflectiveFaces.Duplicate",
                         "reflectiveFaces",
                         "A reflective face may be listed only once.");
@@ -1025,7 +1025,7 @@ namespace ReactorSim.Browser
             }
 
             return BridgeCommandExecution.Failure(
-                PlaytestProtocolV2.Diagnostic(
+                PlaytestProtocol.Diagnostic(
                     result.DiagnosticCode,
                     "command",
                     result.DiagnosticMessage),
@@ -1052,7 +1052,7 @@ namespace ReactorSim.Browser
             string message)
         {
             return BridgeCommandExecution.Failure(
-                PlaytestProtocolV2.Diagnostic(code, path, message));
+                PlaytestProtocol.Diagnostic(code, path, message));
         }
 
         private static GameSessionSnapshot GetCurrentGameSnapshot(BridgeRuntime runtime)
@@ -1132,11 +1132,11 @@ namespace ReactorSim.Browser
             BridgeRuntime runtime)
         {
             PlaytestSnapshotDto snapshot = CreateSnapshot(runtime, 0.0);
-            BridgeDiagnosticDto diagnostic = PlaytestProtocolV2.Diagnostic(
+            BridgeDiagnosticDto diagnostic = PlaytestProtocol.Diagnostic(
                 "Browser.Dispatch.BaseSequence.Mismatch",
                 "baseSequence",
                 "The compact command baseSequence does not match the authoritative sequence; request a full snapshot before retrying.");
-            return PlaytestProtocolV2.Serialize(
+            return PlaytestProtocol.Serialize(
                 new PlaytestResponseDto
                 {
                     Operation = "dispatch",
@@ -1164,7 +1164,7 @@ namespace ReactorSim.Browser
             BridgeRuntime runtime)
         {
             PlaytestSnapshotDto snapshot = CreateSnapshot(runtime, 0.0);
-            return PlaytestProtocolV2.Serialize(
+            return PlaytestProtocol.Serialize(
                 new PlaytestResponseDto
                 {
                     Operation = operation,
@@ -1200,7 +1200,7 @@ namespace ReactorSim.Browser
                 string mode,
                 string initializationJson,
                 GameSession playSession,
-                FullCoreDiffusionDataPackV1? customPack, string? customPhysicsJson)
+                FullCoreDiffusionDataPack? customPack, string? customPhysicsJson)
             {
                 Mode = mode;
                 InitializationJson = initializationJson;
@@ -1212,7 +1212,7 @@ namespace ReactorSim.Browser
             }
 
             public string Mode { get; }
-            public FullCoreDiffusionDataPackV1? CustomPack { get; }
+            public FullCoreDiffusionDataPack? CustomPack { get; }
             public string? CustomPhysicsJson { get; }
             public string DataPackId => CustomPack?.Descriptor.DataPackVersion ?? DefaultDataPackId;
 
@@ -1226,7 +1226,7 @@ namespace ReactorSim.Browser
 
             public GameSessionSnapshot? LastGameSnapshot { get; set; }
 
-            public EquilibriumCoreProjectionV1? LastDetailedProjection { get; set; }
+            public EquilibriumCoreProjection? LastDetailedProjection { get; set; }
 
             public ReplayDigestChain Replay { get; }
 

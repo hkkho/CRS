@@ -8,20 +8,20 @@ namespace ReactorSim.Core
     /// <summary>Explicit Xe-135 component assigned to the poison-inclusive fuel curve.
     /// The authored reference follows a declared depletion history; it is not a
     /// measured isotope inventory. Dynamic coupling replaces this component.</summary>
-    public sealed class PracticeXenonReferenceV1
+    public sealed class PracticeXenonReference
     {
         public const string Identity = "burnup-included-xe135-reference-v1";
         public const string BasisId = "included-burnup-reference";
         private readonly double[] _burnup, _xenon;
-        internal PracticeXenonReferenceV1(double power, double[] burnup, double[] xenon)
+        internal PracticeXenonReference(double power, double[] burnup, double[] xenon)
         {
             ReferenceSpecificPowerWPerKgHm = power;
             _burnup = (double[])burnup.Clone(); _xenon = (double[])xenon.Clone();
             BurnupJPerKgHm = Array.AsReadOnly(_burnup);
             Xe135NumberDensityM3 = Array.AsReadOnly(_xenon);
-            ReferenceDigest = new Digest32(Phase5CanonicalBytesV1.HashBody(Identity, writer =>
+            ReferenceDigest = new Digest32(CanonicalStateEncoding.HashBody(Identity, writer =>
             {
-                Phase5CanonicalBytesV1.WriteDigest(writer, PracticeXenonDataV1.DataDigest);
+                CanonicalStateEncoding.WriteDigest(writer, PracticeXenonData.DataDigest);
                 writer.Write(power);
                 for (int n = 0; n < _burnup.Length; n++) { writer.Write(_burnup[n]); writer.Write(_xenon[n]); }
             }));

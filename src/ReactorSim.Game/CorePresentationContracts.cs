@@ -11,7 +11,7 @@ namespace ReactorSim.Game
     /// current practice path is backed by deterministic static k-eigenmode
     /// shape recomputation plus a bounded static liquid-zone RRS projection.
     /// The legacy scalar compensation property names remain available for
-    /// public v1 compatibility, but the live power amplitude is the operator
+    /// public API compatibility, but the live power amplitude is the operator
     /// equilibrium target rather than a transient response.
     /// </summary>
     public sealed class GamePhysicsPresentationSnapshot
@@ -614,7 +614,7 @@ namespace ReactorSim.Game
             double meanI135NumberDensityM3 = 0,
             double meanXe135NumberDensityM3 = 0)
         {
-            if (logicalZoneId >= PracticeLiquidZoneRrsIdentityV1.LogicalZoneCount)
+            if (logicalZoneId >= PracticeLiquidZoneRrsIdentity.LogicalZoneCount)
             {
                 throw new ArgumentOutOfRangeException(nameof(logicalZoneId));
             }
@@ -677,7 +677,7 @@ namespace ReactorSim.Game
     public sealed class GameRrsPresentationSnapshot
     {
         internal GameRrsPresentationSnapshot(
-            PracticeLiquidZoneRrsV1 state, PracticeXenonStateV1? xenon = null)
+            PracticeLiquidZoneRrs state, PracticeXenonState? xenon = null)
         {
             if (state == null)
             {
@@ -693,9 +693,9 @@ namespace ReactorSim.Game
                     iodine[zone] += xenon.Iodine[node]; xe[zone] += xenon.Xenon[node]; counts[zone]++;
                 }
             var zones = new List<GameRrsZonePresentationSnapshot>(
-                (int)PracticeLiquidZoneRrsIdentityV1.LogicalZoneCount);
+                (int)PracticeLiquidZoneRrsIdentity.LogicalZoneCount);
             for (uint zone = 0;
-                 zone < PracticeLiquidZoneRrsIdentityV1.LogicalZoneCount;
+                 zone < PracticeLiquidZoneRrsIdentity.LogicalZoneCount;
                  zone++)
             {
                 zones.Add(new GameRrsZonePresentationSnapshot(
@@ -720,7 +720,7 @@ namespace ReactorSim.Game
             OverlayDigestHex = state.AbsorptionOverlay.OverlayDigestHex;
             StateDigestHex = state.StateDigestHex;
             SimulationTimeSeconds = state.SimulationTimeSeconds;
-            NodeCount = checked((int)PracticeLiquidZoneRrsIdentityV1.NodeCount);
+            NodeCount = checked((int)PracticeLiquidZoneRrsIdentity.NodeCount);
             AverageFillFraction = state.AverageFillFraction;
             MinimumFillFraction = state.MinimumFillFraction;
             MaximumFillFraction = state.MaximumFillFraction;
@@ -1087,7 +1087,7 @@ namespace ReactorSim.Game
 
         public static PracticeCoreGridPosition GetPosition(uint channelIndex)
         {
-            Candu6GridPositionV1 position = Candu6CoreTopologyFactoryV1.GetPosition(channelIndex);
+            Candu6GridPosition position = Candu6CoreTopologyFactory.GetPosition(channelIndex);
             return new PracticeCoreGridPosition(position.Column, position.DisplayRow);
         }
 
@@ -1096,7 +1096,7 @@ namespace ReactorSim.Game
             int row,
             out uint channelIndex)
         {
-            return Candu6CoreTopologyFactoryV1.TryGetChannelIndex(
+            return Candu6CoreTopologyFactory.TryGetChannelIndex(
                 column,
                 row,
                 out channelIndex);
@@ -1104,12 +1104,12 @@ namespace ReactorSim.Game
 
         public static int GetRowLength(int row)
         {
-            return Candu6CoreTopologyFactoryV1.GetRowLength(row);
+            return Candu6CoreTopologyFactory.GetRowLength(row);
         }
 
         public static FlowDirection GetFlowDirection(PracticeCoreGridPosition position)
         {
-            return Candu6CoreTopologyFactoryV1.GetFlowDirection(
+            return Candu6CoreTopologyFactory.GetFlowDirection(
                 position.Column,
                 position.Row);
         }

@@ -24,7 +24,7 @@ namespace ReactorSim.Core
             "unit-volume-speed-integral-v1";
         public const string EnergyGroupOrderIdentity = "fast|thermal";
 
-        public static ContractValidationResult<SpatialAdjointSolveResultV1> TrySolve(
+        public static ContractValidationResult<SpatialAdjointSolveResult> TrySolve(
             SpatialStencil stencil,
             SpatialCoefficientSet coefficients,
             SpatialLinearSolvePolicy linearSolvePolicy,
@@ -42,7 +42,7 @@ namespace ReactorSim.Core
                 CanonicalEnergyGroupOrder);
         }
 
-        public static ContractValidationResult<SpatialAdjointSolveResultV1> TrySolve(
+        public static ContractValidationResult<SpatialAdjointSolveResult> TrySolve(
             SpatialStencil stencil,
             SpatialCoefficientSet coefficients,
             SpatialLinearSolvePolicy linearSolvePolicy,
@@ -66,6 +66,10 @@ namespace ReactorSim.Core
                     "coefficients",
                     "An adjoint solve requires validated spatial coefficients.");
             }
+
+            if (coefficients.Circular != null)
+                return Invalid("SpatialAdjointSolve.Reflector.Unsupported", "coefficients",
+                    "The circular moderator response is only available for offline forward solves.");
 
             if (!ReferenceEquals(stencil, coefficients.Stencil))
             {
@@ -216,6 +220,10 @@ namespace ReactorSim.Core
                     return Invalid(sourceDiagnostic);
                 }
 
+                // Raw adjoint iterates carry the eigenvalue scale until Normalize.
+                for (int n = 0; n < nodeCount; n++)
+                    sourceGroup2[n] += currentEigenvalue * coefficients.Nodes[n].UpscatterGroup2To1PerM * currentGroup1[n];
+
                 if (!TrySolveLinear(
                         stencil,
                         operatorResult.Value,
@@ -358,8 +366,8 @@ namespace ReactorSim.Core
                     residualRelative <= convergencePolicy.ResidualTolerance &&
                     sourceShapeChange <= convergencePolicy.SourceShapeTolerance)
                 {
-                    return ContractValidationResult<SpatialAdjointSolveResultV1>.Valid(
-                        new SpatialAdjointSolveResultV1(
+                    return ContractValidationResult<SpatialAdjointSolveResult>.Valid(
+                        new SpatialAdjointSolveResult(
                             stencil,
                             CanonicalEnergyGroupOrder,
                             groupVelocitiesMPerSecond,
@@ -596,7 +604,8 @@ namespace ReactorSim.Core
                     node.NuFissionGroup1PerM * fissionImportance * inverseEigenvalue +
                     node.DownscatterGroup1To2PerM * group2Importance[nodeIndex];
                 double group2Right =
-                    node.NuFissionGroup2PerM * fissionImportance * inverseEigenvalue;
+                    node.NuFissionGroup2PerM * fissionImportance * inverseEigenvalue +
+                    node.UpscatterGroup2To1PerM * group1Importance[nodeIndex];
                 double group1Difference = leftGroup1[nodeIndex] - group1Right;
                 double group2Difference = leftGroup2[nodeIndex] - group2Right;
                 double group1Scale = Math.Abs(leftGroup1[nodeIndex]) + Math.Abs(group1Right);
@@ -779,7 +788,7 @@ namespace ReactorSim.Core
                 SpatialNodeCoefficients node = coefficients.Nodes[nodeIndex];
                 double removal = group == SpatialEnergyGroup.Group1
                     ? node.AbsorptionGroup1PerM + node.DownscatterGroup1To2PerM
-                    : node.AbsorptionGroup2PerM;
+                    : node.AbsorptionGroup2PerM + node.UpscatterGroup2To1PerM;
                 double conductanceSum = 0.0;
                 foreach (SpatialNeighborTerm neighbor in stencilNode.NeighborTerms)
                 {
@@ -883,21 +892,21 @@ namespace ReactorSim.Core
                 : "unavailable";
         }
 
-        private static ContractValidationResult<SpatialAdjointSolveResultV1> Invalid(
+        private static ContractValidationResult<SpatialAdjointSolveResult> Invalid(
             ContractDiagnostic diagnostic)
         {
-            return ContractValidationResult<SpatialAdjointSolveResultV1>.Invalid(
+            return ContractValidationResult<SpatialAdjointSolveResult>.Invalid(
                 diagnostic.Code,
                 diagnostic.Path,
                 diagnostic.Message);
         }
 
-        private static ContractValidationResult<SpatialAdjointSolveResultV1> Invalid(
+        private static ContractValidationResult<SpatialAdjointSolveResult> Invalid(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<SpatialAdjointSolveResultV1>.Invalid(
+            return ContractValidationResult<SpatialAdjointSolveResult>.Invalid(
                 code,
                 path,
                 message);
@@ -909,7 +918,7 @@ namespace ReactorSim.Core
     /// eigen solve.  The arrays are kept separate from the full-core binding
     /// so the numerical contract can be tested on a controlled fixture.
     /// </summary>
-    public sealed class SpatialAdjointSolveResultV1
+    public sealed class SpatialAdjointSolveResult
     {
         private readonly ReadOnlyCollection<string> _energyGroupOrder;
         private readonly ReadOnlyCollection<double> _groupVelocitiesMPerSecond;
@@ -919,7 +928,7 @@ namespace ReactorSim.Core
         private readonly string _solverIdentity;
         private readonly string _normalizationIdentity;
 
-        internal SpatialAdjointSolveResultV1(
+        internal SpatialAdjointSolveResult(
             SpatialStencil stencil,
             IEnumerable<string> energyGroupOrder,
             IEnumerable<double> groupVelocitiesMPerSecond,
@@ -1018,7 +1027,7 @@ namespace ReactorSim.Core
     /// bundle state.  It is immutable and carries a digest over all metadata,
     /// diagnostics, and canonical node-order values.
     /// </summary>
-    public sealed class FullCoreAdjointImportanceV1
+    public sealed class FullCoreAdjointImportance
     {
         public const uint CurrentSchemaVersion = 1;
         public const string SchemaId = "candu6-two-group-reference-adjoint-v1";
@@ -1029,13 +1038,13 @@ namespace ReactorSim.Core
         private readonly string _energyGroupOrderIdentity;
         private readonly string _normalizationIdentity;
 
-        private FullCoreAdjointImportanceV1(
-            FullCoreDiffusionDataPackV1 diffusionDataPack,
-            IqsKineticsDataPackV1 kineticsDataPack,
+        private FullCoreAdjointImportance(
+            FullCoreDiffusionDataPack diffusionDataPack,
+            IqsKineticsDataPack kineticsDataPack,
             CoreTopology topology,
             SpatialStencil stencil,
             Digest32 referenceStateDigest,
-            SpatialAdjointSolveResultV1 solve,
+            SpatialAdjointSolveResult solve,
             Digest32 digest)
         {
             DiffusionDataPack = diffusionDataPack;
@@ -1062,9 +1071,9 @@ namespace ReactorSim.Core
             Digest = digest;
         }
 
-        public FullCoreDiffusionDataPackV1 DiffusionDataPack { get; }
+        public FullCoreDiffusionDataPack DiffusionDataPack { get; }
 
-        public IqsKineticsDataPackV1 KineticsDataPack { get; }
+        public IqsKineticsDataPack KineticsDataPack { get; }
 
         public CoreTopology Topology { get; }
 
@@ -1189,13 +1198,13 @@ namespace ReactorSim.Core
             get { return ToHex(Digest); }
         }
 
-        public static ContractValidationResult<FullCoreAdjointImportanceV1> TryCreate(
-            FullCoreDiffusionDataPackV1 diffusionDataPack,
-            IqsKineticsDataPackV1 kineticsDataPack,
+        public static ContractValidationResult<FullCoreAdjointImportance> TryCreate(
+            FullCoreDiffusionDataPack diffusionDataPack,
+            IqsKineticsDataPack kineticsDataPack,
             CoreTopology topology,
             SpatialStencil stencil,
             Digest32 referenceStateDigest,
-            SpatialAdjointSolveResultV1 solve,
+            SpatialAdjointSolveResult solve,
             Digest32? expectedDigest = null)
         {
             if (diffusionDataPack == null)
@@ -1278,8 +1287,8 @@ namespace ReactorSim.Core
             }
 
             Digest32 canonicalTopologyDigest = new Digest32(
-                Phase5CanonicalBytesV1.Sha256(
-                    Encoding.UTF8.GetBytes(Candu6CoreTopologyFactoryV1.GetTopologyIdentity())));
+                CanonicalStateEncoding.Sha256(
+                    Encoding.UTF8.GetBytes(Candu6CoreTopologyFactory.GetTopologyIdentity())));
             if (!canonicalTopologyDigest.Equals(
                     new Digest32(diffusionDataPack.Descriptor.TopologyDigest.ToArray())))
             {
@@ -1299,10 +1308,10 @@ namespace ReactorSim.Core
 
             if (!string.Equals(
                     diffusionDataPack.Descriptor.TopologySchemaId,
-                    Candu6CoreTopologyFactoryV1.TopologySchemaId,
+                    Candu6CoreTopologyFactory.TopologySchemaId,
                     StringComparison.Ordinal) ||
-                topology.ChannelCount != Candu6CoreTopologyFactoryV1.ChannelCount ||
-                topology.BundlePositionCount != Candu6CoreTopologyFactoryV1.BundlePositionCount ||
+                topology.ChannelCount != Candu6CoreTopologyFactory.ChannelCount ||
+                topology.BundlePositionCount != Candu6CoreTopologyFactory.BundlePositionCount ||
                 stencil.NodeCount != topology.SlotCount ||
                 solve.Stencil == null ||
                 !ReferenceEquals(solve.Stencil, stencil))
@@ -1425,8 +1434,8 @@ namespace ReactorSim.Core
                     "The supplied reference adjoint digest does not match its canonical metadata and field values.");
             }
 
-            return ContractValidationResult<FullCoreAdjointImportanceV1>.Valid(
-                new FullCoreAdjointImportanceV1(
+            return ContractValidationResult<FullCoreAdjointImportance>.Valid(
+                new FullCoreAdjointImportance(
                     diffusionDataPack,
                     kineticsDataPack,
                     topology,
@@ -1458,29 +1467,29 @@ namespace ReactorSim.Core
         }
 
         internal static Digest32 ComputeReferenceStateDigest(
-            FullCoreDiffusionDataPackV1 diffusionDataPack,
+            FullCoreDiffusionDataPack diffusionDataPack,
             BundleInventory inventory)
         {
-            byte[] bytes = Phase5CanonicalBytesV1.HashBody(
+            byte[] bytes = CanonicalStateEncoding.HashBody(
                 "full-core-reference-state-v1",
                 writer =>
                 {
-                    Phase5CanonicalBytesV1.WriteString(
+                    CanonicalStateEncoding.WriteString(
                         writer,
                         diffusionDataPack.Descriptor.DataPackVersion);
-                    Phase5CanonicalBytesV1.WriteDigest(
+                    CanonicalStateEncoding.WriteDigest(
                         writer,
                         new Digest32(diffusionDataPack.Descriptor.ContentDigest.ToArray()));
-                    Phase5CanonicalBytesV1.WriteString(
+                    CanonicalStateEncoding.WriteString(
                         writer,
                         diffusionDataPack.Descriptor.TopologySchemaId);
-                    Phase5CanonicalBytesV1.WriteUInt32(
+                    CanonicalStateEncoding.WriteUInt32(
                         writer,
                         diffusionDataPack.Descriptor.ChannelCount);
-                    Phase5CanonicalBytesV1.WriteUInt32(
+                    CanonicalStateEncoding.WriteUInt32(
                         writer,
                         diffusionDataPack.Descriptor.BundlePositionCount);
-                    Phase5CanonicalBytesV1.WriteUInt32(
+                    CanonicalStateEncoding.WriteUInt32(
                         writer,
                         checked((uint)inventory.SlotCount));
                     for (int slotIndex = 0; slotIndex < inventory.Slots.Count; slotIndex++)
@@ -1492,77 +1501,77 @@ namespace ReactorSim.Core
                             continue;
                         }
 
-                        Phase5CanonicalBytesV1.WriteStableId(writer, bundle.BundleId);
-                        Phase5CanonicalBytesV1.WriteUInt32(writer, bundle.ChannelId.Value);
-                        Phase5CanonicalBytesV1.WriteUInt32(writer, bundle.Position.Value);
-                        Phase5CanonicalBytesV1.WriteString(writer, bundle.MaterialVariantId.Value);
-                        Phase5CanonicalBytesV1.WriteDouble(writer, bundle.InitialBurnupJPerKgHm);
-                        Phase5CanonicalBytesV1.WriteDouble(writer, bundle.CumulativeFissionEnergyJ);
-                        Phase5CanonicalBytesV1.WriteDouble(writer, bundle.HeavyMetalMassKg);
-                        Phase5CanonicalBytesV1.WriteDouble(writer, bundle.InsertedAtSeconds);
+                        CanonicalStateEncoding.WriteStableId(writer, bundle.BundleId);
+                        CanonicalStateEncoding.WriteUInt32(writer, bundle.ChannelId.Value);
+                        CanonicalStateEncoding.WriteUInt32(writer, bundle.Position.Value);
+                        CanonicalStateEncoding.WriteString(writer, bundle.MaterialVariantId.Value);
+                        CanonicalStateEncoding.WriteDouble(writer, bundle.InitialBurnupJPerKgHm);
+                        CanonicalStateEncoding.WriteDouble(writer, bundle.CumulativeFissionEnergyJ);
+                        CanonicalStateEncoding.WriteDouble(writer, bundle.HeavyMetalMassKg);
+                        CanonicalStateEncoding.WriteDouble(writer, bundle.InsertedAtSeconds);
                     }
                 });
             return new Digest32(bytes);
         }
 
         private static Digest32 ComputeDigest(
-            FullCoreDiffusionDataPackV1 diffusionDataPack,
-            IqsKineticsDataPackV1 kineticsDataPack,
+            FullCoreDiffusionDataPack diffusionDataPack,
+            IqsKineticsDataPack kineticsDataPack,
             CoreTopology topology,
             Digest32 referenceStateDigest,
-            SpatialAdjointSolveResultV1 solve)
+            SpatialAdjointSolveResult solve)
         {
-            byte[] digestBytes = Phase5CanonicalBytesV1.HashBody(
+            byte[] digestBytes = CanonicalStateEncoding.HashBody(
                 SchemaId,
                 writer =>
                 {
-                    Phase5CanonicalBytesV1.WriteUInt32(writer, CurrentSchemaVersion);
-                    Phase5CanonicalBytesV1.WriteString(
+                    CanonicalStateEncoding.WriteUInt32(writer, CurrentSchemaVersion);
+                    CanonicalStateEncoding.WriteString(
                         writer,
                         diffusionDataPack.Descriptor.TopologySchemaId);
-                    Phase5CanonicalBytesV1.WriteUInt32(writer, topology.ChannelCount);
-                    Phase5CanonicalBytesV1.WriteUInt32(writer, topology.BundlePositionCount);
-                    Phase5CanonicalBytesV1.WriteDigest(
+                    CanonicalStateEncoding.WriteUInt32(writer, topology.ChannelCount);
+                    CanonicalStateEncoding.WriteUInt32(writer, topology.BundlePositionCount);
+                    CanonicalStateEncoding.WriteDigest(
                         writer,
                         new Digest32(diffusionDataPack.Descriptor.TopologyDigest.ToArray()));
-                    Phase5CanonicalBytesV1.WriteDigest(
+                    CanonicalStateEncoding.WriteDigest(
                         writer,
                         new Digest32(diffusionDataPack.Descriptor.ContentDigest.ToArray()));
-                    Phase5CanonicalBytesV1.WriteDigest(
+                    CanonicalStateEncoding.WriteDigest(
                         writer,
                         kineticsDataPack.TopologyDigest);
-                    Phase5CanonicalBytesV1.WriteDigest(writer, kineticsDataPack.ContentDigest);
-                    Phase5CanonicalBytesV1.WriteString(
+                    CanonicalStateEncoding.WriteDigest(writer, kineticsDataPack.ContentDigest);
+                    CanonicalStateEncoding.WriteString(
                         writer,
                         diffusionDataPack.Descriptor.DataPackVersion);
-                    Phase5CanonicalBytesV1.WriteString(writer, kineticsDataPack.DataPackVersion);
-                    Phase5CanonicalBytesV1.WriteString(writer, SpatialAdjointEigenSolve.SolverIdentity);
-                    Phase5CanonicalBytesV1.WriteString(writer, SpatialAdjointEigenSolve.NormalizationIdentity);
-                    Phase5CanonicalBytesV1.WriteString(writer, SpatialAdjointEigenSolve.EnergyGroupOrderIdentity);
-                    Phase5CanonicalBytesV1.WriteDigest(writer, referenceStateDigest);
-                    Phase5CanonicalBytesV1.WriteDouble(writer, solve.Eigenvalue);
-                    Phase5CanonicalBytesV1.WriteDouble(writer, solve.NormalizationValue);
-                    Phase5CanonicalBytesV1.WriteUInt32(writer, checked((uint)solve.IterationCount));
-                    Phase5CanonicalBytesV1.WriteDouble(writer, solve.EigenvalueChangeAbsolute);
-                    Phase5CanonicalBytesV1.WriteDouble(writer, solve.EigenvalueChangeRelative);
-                    Phase5CanonicalBytesV1.WriteDouble(writer, solve.ResidualAbsoluteInfinity);
-                    Phase5CanonicalBytesV1.WriteDouble(writer, solve.ResidualRelativeInfinity);
-                    Phase5CanonicalBytesV1.WriteDouble(writer, solve.SourceShapeChangeInfinity);
+                    CanonicalStateEncoding.WriteString(writer, kineticsDataPack.DataPackVersion);
+                    CanonicalStateEncoding.WriteString(writer, SpatialAdjointEigenSolve.SolverIdentity);
+                    CanonicalStateEncoding.WriteString(writer, SpatialAdjointEigenSolve.NormalizationIdentity);
+                    CanonicalStateEncoding.WriteString(writer, SpatialAdjointEigenSolve.EnergyGroupOrderIdentity);
+                    CanonicalStateEncoding.WriteDigest(writer, referenceStateDigest);
+                    CanonicalStateEncoding.WriteDouble(writer, solve.Eigenvalue);
+                    CanonicalStateEncoding.WriteDouble(writer, solve.NormalizationValue);
+                    CanonicalStateEncoding.WriteUInt32(writer, checked((uint)solve.IterationCount));
+                    CanonicalStateEncoding.WriteDouble(writer, solve.EigenvalueChangeAbsolute);
+                    CanonicalStateEncoding.WriteDouble(writer, solve.EigenvalueChangeRelative);
+                    CanonicalStateEncoding.WriteDouble(writer, solve.ResidualAbsoluteInfinity);
+                    CanonicalStateEncoding.WriteDouble(writer, solve.ResidualRelativeInfinity);
+                    CanonicalStateEncoding.WriteDouble(writer, solve.SourceShapeChangeInfinity);
                     for (int group = 0; group < solve.EnergyGroupOrder.Count; group++)
                     {
-                        Phase5CanonicalBytesV1.WriteString(writer, solve.EnergyGroupOrder[group]);
-                        Phase5CanonicalBytesV1.WriteDouble(
+                        CanonicalStateEncoding.WriteString(writer, solve.EnergyGroupOrder[group]);
+                        CanonicalStateEncoding.WriteDouble(
                             writer,
                             solve.GroupVelocitiesMPerSecond[group]);
                     }
 
-                    Phase5CanonicalBytesV1.WriteUInt32(writer, checked((uint)solve.NodeCount));
+                    CanonicalStateEncoding.WriteUInt32(writer, checked((uint)solve.NodeCount));
                     for (int nodeIndex = 0; nodeIndex < solve.NodeCount; nodeIndex++)
                     {
-                        Phase5CanonicalBytesV1.WriteDouble(
+                        CanonicalStateEncoding.WriteDouble(
                             writer,
                             solve.Group1Importance[nodeIndex]);
-                        Phase5CanonicalBytesV1.WriteDouble(
+                        CanonicalStateEncoding.WriteDouble(
                             writer,
                             solve.Group2Importance[nodeIndex]);
                     }
@@ -1615,18 +1624,18 @@ namespace ReactorSim.Core
             return builder.ToString();
         }
 
-        private static ContractValidationResult<FullCoreAdjointImportanceV1> Invalid(
+        private static ContractValidationResult<FullCoreAdjointImportance> Invalid(
             ContractDiagnostic diagnostic)
         {
             return Invalid(diagnostic.Code, diagnostic.Path, diagnostic.Message);
         }
 
-        private static ContractValidationResult<FullCoreAdjointImportanceV1> Invalid(
+        private static ContractValidationResult<FullCoreAdjointImportance> Invalid(
             string code,
             string path,
             string message)
         {
-            return ContractValidationResult<FullCoreAdjointImportanceV1>.Invalid(
+            return ContractValidationResult<FullCoreAdjointImportance>.Invalid(
                 code,
                 path,
                 message);

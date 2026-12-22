@@ -53,7 +53,7 @@ try {
   check(axialPowers.length === 12, 'Selected channel lost its twelve bundle power readings.');
   const peak = Math.max(...axialPowers);
   check(axialPowers[0] < peak * .3 && axialPowers[11] < peak * .3,
-    'Axial end powers do not show the v8 zero-incoming-current boundary response.');
+    'Axial end powers do not show the zero-incoming-current boundary response.');
   check((await page.locator('.game-update').textContent()).includes('Axial incoming current = 0'), 'Loaded physics version is missing.');
   await studio.locator('[data-axial="power"]').screenshot({ path: `${capture}/axial-power.png` });
   for (const tab of ['power', 'zones', 'reactivity']) {
@@ -64,8 +64,8 @@ try {
       low: Number(svg.dataset.yMin), high: Number(svg.dataset.yMax), limits: [...svg.querySelectorAll('[data-chart-limit]')].map(label => label.textContent) })));
     if (tab === 'power') {
       check(ranges[tab][0].low > 5 && ranges[tab][0].high < 7.5,
-        `Channel trend did not zoom to ordinary v9 power: ${JSON.stringify(ranges[tab][0])}`);
-      check(ranges[tab][1].low >= 700 && ranges[tab][1].high <= 900, 'Bundle trend did not zoom to ordinary v9 power.');
+        `Channel trend did not zoom to ordinary channel power: ${JSON.stringify(ranges[tab][0])}`);
+      check(ranges[tab][1].low >= 700 && ranges[tab][1].high <= 900, 'Bundle trend did not zoom to ordinary bundle power.');
       check(ranges[tab][0].limits[0].includes('7.10 MW thermal'), 'Channel limit disappeared from the graph.');
     }
     if (tab === 'zones') check(ranges[tab][0].low <= 45 && ranges[tab][0].high >= 55 && ranges[tab][0].high - ranges[tab][0].low < 35, `Zone graph lost its useful benchmark view: ${JSON.stringify(ranges[tab][0])}`);

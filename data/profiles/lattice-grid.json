@@ -1,0 +1,17 @@
+{
+  "format": "crs-physics-profile",
+  "version": 1,
+  "model": "candu6-two-group-full-core-diffusion-v1",
+  "basePack": "candu6-two-group-diffusion-v1-xenon-v11-bundle-mass-v12",
+  "units": "SI-v1",
+  "parameters": {
+    "practice": {
+      "grid_fuel_double_k": 965.2,
+      "grid_density_zero": 1.004,
+      "grid_density_double": 0.996,
+      "moderator_poison_per_m": 0.00001,
+      "left_rod_fraction": 0.25,
+      "right_rod_fraction": 0.125
+    }
+  }
+}

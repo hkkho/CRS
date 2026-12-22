@@ -27,7 +27,7 @@ namespace ReactorSim.Game
             IsEndless = horizon == 0;
             UnlimitedFreshFuel = unlimitedFreshFuel;
             RemainingSeconds = Math.Max(0.0, horizon - time);
-            FuelBudget = unlimitedFreshFuel ? 0 : ReactorSim.Core.SyntheticGameCoreStateV1.DefaultFreshBundleCount;
+            FuelBudget = unlimitedFreshFuel ? 0 : ReactorSim.Core.SyntheticGameCoreState.DefaultFreshBundleCount;
             FuelConsumed = fuelConsumed;
             UsefulBundlesDischarged = usefulDischarged;
             UsefulBundlesRequired = goal.UsefulBundles;

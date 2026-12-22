@@ -142,7 +142,7 @@ namespace ReactorSim.Core
 
     /// <summary>
     /// Explicit spatial node identity. It is the only legal node key for the
-    /// Phase 3 inventory and later approved spatial work.
+    /// inventory and spatial calculations.
     /// </summary>
     public readonly struct NodeKey : IEquatable<NodeKey>, IComparable<NodeKey>
     {

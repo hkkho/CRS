@@ -14,10 +14,10 @@ public sealed class PracticeXenonTests
     public void FrozenSourceEquilibriumIsPreserved(double seconds)
     {
         const double f = 1e17, flux = 2e18;
-        double i = PracticeXenonDataV1.GammaI * f / PracticeXenonDataV1.LambdaI;
-        double x = (PracticeXenonDataV1.GammaI + PracticeXenonDataV1.GammaXe) * f /
-            (PracticeXenonDataV1.LambdaXe + PracticeXenonDataV1.SigmaGroup2M2 * flux);
-        var actual = PracticeXenonDataV1.Advance(i, x, f, 0, flux, seconds);
+        double i = PracticeXenonData.GammaI * f / PracticeXenonData.LambdaI;
+        double x = (PracticeXenonData.GammaI + PracticeXenonData.GammaXe) * f /
+            (PracticeXenonData.LambdaXe + PracticeXenonData.SigmaGroup2M2 * flux);
+        var actual = PracticeXenonData.Advance(i, x, f, 0, flux, seconds);
         Assert.InRange(Math.Abs(actual.Iodine / i - 1), 0, 1e-12);
         Assert.InRange(Math.Abs(actual.Xenon / x - 1), 0, 1e-12);
     }
@@ -29,10 +29,10 @@ public sealed class PracticeXenonTests
     public void LongStepMatchesPartitionedAnalyticSteps(double flux)
     {
         const double duration = 86400, f = 1e17;
-        var whole = PracticeXenonDataV1.Advance(1e21, 3e20, f, 0, flux, duration);
+        var whole = PracticeXenonData.Advance(1e21, 3e20, f, 0, flux, duration);
         (double Iodine, double Xenon) split = (1e21, 3e20);
         for (int n = 0; n < 1000; n++)
-            split = PracticeXenonDataV1.Advance(split.Iodine, split.Xenon, f, 0, flux, duration / 1000);
+            split = PracticeXenonData.Advance(split.Iodine, split.Xenon, f, 0, flux, duration / 1000);
         Assert.InRange(Math.Abs(split.Iodine / whole.Iodine - 1), 0, 1e-10);
         Assert.InRange(Math.Abs(split.Xenon / whole.Xenon - 1), 0, 1e-10);
     }
@@ -40,10 +40,10 @@ public sealed class PracticeXenonTests
     [Fact]
     public void EqualRemovalRatesMatchTheBatemanLimit()
     {
-        double flux = (PracticeXenonDataV1.LambdaI - PracticeXenonDataV1.LambdaXe) / PracticeXenonDataV1.SigmaGroup2M2;
+        double flux = (PracticeXenonData.LambdaI - PracticeXenonData.LambdaXe) / PracticeXenonData.SigmaGroup2M2;
         const double i = 1e21, x = 3e20, dt = 1800;
-        var result = PracticeXenonDataV1.Advance(i, x, 0, 0, flux, dt);
-        double expected = Math.Exp(-PracticeXenonDataV1.LambdaI * dt) * (x + PracticeXenonDataV1.LambdaI * i * dt);
+        var result = PracticeXenonData.Advance(i, x, 0, 0, flux, dt);
+        double expected = Math.Exp(-PracticeXenonData.LambdaI * dt) * (x + PracticeXenonData.LambdaI * i * dt);
         Assert.InRange(Math.Abs(result.Xenon / expected - 1), 0, 1e-12);
     }
 
@@ -51,11 +51,11 @@ public sealed class PracticeXenonTests
     public void PowerReductionInitiallyBuildsXenonThenApproachesLowerEquilibrium()
     {
         const double f = 1e17, flux = 2e18;
-        double i = PracticeXenonDataV1.GammaI * f / PracticeXenonDataV1.LambdaI;
-        double x = (PracticeXenonDataV1.GammaI + PracticeXenonDataV1.GammaXe) * f /
-            (PracticeXenonDataV1.LambdaXe + PracticeXenonDataV1.SigmaGroup2M2 * flux);
-        var early = PracticeXenonDataV1.Advance(i, x, .8 * f, 0, .8 * flux, 1800);
-        var late = PracticeXenonDataV1.Advance(i, x, .8 * f, 0, .8 * flux, 86400);
+        double i = PracticeXenonData.GammaI * f / PracticeXenonData.LambdaI;
+        double x = (PracticeXenonData.GammaI + PracticeXenonData.GammaXe) * f /
+            (PracticeXenonData.LambdaXe + PracticeXenonData.SigmaGroup2M2 * flux);
+        var early = PracticeXenonData.Advance(i, x, .8 * f, 0, .8 * flux, 1800);
+        var late = PracticeXenonData.Advance(i, x, .8 * f, 0, .8 * flux, 86400);
         Assert.True(early.Iodine < i);
         Assert.True(early.Xenon > x);
         Assert.True(late.Xenon < x);
@@ -66,11 +66,11 @@ public sealed class PracticeXenonTests
     {
         const double f = 1e17, flux = 2e18, dt = 1800;
         (double I, double X) state = (1e21, 3e20);
-        var actual = PracticeXenonDataV1.Advance(state.I, state.X, f, 0, flux, dt);
+        var actual = PracticeXenonData.Advance(state.I, state.X, f, 0, flux, dt);
         (double I, double X) Rate((double I, double X) y) =>
-            (PracticeXenonDataV1.GammaI * f - PracticeXenonDataV1.LambdaI * y.I,
-             PracticeXenonDataV1.GammaXe * f + PracticeXenonDataV1.LambdaI * y.I -
-             (PracticeXenonDataV1.LambdaXe + PracticeXenonDataV1.SigmaGroup2M2 * flux) * y.X);
+            (PracticeXenonData.GammaI * f - PracticeXenonData.LambdaI * y.I,
+             PracticeXenonData.GammaXe * f + PracticeXenonData.LambdaI * y.I -
+             (PracticeXenonData.LambdaXe + PracticeXenonData.SigmaGroup2M2 * flux) * y.X);
         for (int n = 0; n < 1800; n++)
         {
             var a = Rate(state); var b = Rate((state.I + a.I / 2, state.X + a.X / 2));
@@ -88,5 +88,5 @@ public sealed class PracticeXenonTests
     [InlineData(double.NaN)]
     [InlineData(double.PositiveInfinity)]
     public void InvalidInputsAreRejected(double seconds) =>
-        Assert.Throws<ArgumentOutOfRangeException>(() => PracticeXenonDataV1.Advance(0, 0, 0, 0, 0, seconds));
+        Assert.Throws<ArgumentOutOfRangeException>(() => PracticeXenonData.Advance(0, 0, 0, 0, 0, seconds));
 }
