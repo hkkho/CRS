@@ -1,4 +1,3 @@
-using System.Linq;
 using ReactorSim.Core;
 using ReactorSim.Game;
 using Xunit;
@@ -10,16 +9,24 @@ public sealed class GameplayBalanceTests
     [Fact]
     public void OperatingPointsIntegrateSeparatelyFromRefuellingScore()
     {
-        const ulong seed = 1002;
+        // This channel stays within the operating limits for all five shifts.
+        const ulong seed = 1001;
+        const uint channel = 75;
         var idle = PracticeGameSessionFactory.Create(seed);
         var useful = PracticeGameSessionFactory.Create(seed);
         var waste = PracticeGameSessionFactory.Create(seed);
-        uint channel = useful.Snapshot.Core.Channels.OrderByDescending(c => c.AverageBurnupMwDayPerKg).First().ChannelIndex;
         string productive = useful.Snapshot.Core.GetChannel(channel).FlowDirection == FlowDirection.EndAtoEndB
             ? "toward-end-b" : "toward-end-a";
-        Assert.True(useful.RefuelChannel(channel, productive, 8, "NAT-U-SYNTHETIC").Accepted);
+        void Refuel(GameSession session)
+        {
+            var result = session.RefuelChannel(channel, productive, 8, "NAT-U-SYNTHETIC");
+            Assert.True(result.Accepted, result.DiagnosticMessage);
+            Assert.False(result.Snapshot.IsGameOver, result.Snapshot.GameOverReason);
+        }
+
+        Refuel(useful);
         for (int move = 0; move < 5; move++)
-            Assert.True(waste.RefuelChannel(channel, productive, 8, "NAT-U-SYNTHETIC").Accepted);
+            Refuel(waste);
         foreach (var session in new[] { idle, useful, waste })
         {
             double expected = 0;
