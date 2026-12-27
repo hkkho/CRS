@@ -65,6 +65,15 @@ namespace ReactorSim.Game
             return session;
         }
 
+        public static GameSession CreateSingleOrderPlaytest(ulong seed, bool threeHour,
+            FullCoreDiffusionDataPack? customPack = null)
+        {
+            var session = CreateBrowserPlaytest(seed, ShiftProgress.PracticeId, dailyTurns: false,
+                demo: customPack != null, customPack: customPack);
+            session.UseSingleOrder(threeHour);
+            return session;
+        }
+
         /// <summary>Retained bounded configuration for offline comparisons and scenario fixtures.</summary>
         public static GameSession CreateBoundedBrowserPlaytest(ulong seed = 1001, bool challenge = false)
         {
@@ -127,12 +136,14 @@ namespace ReactorSim.Game
             var calibration = dataPack.UsesReferenceLattice
                 ? PracticeBurnupCalibration.ForProfile(fullCoreModel, referencePowerWatts) : null;
             var customReference = customPack == null ? null :
-                calibration?.Reference ?? PracticeChannelPowerReference.Create(dataPack, referencePowerWatts);
+                calibration?.Reference ?? PracticeChannelPowerReference.ForModel(fullCoreModel, referencePowerWatts);
             if (customReference != null && customReference.ChannelPowerWatts.Any(watts =>
                 watts <= 0 || double.IsNaN(watts) || double.IsInfinity(watts)))
                 throw new InvalidOperationException("The custom ripple reference requires positive finite power in every channel.");
-            SyntheticGameCoreState coreState = calibration?.Snapshot(seed) ?? SyntheticGameCoreState.CreateAgedPractice(seed);
+            SyntheticGameCoreState coreState = calibration?.Snapshot(seed) ?? SyntheticGameCoreState.CreateAgedPractice(seed, layout: dataPack.Layout);
             if (calibration != null) fullCoreModel = calibration.Bind(fullCoreModel);
+            if (customPack != null)
+                rrsMapping = rrsMapping.Calibrate(fullCoreModel, referencePowerWatts, calibration);
             if (unlimitedFreshFuel) coreState = coreState.WithUnlimitedFreshFuel();
             EquilibriumCoreSolver equilibriumSolver = Require(
                 EquilibriumCoreSolver.TryCreate(

@@ -24,7 +24,7 @@ launcher.innerHTML = `${lakeshore()}<section class="title-screen">
   <div class="station-brand"><i class="station-symbol" aria-hidden="true"></i> CRS <span>Reactor strategy</span></div>
   <div class="title-menu">
     <h1 aria-label="Candu Refuelling Simulator (CRS)">Candu <span>Refuelling Simulator</span></h1>
-    <p class="title-intro">Keep the core in balance. Choose which channels to refuel as power shifts across the reactor.</p>
+    <p class="title-intro">Keep the core in balance. Every 3 simulated hours, refuel one channel or wait.</p>
     <div class="launcher-actions">
       <button data-action="demo" class="workspace-primary">${keyIcon("start")}Start game</button>
       <button data-action="resume" hidden>${keyIcon("retry")}Resume saved run</button>
@@ -43,10 +43,10 @@ const custom = launcher.querySelector<HTMLButtonElement>("[data-action=custom]")
 const resume = launcher.querySelector<HTMLButtonElement>("[data-action=resume]")!;
 seed.value = String(randomCoreSeed());
 
-function readCheckpoint(): { seed: number; id?: string; customPhysics?: CustomPhysics } | undefined {
+function readCheckpoint(): { seed: number; id?: string; threeHour?: boolean; customPhysics?: CustomPhysics } | undefined {
   try {
     const entry = JSON.parse(sessionStorage.getItem(checkpointKey) ?? "null");
-    if (entry && Number.isInteger(entry.seed) && entry.seed >= 0 && entry.seed <= 4294967295 &&
+    if (entry && (entry.threeHour === undefined || typeof entry.threeHour === "boolean") && Number.isInteger(entry.seed) && entry.seed >= 0 && entry.seed <= 4294967295 &&
         (entry.customPhysics === undefined || isCustomPhysics(entry.customPhysics))) return entry;
   } catch { /* The launcher still works when storage is disabled. */ }
 }
@@ -78,7 +78,7 @@ function physicsEditor(): CustomPhysicsView {
   return customView;
 }
 
-function openGame(coreSeed: number, id?: string, restored = false, customPhysics?: CustomPhysics, guided = false): void {
+function openGame(coreSeed: number, id?: string, restored = false, customPhysics?: CustomPhysics, guided = false, threeHour = true): void {
   if (restored) {
     seed.value = String(coreSeed);
     if (customPhysics) physicsEditor().setDraft(customPhysics);
@@ -96,7 +96,7 @@ function openGame(coreSeed: number, id?: string, restored = false, customPhysics
     else if (customPhysics) custom.focus();
   }, restore, () => {
     try { sessionStorage.removeItem(checkpointKey); } catch { /* The run can still start. */ }
-  }, customPhysics, guided);
+  }, customPhysics, guided, threeHour);
   game.element.append(updates.element);
   unsubscribe = game.subscribe(() => renderVersion());
   renderVersion();
@@ -110,7 +110,7 @@ tutorial.addEventListener("click", () => openGame(TUTORIAL_SEED, undefined, fals
 custom.addEventListener("click", () => physicsEditor().open(seed.value));
 resume.addEventListener("click", () => {
   const saved = readCheckpoint();
-  if (saved) openGame(saved.seed, saved.id, true, saved.customPhysics);
+  if (saved) openGame(saved.seed, saved.id, true, saved.customPhysics, false, saved.threeHour === true);
 });
 const updates = new GameUpdateView({
   get snapshot() { return game?.snapshot; },
@@ -121,11 +121,11 @@ const updates = new GameUpdateView({
   const customPhysics = activePhysics;
   return game?.checkpoint(async (coreSeed, run) => {
     if (run) await store.put(checkpointOwner, run);
-    sessionStorage.setItem(checkpointKey, JSON.stringify({ seed: coreSeed, id: run?.id, customPhysics }));
+    sessionStorage.setItem(checkpointKey, JSON.stringify({ seed: coreSeed, id: run?.id, threeHour: game?.threeHour, customPhysics }));
   }) ?? Promise.resolve();
 });
 const saved = readCheckpoint();
-if (saved) openGame(saved.seed, saved.id, true, saved.customPhysics);
+if (saved) openGame(saved.seed, saved.id, true, saved.customPhysics, false, saved.threeHour === true);
 else showLauncher();
 
 void updates.initialize(import.meta.env.BASE_URL, import.meta.env.PROD);

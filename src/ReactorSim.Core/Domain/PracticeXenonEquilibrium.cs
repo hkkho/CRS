@@ -27,7 +27,8 @@ namespace ReactorSim.Core
                 var combined = StaticAbsorptionOverlay.TryCreate("fixed-zone-equilibrium-xenon-replacement",
                     zone.Value.Entries.Select(e => new StaticAbsorptionOverlayEntry(e.Node,
                         e.DeltaAbsorptionGroup1PerM + poison.Overlay.GetDeltaAbsorptionGroup1PerM(e.Node),
-                        e.DeltaAbsorptionGroup2PerM + poison.Overlay.GetDeltaAbsorptionGroup2PerM(e.Node))));
+                        e.DeltaAbsorptionGroup2PerM + poison.Overlay.GetDeltaAbsorptionGroup2PerM(e.Node))),
+                    solver.DataPack.PracticePhysics.Local.RefineDevices ? zone.Value : null);
                 if (!combined.IsValid) return Invalid(combined.FirstDiagnostic);
                 candidate = solver.TrySolveCandidate(core.EnumerateBundles(), combined.Value, candidate.Value.SpatialSolve);
                 if (!candidate.IsValid) return Invalid(candidate.FirstDiagnostic);

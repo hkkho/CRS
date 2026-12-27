@@ -1,4 +1,4 @@
-import type { CanduChannelSnapshot, CanduSnapshot } from "./protocol";
+import { isRunTerminal, type CanduChannelSnapshot, type CanduSnapshot } from "./protocol";
 import { gridCoordinateLabel } from "./channelCoordinates";
 import { channelWatts } from "./studio/powerReadings";
 import "./coreMap.css";
@@ -33,11 +33,11 @@ export class CoreMapTooltip {
   private touchInput = false;
   private snapshot: CanduSnapshot | undefined;
   private readings?: ReadonlyMap<number, string>;
-  constructor(private readonly map: Element, private readonly instantFuel = false) {
+  constructor(private readonly map: Element, private readonly instantFuel = false, private readonly dock?: HTMLElement) {
     this.tip.className = "core-channel-tooltip";
     this.tip.id = `core-channel-tooltip-${++tooltipId}`;
     this.tip.setAttribute("role", "tooltip"); this.tip.hidden = true;
-    document.body.append(this.tip);
+    (dock ?? document.body).append(this.tip);
     map.addEventListener("pointerover", this.show);
     map.addEventListener("pointerdown", this.onPointerDown);
     map.addEventListener("focusin", this.show);
@@ -63,13 +63,17 @@ export class CoreMapTooltip {
     const channel = this.snapshot?.core.channels.find(c => String(c.channelIndex) === this.active?.getAttribute("data-channel"));
     if (!channel || !this.snapshot || !this.active) { this.hide(); return; }
     const outgoing = this.instantFuel ? null : exitBurnup(this.snapshot, channel);
-    const content = this.instantFuel
-      ? `${gridCoordinateLabel(channel)} · ${this.readings?.get(channel.channelIndex) ?? `${(channelWatts(this.snapshot, channel) / 1000).toFixed(0)} kW`}\n${this.active.getAttribute("data-fuel-state") === "submitted" ? "Fuel order submitted" : "Double-click to queue or remove a waiting order"}`
+    const content = this.dock
+      ? `${gridCoordinateLabel(channel)} · ${this.readings?.get(channel.channelIndex)}`
+      : this.instantFuel
+      ? `${gridCoordinateLabel(channel)} · ${this.readings?.get(channel.channelIndex) ?? `${(channelWatts(this.snapshot, channel) / 1000).toFixed(0)} kW`}\n${isRunTerminal(this.snapshot) ? "Run ended" : this.active.getAttribute("data-fuel-state") === "submitted" ? "Fuel order submitted" : "Double-click to queue or remove a waiting order"}`
       : `${gridCoordinateLabel(channel)} · ${(channelWatts(this.snapshot, channel) / 1000).toFixed(0)} kW\nExit burnup ${outgoing === null ? "unavailable" : `${outgoing.toFixed(2)} MWd/kg`}\nClick to inspect · Double-click to queue/remove`;
+    if (this.dock) this.tip.toggleAttribute("data-preview", this.active.getAttribute("aria-pressed") !== "true");
     if (!this.tip.hidden && this.tip.textContent === content && this.active.getAttribute("aria-describedby") === this.tip.id) return;
     this.tip.textContent = content;
     this.active.setAttribute("aria-describedby", this.tip.id);
     this.tip.hidden = false;
+    if (this.dock) return;
     const cell = this.active.getBoundingClientRect();
     const size = this.tip.getBoundingClientRect();
     const maxLeft = window.innerWidth - size.width - 8;

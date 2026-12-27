@@ -1,0 +1,959 @@
+[
+  {
+    "seed": 1001,
+    "policy": "Burnup",
+    "channel": 324,
+    "end": "",
+    "peakChannel": 324,
+    "peakBundleKw": 839.3793954123058,
+    "sideSetsLowerRippleRate": false,
+    "near": [
+      {
+        "channelIndex": 306,
+        "fluxPct": 2.992124226950321,
+        "powerPct": 3.0744747871182865,
+        "powerKw": 182.87097501201276,
+        "peakKw": 28.823086394857498,
+        "rippleBefore": 1.0161008012242485,
+        "rippleAfter": 1.0473405641695948
+      },
+      {
+        "channelIndex": 323,
+        "fluxPct": 2.6142121428161635,
+        "powerPct": 2.7405057165234448,
+        "powerKw": 169.30215274766275,
+        "peakKw": 31.488344413350685,
+        "rippleBefore": 1.035087755083591,
+        "rippleAfter": 1.063454394182691
+      },
+      {
+        "channelIndex": 325,
+        "fluxPct": 3.4238868268779976,
+        "powerPct": 3.5025605148244265,
+        "powerKw": 209.5565745090004,
+        "peakKw": 32.07612884165754,
+        "rippleBefore": 1.0166685971584228,
+        "rippleAfter": 1.0522780300091135
+      },
+      {
+        "channelIndex": 341,
+        "fluxPct": 3.4598993218543095,
+        "powerPct": 3.5403257725085124,
+        "powerKw": 210.68970036700554,
+        "peakKw": 33.58414896781207,
+        "rippleBefore": 1.013836095042796,
+        "rippleAfter": 1.0497291956065902
+      }
+    ]
+  },
+  {
+    "seed": 1001,
+    "policy": "Mixed",
+    "channel": 68,
+    "end": "",
+    "peakChannel": 39,
+    "peakBundleKw": 835.5034619421209,
+    "sideSetsLowerRippleRate": false,
+    "near": [
+      {
+        "channelIndex": 50,
+        "fluxPct": 3.2482307637381247,
+        "powerPct": 3.3288165751969467,
+        "powerKw": 179.59257074833474,
+        "peakKw": 31.28245683511789,
+        "rippleBefore": 1.0076858821052441,
+        "rippleAfter": 1.0412298967746831
+      },
+      {
+        "channelIndex": 67,
+        "fluxPct": 3.4254285757207015,
+        "powerPct": 3.5100493184409665,
+        "powerKw": 184.75484902584367,
+        "peakKw": 31.630412603807518,
+        "rippleBefore": 1.017102075712985,
+        "rippleAfter": 1.0528028601893975
+      },
+      {
+        "channelIndex": 69,
+        "fluxPct": 2.0326661270536617,
+        "powerPct": 2.165152909676271,
+        "powerKw": 120.61134603829495,
+        "peakKw": 27.498508227856597,
+        "rippleBefore": 0.9981539138248539,
+        "rippleAfter": 1.0197654723330802
+      },
+      {
+        "channelIndex": 87,
+        "fluxPct": 2.4436239301158347,
+        "powerPct": 2.559243182194315,
+        "powerKw": 138.3664110656921,
+        "peakKw": 27.669147791587747,
+        "rippleBefore": 1.0164142753389473,
+        "rippleAfter": 1.0424267883834089
+      }
+    ]
+  },
+  {
+    "seed": 1002,
+    "policy": "Burnup",
+    "channel": 39,
+    "end": "Bundle power exceeds 900 kW",
+    "peakChannel": 39,
+    "peakBundleKw": 903.5200528289959,
+    "sideSetsLowerRippleRate": false,
+    "near": [
+      {
+        "channelIndex": 24,
+        "fluxPct": 3.170094264935863,
+        "powerPct": 3.3009911428954153,
+        "powerKw": 204.931584870236,
+        "peakKw": 37.722094053105565,
+        "rippleBefore": 1.007083169465677,
+        "rippleAfter": 1.0403268956913294
+      },
+      {
+        "channelIndex": 38,
+        "fluxPct": 3.2396151931930683,
+        "powerPct": 3.32031087867235,
+        "powerKw": 210.74987957955244,
+        "peakKw": 35.295357145644026,
+        "rippleBefore": 1.0121515149968257,
+        "rippleAfter": 1.0457580918579121
+      },
+      {
+        "channelIndex": 40,
+        "fluxPct": 3.0124473797149998,
+        "powerPct": 3.10560503577344,
+        "powerKw": 194.2771709724376,
+        "peakKw": 34.55448665010056,
+        "rippleBefore": 1.0002475942891558,
+        "rippleAfter": 1.0313113339476023
+      },
+      {
+        "channelIndex": 56,
+        "fluxPct": 2.561099917384535,
+        "powerPct": 2.6712094872178627,
+        "powerKw": 165.2567824621117,
+        "peakKw": 32.4880518934133,
+        "rippleBefore": 1.0009197778974892,
+        "rippleAfter": 1.027656441964127
+      }
+    ]
+  },
+  {
+    "seed": 1002,
+    "policy": "Mixed",
+    "channel": 347,
+    "end": "",
+    "peakChannel": 38,
+    "peakBundleKw": 815.8325840558406,
+    "sideSetsLowerRippleRate": false,
+    "near": [
+      {
+        "channelIndex": 330,
+        "fluxPct": 5.0489052777644705,
+        "powerPct": 5.136261476791115,
+        "powerKw": 241.2564797121752,
+        "peakKw": 36.06428495274426,
+        "rippleBefore": 1.002373443135133,
+        "rippleAfter": 1.0538579641484676
+      },
+      {
+        "channelIndex": 346,
+        "fluxPct": 5.041445168198133,
+        "powerPct": 5.127024323861407,
+        "powerKw": 250.05747200714052,
+        "peakKw": 36.94135118378058,
+        "rippleBefore": 1.0185386816988142,
+        "rippleAfter": 1.0707594076574498
+      }
+    ]
+  },
+  {
+    "seed": 1003,
+    "policy": "Burnup",
+    "channel": 301,
+    "end": "",
+    "peakChannel": 41,
+    "peakBundleKw": 833.8831812093323,
+    "sideSetsLowerRippleRate": false,
+    "near": [
+      {
+        "channelIndex": 282,
+        "fluxPct": 2.794000391629403,
+        "powerPct": 2.8737030584213397,
+        "powerKw": 160.7890050171623,
+        "peakKw": 24.492431390328797,
+        "rippleBefore": 0.994453395534035,
+        "rippleAfter": 1.0230310331760715
+      },
+      {
+        "channelIndex": 300,
+        "fluxPct": 3.172849329719596,
+        "powerPct": 3.254004341976491,
+        "powerKw": 170.82005188795367,
+        "peakKw": 25.60221510089387,
+        "rippleBefore": 0.9595979340313989,
+        "rippleAfter": 0.9908232924702974
+      },
+      {
+        "channelIndex": 302,
+        "fluxPct": 2.89422412161755,
+        "powerPct": 2.9716244791499147,
+        "powerKw": 173.27841288323233,
+        "peakKw": 26.061064175445704,
+        "rippleBefore": 1.00694489238616,
+        "rippleAfter": 1.0368675132998566
+      },
+      {
+        "channelIndex": 319,
+        "fluxPct": 3.3416143730220282,
+        "powerPct": 3.4156087958999715,
+        "powerKw": 197.83666188062077,
+        "peakKw": 29.064696498894367,
+        "rippleBefore": 1.0088788375073836,
+        "rippleAfter": 1.043338191821259
+      }
+    ]
+  },
+  {
+    "seed": 1003,
+    "policy": "Mixed",
+    "channel": 32,
+    "end": "",
+    "peakChannel": 41,
+    "peakBundleKw": 839.1890673324311,
+    "sideSetsLowerRippleRate": false,
+    "near": [
+      {
+        "channelIndex": 33,
+        "fluxPct": 4.165761102306509,
+        "powerPct": 4.275830961950411,
+        "powerKw": 218.8522886800347,
+        "peakKw": 35.26335071641917,
+        "rippleBefore": 0.9913046838646845,
+        "rippleAfter": 1.0336911964646354
+      },
+      {
+        "channelIndex": 49,
+        "fluxPct": 4.2639538387782006,
+        "powerPct": 4.370736803179454,
+        "powerKw": 220.48127684098202,
+        "peakKw": 35.79736094731872,
+        "rippleBefore": 1.0072401686670287,
+        "rippleAfter": 1.0512639854153654
+      }
+    ]
+  },
+  {
+    "seed": 1004,
+    "policy": "Burnup",
+    "channel": 22,
+    "end": "",
+    "peakChannel": 22,
+    "peakBundleKw": 861.8239962337258,
+    "sideSetsLowerRippleRate": false,
+    "near": [
+      {
+        "channelIndex": 9,
+        "fluxPct": 4.7816016100332925,
+        "powerPct": 4.872245117103824,
+        "powerKw": 272.1804782370739,
+        "peakKw": 41.11422840576968,
+        "rippleBefore": 0.9907673962664055,
+        "rippleAfter": 1.0390400123528523
+      },
+      {
+        "channelIndex": 21,
+        "fluxPct": 4.431141684723161,
+        "powerPct": 4.518826642287266,
+        "powerKw": 259.01024986163156,
+        "peakKw": 39.211708290711975,
+        "rippleBefore": 0.9849686730547859,
+        "rippleAfter": 1.029477699870969
+      },
+      {
+        "channelIndex": 23,
+        "fluxPct": 3.792738526280437,
+        "powerPct": 3.8831277305537926,
+        "powerKw": 238.53005968662538,
+        "peakKw": 38.42052124673256,
+        "rippleBefore": 1.0037021721145407,
+        "rippleAfter": 1.042677209492091
+      },
+      {
+        "channelIndex": 37,
+        "fluxPct": 3.7385631454576185,
+        "powerPct": 3.821958860430863,
+        "powerKw": 237.28926980151795,
+        "peakKw": 37.102600396809166,
+        "rippleBefore": 1.0020096269427756,
+        "rippleAfter": 1.0403060226620853
+      }
+    ]
+  },
+  {
+    "seed": 1004,
+    "policy": "Mixed",
+    "channel": 84,
+    "end": "",
+    "peakChannel": 39,
+    "peakBundleKw": 826.1042501617487,
+    "sideSetsLowerRippleRate": false,
+    "near": [
+      {
+        "channelIndex": 85,
+        "fluxPct": 4.4133262043976496,
+        "powerPct": 4.495668890665083,
+        "powerKw": 225.3665801010877,
+        "peakKw": 35.43912777943187,
+        "rippleBefore": 0.9988370083008091,
+        "rippleAfter": 1.0437414129514384
+      },
+      {
+        "channelIndex": 104,
+        "fluxPct": 5.3135912196707435,
+        "powerPct": 5.40373214292984,
+        "powerKw": 259.1084309094986,
+        "peakKw": 39.02545809973916,
+        "rippleBefore": 0.9956046808446666,
+        "rippleAfter": 1.0494044909999838
+      }
+    ]
+  },
+  {
+    "seed": 1005,
+    "policy": "Burnup",
+    "channel": 57,
+    "end": "",
+    "peakChannel": 57,
+    "peakBundleKw": 890.4115545869583,
+    "sideSetsLowerRippleRate": false,
+    "near": [
+      {
+        "channelIndex": 40,
+        "fluxPct": 2.712215873235846,
+        "powerPct": 2.8024675065234206,
+        "powerKw": 177.03396330998837,
+        "peakKw": 32.2141330261894,
+        "rippleBefore": 1.0100618621730204,
+        "rippleAfter": 1.0383685176562047
+      },
+      {
+        "channelIndex": 56,
+        "fluxPct": 2.260421907863863,
+        "powerPct": 2.3683613710100637,
+        "powerKw": 150.57583276706654,
+        "peakKw": 30.5408671524768,
+        "rippleBefore": 1.0286206325794423,
+        "rippleAfter": 1.0529820862956931
+      },
+      {
+        "channelIndex": 58,
+        "fluxPct": 2.7322526327799412,
+        "powerPct": 2.812078780184102,
+        "powerKw": 178.60633657111413,
+        "peakKw": 30.873359544007574,
+        "rippleBefore": 1.015630727531913,
+        "rippleAfter": 1.0441910637058673
+      },
+      {
+        "channelIndex": 75,
+        "fluxPct": 2.5656630190614926,
+        "powerPct": 2.6473233838999466,
+        "powerKw": 162.12651217818632,
+        "peakKw": 28.659345974900877,
+        "rippleBefore": 1.0218792260784513,
+        "rippleAfter": 1.048931673785642
+      }
+    ]
+  },
+  {
+    "seed": 1005,
+    "policy": "Mixed",
+    "channel": 103,
+    "end": "",
+    "peakChannel": 38,
+    "peakBundleKw": 826.1631333434389,
+    "sideSetsLowerRippleRate": false,
+    "near": [
+      {
+        "channelIndex": 102,
+        "fluxPct": 4.300422253791658,
+        "powerPct": 4.3882656445698665,
+        "powerKw": 223.698973975122,
+        "peakKw": 35.010433531844875,
+        "rippleBefore": 1.015711830136223,
+        "rippleAfter": 1.0602839634259227
+      },
+      {
+        "channelIndex": 123,
+        "fluxPct": 5.131215497682007,
+        "powerPct": 5.228770928404036,
+        "powerKw": 258.02893067550286,
+        "peakKw": 38.937349307831845,
+        "rippleBefore": 1.0246321661722335,
+        "rippleAfter": 1.0782078350001236
+      }
+    ]
+  },
+  {
+    "seed": 1006,
+    "policy": "Burnup",
+    "channel": 376,
+    "end": "",
+    "peakChannel": 39,
+    "peakBundleKw": 824.1046459300554,
+    "sideSetsLowerRippleRate": false,
+    "near": [
+      {
+        "channelIndex": 367,
+        "fluxPct": 4.831490618450829,
+        "powerPct": 4.908323425646244,
+        "powerKw": 258.7750741010895,
+        "peakKw": 40.50463640941202,
+        "rippleBefore": 0.9988277236758925,
+        "rippleAfter": 1.0478534188189255
+      },
+      {
+        "channelIndex": 375,
+        "fluxPct": 5.75108655500185,
+        "powerPct": 5.843980694407591,
+        "powerKw": 284.89891507110093,
+        "peakKw": 42.791171453716466,
+        "rippleBefore": 1.0054979375825168,
+        "rippleAfter": 1.0642590429375058
+      },
+      {
+        "channelIndex": 377,
+        "fluxPct": 5.494351529523334,
+        "powerPct": 5.584909375399616,
+        "powerKw": 277.16859673226065,
+        "peakKw": 42.21248816821503,
+        "rippleBefore": 1.0135998198049574,
+        "rippleAfter": 1.0702084511702779
+      }
+    ]
+  },
+  {
+    "seed": 1006,
+    "policy": "Mixed",
+    "channel": 48,
+    "end": "",
+    "peakChannel": 39,
+    "peakBundleKw": 827.7194213721309,
+    "sideSetsLowerRippleRate": false,
+    "near": [
+      {
+        "channelIndex": 49,
+        "fluxPct": 4.162926081231411,
+        "powerPct": 4.26330866360225,
+        "powerKw": 218.2213043830348,
+        "peakKw": 35.92498732985533,
+        "rippleBefore": 1.0220363619818138,
+        "rippleAfter": 1.0656089267473496
+      },
+      {
+        "channelIndex": 66,
+        "fluxPct": 4.802919016983553,
+        "powerPct": 4.9062497574980934,
+        "powerKw": 240.61107565119397,
+        "peakKw": 38.06864747666975,
+        "rippleBefore": 1.0156424474875745,
+        "rippleAfter": 1.0654724026044815
+      }
+    ]
+  },
+  {
+    "seed": 1007,
+    "policy": "Burnup",
+    "channel": 93,
+    "end": "",
+    "peakChannel": 39,
+    "peakBundleKw": 838.5313996182248,
+    "sideSetsLowerRippleRate": false,
+    "near": [
+      {
+        "channelIndex": 74,
+        "fluxPct": 2.364727276237444,
+        "powerPct": 2.4415061096204838,
+        "powerKw": 146.41851126318053,
+        "peakKw": 22.47057191071124,
+        "rippleBefore": 1.000669580362732,
+        "rippleAfter": 1.0251009893044019
+      },
+      {
+        "channelIndex": 92,
+        "fluxPct": 2.4686825202192786,
+        "powerPct": 2.54486231037776,
+        "powerKw": 152.0325929972343,
+        "peakKw": 22.30172193861683,
+        "rippleBefore": 1.001063545342989,
+        "rippleAfter": 1.0265392342113542
+      },
+      {
+        "channelIndex": 94,
+        "fluxPct": 2.2774840939510987,
+        "powerPct": 2.3516830807006617,
+        "powerKw": 138.40301313313748,
+        "peakKw": 21.314113303682532,
+        "rippleBefore": 0.9989540940717977,
+        "rippleAfter": 1.0224463284860508
+      },
+      {
+        "channelIndex": 113,
+        "fluxPct": 2.301933245316712,
+        "powerPct": 2.3756317161021556,
+        "powerKw": 141.12784365710337,
+        "peakKw": 21.487638728701043,
+        "rippleBefore": 1.0092499491449467,
+        "rippleAfter": 1.033226011031579
+      }
+    ]
+  },
+  {
+    "seed": 1007,
+    "policy": "Mixed",
+    "channel": 48,
+    "end": "",
+    "peakChannel": 39,
+    "peakBundleKw": 831.0368235907855,
+    "sideSetsLowerRippleRate": false,
+    "near": [
+      {
+        "channelIndex": 49,
+        "fluxPct": 4.501512602992275,
+        "powerPct": 4.593419890446504,
+        "powerKw": 232.01454227268977,
+        "peakKw": 35.778444890955,
+        "rippleBefore": 1.0085444333756084,
+        "rippleAfter": 1.0548711139822746
+      },
+      {
+        "channelIndex": 66,
+        "fluxPct": 4.982682235362401,
+        "powerPct": 5.086854472584212,
+        "powerKw": 249.16519520718697,
+        "peakKw": 38.231479575081615,
+        "rippleBefore": 1.0144086541506672,
+        "rippleAfter": 1.0660101461446116
+      }
+    ]
+  },
+  {
+    "seed": 1008,
+    "policy": "Burnup",
+    "channel": 285,
+    "end": "",
+    "peakChannel": 41,
+    "peakBundleKw": 841.6348139940295,
+    "sideSetsLowerRippleRate": false,
+    "near": [
+      {
+        "channelIndex": 265,
+        "fluxPct": 2.150207969217366,
+        "powerPct": 2.2315792213322805,
+        "powerKw": 125.57359462707956,
+        "peakKw": 19.786629687303794,
+        "rippleBefore": 1.0093863005185835,
+        "rippleAfter": 1.0319115554639307
+      },
+      {
+        "channelIndex": 284,
+        "fluxPct": 2.1452203494734423,
+        "powerPct": 2.2252090588684714,
+        "powerKw": 129.24290860814787,
+        "peakKw": 20.442160069099163,
+        "rippleBefore": 1.0087006255405577,
+        "rippleAfter": 1.031146323236949
+      },
+      {
+        "channelIndex": 286,
+        "fluxPct": 2.014157762448887,
+        "powerPct": 2.0989090994681714,
+        "powerKw": 121.90120803557522,
+        "peakKw": 20.312045471779538,
+        "rippleBefore": 1.0096591223124225,
+        "rippleAfter": 1.0308509495042484
+      },
+      {
+        "channelIndex": 304,
+        "fluxPct": 1.6998828494106721,
+        "powerPct": 1.8140136351883385,
+        "powerKw": 107.61052774431184,
+        "peakKw": 21.24869881865906,
+        "rippleBefore": 1.0103898671810239,
+        "rippleAfter": 1.0287184771402489
+      }
+    ]
+  },
+  {
+    "seed": 1008,
+    "policy": "Mixed",
+    "channel": 212,
+    "end": "",
+    "peakChannel": 41,
+    "peakBundleKw": 839.7346329592809,
+    "sideSetsLowerRippleRate": false,
+    "near": [
+      {
+        "channelIndex": 190,
+        "fluxPct": 5.38488671358246,
+        "powerPct": 5.471733818226232,
+        "powerKw": 258.65918083591384,
+        "peakKw": 36.854350563361194,
+        "rippleBefore": 0.994474027754679,
+        "rippleAfter": 1.0488889994448083
+      },
+      {
+        "channelIndex": 213,
+        "fluxPct": 4.780449895202699,
+        "powerPct": 4.856347723789067,
+        "powerKw": 246.40209538330603,
+        "peakKw": 36.14386843822524,
+        "rippleBefore": 0.9959851899863073,
+        "rippleAfter": 1.0443536940894835
+      },
+      {
+        "channelIndex": 234,
+        "fluxPct": 6.266451914668547,
+        "powerPct": 6.372036466480213,
+        "powerKw": 279.94352374598384,
+        "peakKw": 40.60786958489998,
+        "rippleBefore": 0.9808836876663892,
+        "rippleAfter": 1.0433859539382475
+      }
+    ]
+  },
+  {
+    "seed": 1009,
+    "policy": "Burnup",
+    "channel": 97,
+    "end": "",
+    "peakChannel": 41,
+    "peakBundleKw": 832.0201268343134,
+    "sideSetsLowerRippleRate": false,
+    "near": [
+      {
+        "channelIndex": 78,
+        "fluxPct": 2.2304720369447972,
+        "powerPct": 2.303565958773035,
+        "powerKw": 139.94658180782199,
+        "peakKw": 22.378915647176093,
+        "rippleBefore": 1.018746567434304,
+        "rippleAfter": 1.0422140665678894
+      },
+      {
+        "channelIndex": 96,
+        "fluxPct": 2.2535359539467947,
+        "powerPct": 2.326278128892012,
+        "powerKw": 141.10457703051995,
+        "peakKw": 21.579024014066555,
+        "rippleBefore": 1.0193659941165958,
+        "rippleAfter": 1.0430792822910928
+      },
+      {
+        "channelIndex": 98,
+        "fluxPct": 2.175946685015373,
+        "powerPct": 2.257502688961721,
+        "powerKw": 126.60001367887854,
+        "peakKw": 21.161314297645585,
+        "rippleBefore": 0.9832769924741345,
+        "rippleAfter": 1.00547449701918
+      },
+      {
+        "channelIndex": 117,
+        "fluxPct": 2.330868686199228,
+        "powerPct": 2.4055761280787014,
+        "powerKw": 141.2553395922724,
+        "peakKw": 21.357346308501203,
+        "rippleBefore": 1.0162352982748306,
+        "rippleAfter": 1.0406816120152393
+      }
+    ]
+  },
+  {
+    "seed": 1009,
+    "policy": "Mixed",
+    "channel": 189,
+    "end": "",
+    "peakChannel": 41,
+    "peakBundleKw": 821.3064631869581,
+    "sideSetsLowerRippleRate": false,
+    "near": [
+      {
+        "channelIndex": 167,
+        "fluxPct": 5.39884773988657,
+        "powerPct": 5.491210226791754,
+        "powerKw": 260.14001586021294,
+        "peakKw": 37.89237312949204,
+        "rippleBefore": 1.0115873369776427,
+        "rippleAfter": 1.0671357242786894
+      },
+      {
+        "channelIndex": 188,
+        "fluxPct": 4.576661444961916,
+        "powerPct": 4.652235507503444,
+        "powerKw": 247.74260858065077,
+        "peakKw": 36.45808525792137,
+        "rippleBefore": 1.028086959343053,
+        "rippleAfter": 1.0759159859136231
+      },
+      {
+        "channelIndex": 211,
+        "fluxPct": 5.193293146031808,
+        "powerPct": 5.282394091891907,
+        "powerKw": 244.0042870213883,
+        "peakKw": 35.493341838977535,
+        "rippleBefore": 0.9717558592509478,
+        "rippleAfter": 1.0230878333476332
+      }
+    ]
+  },
+  {
+    "seed": 1010,
+    "policy": "Burnup",
+    "channel": 112,
+    "end": "",
+    "peakChannel": 39,
+    "peakBundleKw": 834.8267935624734,
+    "sideSetsLowerRippleRate": false,
+    "near": [
+      {
+        "channelIndex": 92,
+        "fluxPct": 2.456715856957392,
+        "powerPct": 2.5339190416902246,
+        "powerKw": 152.31069949655608,
+        "peakKw": 20.71497976521519,
+        "rippleBefore": 1.0072259610324694,
+        "rippleAfter": 1.0327482514519186
+      },
+      {
+        "channelIndex": 111,
+        "fluxPct": 2.4902366085243433,
+        "powerPct": 2.5779829967605528,
+        "powerKw": 150.1587775665568,
+        "peakKw": 20.092472117128548,
+        "rippleBefore": 0.9936280029823185,
+        "rippleAfter": 1.019243563950254
+      },
+      {
+        "channelIndex": 113,
+        "fluxPct": 2.440784038561583,
+        "powerPct": 2.5300904447427275,
+        "powerKw": 148.71862331209985,
+        "peakKw": 20.079348913819995,
+        "rippleBefore": 0.9986066530820804,
+        "rippleAfter": 1.0238723045922753
+      },
+      {
+        "channelIndex": 133,
+        "fluxPct": 2.3970957120204694,
+        "powerPct": 2.4881860970418668,
+        "powerKw": 144.91145740846173,
+        "peakKw": 19.586006639241475,
+        "rippleBefore": 1.0022397789701767,
+        "rippleAfter": 1.0271773698095357
+      }
+    ]
+  },
+  {
+    "seed": 1010,
+    "policy": "Mixed",
+    "channel": 18,
+    "end": "",
+    "peakChannel": 39,
+    "peakBundleKw": 835.5759194046797,
+    "sideSetsLowerRippleRate": false,
+    "near": [
+      {
+        "channelIndex": 19,
+        "fluxPct": 4.916142176592042,
+        "powerPct": 5.0189755410994685,
+        "powerKw": 259.29040432921613,
+        "peakKw": 37.91076770720363,
+        "rippleBefore": 0.9855395092204908,
+        "rippleAfter": 1.035003496136139
+      },
+      {
+        "channelIndex": 33,
+        "fluxPct": 4.592969001244818,
+        "powerPct": 4.6978435207125635,
+        "powerKw": 242.49016101586818,
+        "peakKw": 36.70967236315587,
+        "rippleBefore": 0.9997056999386458,
+        "rippleAfter": 1.0466703093894076
+      }
+    ]
+  },
+  {
+    "seed": 1011,
+    "policy": "Burnup",
+    "channel": 307,
+    "end": "",
+    "peakChannel": 341,
+    "peakBundleKw": 807.2944957253941,
+    "sideSetsLowerRippleRate": false,
+    "near": [
+      {
+        "channelIndex": 288,
+        "fluxPct": 2.8753853909132987,
+        "powerPct": 2.9504659183532844,
+        "powerKw": 170.71597889490147,
+        "peakKw": 24.662860648763832,
+        "rippleBefore": 1.0113721477514053,
+        "rippleAfter": 1.041212338278528
+      },
+      {
+        "channelIndex": 306,
+        "fluxPct": 2.8058199506063364,
+        "powerPct": 2.8826267797749994,
+        "powerKw": 170.4924536140356,
+        "peakKw": 25.67592321553186,
+        "rippleBefore": 1.0103682565284866,
+        "rippleAfter": 1.0394934024655227
+      },
+      {
+        "channelIndex": 308,
+        "fluxPct": 3.203544824320881,
+        "powerPct": 3.279760536120424,
+        "powerKw": 187.33991410259623,
+        "peakKw": 26.99056523497857,
+        "rippleBefore": 1.007866781426244,
+        "rippleAfter": 1.040922398380129
+      },
+      {
+        "channelIndex": 325,
+        "fluxPct": 3.197742451639507,
+        "powerPct": 3.272787907464614,
+        "powerKw": 190.616530246282,
+        "peakKw": 28.177462863451684,
+        "rippleBefore": 0.9897065947680409,
+        "rippleAfter": 1.0220975925209892
+      }
+    ]
+  },
+  {
+    "seed": 1011,
+    "policy": "Mixed",
+    "channel": 333,
+    "end": "",
+    "peakChannel": 39,
+    "peakBundleKw": 802.7616165748925,
+    "sideSetsLowerRippleRate": false,
+    "near": [
+      {
+        "channelIndex": 316,
+        "fluxPct": 4.465763146564816,
+        "powerPct": 4.538320622000835,
+        "powerKw": 225.4392830389412,
+        "peakKw": 34.08470098783274,
+        "rippleBefore": 1.0084305352199672,
+        "rippleAfter": 1.054196346158408
+      },
+      {
+        "channelIndex": 332,
+        "fluxPct": 5.954495913387192,
+        "powerPct": 6.054364382325006,
+        "powerKw": 268.67649208678586,
+        "peakKw": 39.328650474964526,
+        "rippleBefore": 1.0064837870007788,
+        "rippleAfter": 1.0674199829148299
+      },
+      {
+        "channelIndex": 334,
+        "fluxPct": 4.593864887758259,
+        "powerPct": 4.663072202464402,
+        "powerKw": 239.24285805802978,
+        "peakKw": 34.573792162715804,
+        "rippleBefore": 1.0006156231413157,
+        "rippleAfter": 1.0472750521175345
+      },
+      {
+        "channelIndex": 348,
+        "fluxPct": 6.064924143858885,
+        "powerPct": 6.161691690650084,
+        "powerKw": 274.62617399426455,
+        "peakKw": 39.530911925748924,
+        "rippleBefore": 0.9919102554525966,
+        "rippleAfter": 1.0530287072415252
+      }
+    ]
+  },
+  {
+    "seed": 1012,
+    "policy": "Burnup",
+    "channel": 73,
+    "end": "",
+    "peakChannel": 39,
+    "peakBundleKw": 855.6363334227101,
+    "sideSetsLowerRippleRate": false,
+    "near": [
+      {
+        "channelIndex": 55,
+        "fluxPct": 2.3410061562385343,
+        "powerPct": 2.4220385970490144,
+        "powerKw": 152.35678911507037,
+        "peakKw": 24.49461938838451,
+        "rippleBefore": 1.0058823879947434,
+        "rippleAfter": 1.0302452476728945
+      },
+      {
+        "channelIndex": 72,
+        "fluxPct": 2.5160735781223353,
+        "powerPct": 2.600724053630299,
+        "powerKw": 158.0052835368011,
+        "peakKw": 23.750876475363853,
+        "rippleBefore": 1.002155839390374,
+        "rippleAfter": 1.0282191473602602
+      },
+      {
+        "channelIndex": 74,
+        "fluxPct": 2.3174253656333743,
+        "powerPct": 2.401938762650624,
+        "powerKw": 143.66274106286093,
+        "peakKw": 22.65693413165037,
+        "rippleBefore": 0.9980096576477904,
+        "rippleAfter": 1.0219812384698295
+      },
+      {
+        "channelIndex": 92,
+        "fluxPct": 2.5054443492974032,
+        "powerPct": 2.593559527035816,
+        "powerKw": 153.4795870225029,
+        "peakKw": 22.463194321263583,
+        "rippleBefore": 0.9916162502062764,
+        "rippleAfter": 1.0173344079351365
+      }
+    ]
+  },
+  {
+    "seed": 1012,
+    "policy": "Mixed",
+    "channel": 124,
+    "end": "",
+    "peakChannel": 23,
+    "peakBundleKw": 838.1434851614139,
+    "sideSetsLowerRippleRate": false,
+    "near": [
+      {
+        "channelIndex": 125,
+        "fluxPct": 5.24297597456338,
+        "powerPct": 5.337830226932727,
+        "powerKw": 268.673108522363,
+        "peakKw": 38.783581772780394,
+        "rippleBefore": 1.00909804160312,
+        "rippleAfter": 1.0629619818871978
+      },
+      {
+        "channelIndex": 146,
+        "fluxPct": 6.340911344999545,
+        "powerPct": 6.4482963245217295,
+        "powerKw": 304.14352850989343,
+        "peakKw": 43.21918630491593,
+        "rippleBefore": 1.0071586471228298,
+        "rippleAfter": 1.072103221147354
+      }
+    ]
+  }
+]

@@ -5,6 +5,8 @@ const icons = {
   ripple: "M2 12h4l3-9 5 18 3-9h5",
   burnup: "M13 2c1 7-6 7-5 12-2-1-3-3-3-4-4 7 1 12 7 12s12-7 5-15c0 3-1 4-2 4 1-4 0-7-2-9Z M10 21q-2-2 2-7 4 5 2 7",
   "inlet-zones": "M12 2C9 7 5 10 5 15a7 7 0 0 0 14 0c0-5-4-8-7-13Z M5 14q3-3 7 0t7 0",
+  "power-change": "M3 17l6-6 4 4 8-10 M14 5h7v7 M3 21h18",
+  xenon: "M12 2 21 7v10l-9 5-9-5V7z M8 8l8 8 M16 8l-8 8",
   "fuel-history": "M3 11a9 9 0 1 1 2 7 M3 5v6h6 M12 7v5l4 3",
   zones: "M3 4h4v16H3z M10 4h4v16h-4z M17 4h4v16h-4z M3 12h4m3-4h4m3 8h4",
   chart: "M3 3v17h18 M6 15l4-6 4 3 7-8",

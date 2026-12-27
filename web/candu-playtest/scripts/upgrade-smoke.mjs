@@ -107,6 +107,7 @@ try {
   } else await page.locator('[data-action=demo]').click();
   await page.locator('[data-game-start]').click({ timeout });
   await page.waitForFunction(() => !!navigator.serviceWorker.controller, undefined, { timeout });
+  if (!previousBuild) await game.locator('[data-action=fast]').click();
   await page.locator('.reactor-demo [data-channel="210"]').dblclick();
   await page.waitForFunction(() => document.querySelector('.reactor-demo')?.dataset.fuelConsumed === '8', undefined, { timeout });
   console.log('First build has confirmed a fuel move.');
@@ -121,7 +122,7 @@ try {
     element.querySelector('[data-channel="211"]').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
     element.querySelector('[data-action=pause]').click();
   });
-  check((await game.locator('[data-fuel-queue]').textContent()).startsWith('1 waiting ·'), 'Expected a waiting fuel order.');
+  check((await game.locator('[data-fuel-queue]').textContent()).startsWith('1 waiting'), 'Expected a waiting fuel order.');
   await page.waitForFunction(() => document.querySelector('.reactor-demo')?.dataset.solving === 'false', undefined, { timeout });
   const before = Number(await game.getAttribute('data-time-seconds'));
   await second.close();
@@ -133,9 +134,9 @@ try {
   check(await game.getAttribute('data-running') === 'false', 'Playback resumed before Start.');
   check(Number(await game.getAttribute('data-time-seconds')) >= before, 'Restored simulation time went backwards.');
   check(await game.getAttribute('data-fuel-consumed') === '8', 'Confirmed fuel move did not survive the update.');
-  check(await game.locator('[data-fuel-queue]').textContent() === '1 waiting · 0 submitted', 'Waiting order did not survive the update.');
+  check(await game.locator('[data-fuel-queue]').textContent() === '1 waiting', 'Waiting order did not survive the update.');
   if (customPhysics) {
-    await game.getByText('CRS / CUSTOM PHYSICS', { exact: true }).waitFor({ timeout });
+    await game.getByText(previousBuild ? 'CRS / CUSTOM PHYSICS' : 'CUSTOM / 3 HOUR CYCLE', { exact: true }).waitFor({ timeout });
     check(await page.evaluate(() => JSON.parse(sessionStorage.getItem('candu-update-checkpoint')).customPhysics['practice.thermal_power_multiplier']) === 0.98,
       'The restored run lost its physics overrides.');
     await page.locator('[data-game-start]').click();
@@ -143,6 +144,16 @@ try {
     await page.getByRole('button', { name: 'Custom physics' }).click();
     check(await page.getByRole('spinbutton', { name: /Thermal power/ }).inputValue() === '0.98',
       'The restored settings did not populate the editor.');
+  }
+  if (!customPhysics && !previousBuild) {
+    await game.getByText('CRS / 3 HOUR CYCLE', { exact: true }).waitFor({ timeout });
+    check(await page.evaluate(() => JSON.parse(sessionStorage.getItem('candu-update-checkpoint')).threeHour === true),
+      'The restored run lost its three-hour setting.');
+    await page.locator('[data-game-start]').click();
+    await game.locator('[data-map-tab=power-change]').click();
+    check(await game.locator('[data-channel="210"]').getAttribute('data-fuelled') === 'true',
+      'The latest fuelled channel did not survive checkpoint replay.');
+    check(await game.locator('[data-power-response]').isVisible(), 'Power readings missing after replay.');
   }
   const result = { status: 'passed', customPhysics, automaticUpdate: true, otherTabProtected: true, updatedBuild: candidateSha, restoredFuel: 8, restoredWaitingOrders: 1 };
   await writeFile(join(root, 'result.json'), JSON.stringify(result, null, 2)); console.log(JSON.stringify(result));

@@ -7,12 +7,12 @@ path: src/ReactorSim.Game/GamePresentationProjector.cs
 title: "Scale solved power for presentation"
 language: csharp
 start: "            double amplitude = Clamp(powerAmplitude, 0.0, 1.5);"
-end: "                    projection.ShapeNodePowerWatts[index] * physicalShapeScale;"
+end: "            double[] channelPowerWatts = ReadChannelPowerWatts(projection, physicalShapeScale);"
 steps:
 - through: "            double actualPowerFraction = totalPowerWatts / referencePowerWatts;"
   explanation: "Apply the accepted power amplitude and express the result relative to the run's nominal thermal power."
-- through: "                    projection.ShapeNodePowerWatts[index] * physicalShapeScale;"
-  explanation: "Accumulate each channel's bundle powers in channel-major order."
+- through: "            double[] channelPowerWatts = ReadChannelPowerWatts(projection, physicalShapeScale);"
+  explanation: "Use the same channel totals for live readings and for the three stages of a fuel move. The shared helper can also record each channel’s highest bundle power."
 ```
 
 ```annotated-source

@@ -514,10 +514,10 @@ namespace ReactorSim.Game
             }
 
             GameXenonChannelPresentationSnapshot[] copy = channels.ToArray();
-            if (copy.Length != GameCorePresentationConstants.ChannelCount)
+            if (copy.Length * GameCorePresentationConstants.BundlePositionCount != nodeCount)
             {
                 throw new ArgumentException(
-                    "Xenon presentation requires exactly 380 channel summaries.",
+                    "Xenon presentation requires one summary per channel.",
                     nameof(channels));
             }
 
@@ -720,7 +720,7 @@ namespace ReactorSim.Game
             OverlayDigestHex = state.AbsorptionOverlay.OverlayDigestHex;
             StateDigestHex = state.StateDigestHex;
             SimulationTimeSeconds = state.SimulationTimeSeconds;
-            NodeCount = checked((int)PracticeLiquidZoneRrsIdentity.NodeCount);
+            NodeCount = state.Mapping.Nodes.Count;
             AverageFillFraction = state.AverageFillFraction;
             MinimumFillFraction = state.MinimumFillFraction;
             MaximumFillFraction = state.MaximumFillFraction;
@@ -894,10 +894,10 @@ namespace ReactorSim.Game
             LiquidZoneTubes = liquidZoneTubes ?? throw new ArgumentNullException(nameof(liquidZoneTubes));
 
             GameChannelPresentationSnapshot[] copy = channels.ToArray();
-            if (copy.Length != GameCorePresentationConstants.ChannelCount)
+            if (copy.Length * GameCorePresentationConstants.BundlePositionCount != xenon.NodeCount)
             {
                 throw new ArgumentException(
-                    "A core presentation requires exactly 380 channels.",
+                    "Core and xenon channel counts must match.",
                     nameof(channels));
             }
 
@@ -1078,11 +1078,11 @@ namespace ReactorSim.Game
     /// </summary>
     internal static class PracticeCoreLayout
     {
-        internal static string GetChannelName(uint channelIndex)
+        internal static string GetChannelName(uint channelIndex, CoreLayout? layout = null)
         {
             const string rows = "ABCDEFGHJKLMNOPQRSTUVW";
-            PracticeCoreGridPosition position = GetPosition(channelIndex);
-            return rows[position.Row] + (position.Column + 1).ToString("00", System.Globalization.CultureInfo.InvariantCulture);
+            var position = (layout ?? Candu6CoreTopologyFactory.Standard).GetPosition(channelIndex);
+            return rows[position.DisplayRow] + (position.Column + 1).ToString("00", System.Globalization.CultureInfo.InvariantCulture);
         }
 
         public static PracticeCoreGridPosition GetPosition(uint channelIndex)

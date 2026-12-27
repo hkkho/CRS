@@ -44,7 +44,7 @@ it("patches only affected time-map cells and refreshes readings on a new snapsho
   map.destroy();
 });
 
-it("aligns straight, perpendicular rulers and step progress with selection and clock", () => {
+it("aligns straight, perpendicular rulers and day progress with selection and clock", () => {
   const snapshot = createSnapshot();
   const map = new ArcadeMap(snapshot, () => {}, () => {}, true);
   const labels = () => [...map.element.querySelectorAll(".dial-labels .current")].map(node => node.textContent);

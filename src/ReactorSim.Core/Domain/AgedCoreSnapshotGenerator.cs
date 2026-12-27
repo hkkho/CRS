@@ -34,10 +34,11 @@ namespace ReactorSim.Core
 
         public static double[] CreateChannelAges(ulong seed) => CreateChannelAges(seed, false);
 
-        internal static double[] CreateChannelAges(ulong seed, bool distributeAcrossFlows)
+        internal static double[] CreateChannelAges(ulong seed, bool distributeAcrossFlows, CoreLayout? layout = null)
         {
-            var ages = new double[SyntheticGameCoreState.ChannelCount];
-            var mapping = PracticeLiquidZoneRrsMapping.TryCreateCandu6();
+            layout ??= Candu6CoreTopologyFactory.Standard;
+            var ages = new double[layout.ChannelCount];
+            var mapping = PracticeLiquidZoneRrsMapping.TryCreateCandu6(layout: layout);
             if (!mapping.IsValid) throw new InvalidOperationException(mapping.FirstDiagnostic.ToString());
             // Each region gets every age rank once. For a calibrated cycle, offset
             // neighboring age bands along both axes. The odd period lets each
@@ -51,7 +52,7 @@ namespace ReactorSim.Core
                     .Select(node => node.Node.ChannelId.Value).OrderBy(channel => channel).ToArray();
                 uint[][] groups = channels.GroupBy(channel =>
                 {
-                    var grid = Candu6CoreTopologyFactory.GetPosition(channel);
+                    var grid = layout.GetPosition(channel);
                     return distributeAcrossFlows ? (grid.Column * 3 + grid.DisplayRow * 5 + phase) % 11 : (grid.Column + grid.CartesianY) & 1;
                 }).OrderBy(group => group.Key).Select(group => group.ToArray()).ToArray();
                 if (!distributeAcrossFlows && (Next(ref random) & 1) != 0) Array.Reverse(groups);

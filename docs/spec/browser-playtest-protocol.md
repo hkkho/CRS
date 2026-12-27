@@ -4,17 +4,20 @@ The authoritative C# bridge accepts JSON commands with `protocol: candu-playtest
 
 ## Initialization and pacing
 
-Initialize accepts `mode: play`, an unsigned 32-bit `seed`, `shiftId`, and `pacingMode`; each is optional. Their defaults are `play`, `1001`, `free-practice`, and the runtime's configured default pacing, respectively. A new `PlaytestRuntime` defaults to `daily-turn`; the public client explicitly requests `demo`. Reset retains the current seed, shift and pacing unless explicitly changed.
+Initialize accepts `mode: play`, an unsigned 32-bit `seed`, `shiftId`, and `pacingMode`; each is optional. Their defaults are `play`, `1001`, `free-practice`, and the runtime's configured default pacing, respectively. A new `PlaytestRuntime` defaults to `daily-turn`; the public client requests `demo-3h` for new standard games, custom practice and the tutorial. Reset retains the current seed, shift and pacing unless explicitly changed.
 
 Time-based free practice also accepts `customPhysics` as a [versioned physics profile](../IMPLEMENTATION_GUIDE.md#physics-profile-format-and-extension-path) or a legacy numeric override map. Core validates the input before a candidate run replaces the current one. Reset retains the resolved physics pack.
 
+For custom practice only, the initialization profile may include `parameters.layout` with exactly `row0` through `row21`. Each value is an unsigned 22-bit integer with the least significant bit at display column 1. Rows run from top to bottom. The equivalent flat overrides use `layout.row0` through `layout.row21`. The standard outline needs no layout fields. A nonstandard layout binds all rows to the custom pack identity. Channel indices are dense in display row order. Use `core.channelCount` for every channel-indexed field and multiply by 12 for bundle arrays. Compact updates retain the initialized layout. The browser carries all rows through retries and update checkpoints.
+
 | Pacing | Command and interval |
 | --- | --- |
-| `demo` | Public time-based play. `commit-day` solves a half-day, then the browser displays it at the selected playback speed when ready. The managed clock stays paused between steps. The bridge also supports direct `commit-refuel`. |
+| `demo-3h` | New standard and custom free practice. An empty or single-channel `commit-day` accepts optional numeric `stepHours` of 3 (default) or 6. Replay records the requested length. Other modes reject this field. Game rejects multiple channels and direct `commit-refuel`. The integration ID is `practice-demo-single-3h-v1`. |
+| `demo` | Legacy checkpoints. `commit-day` solves a half-day, then the browser displays it at the selected playback speed when ready. The managed clock stays paused between steps. The bridge also supports direct `commit-refuel`. |
 | `daily-turn` | Daily planning and replay. `commit-day` advances 86,400 simulated seconds. Direct refuelling and wall-clock advances are rejected. |
 | `real-time` | Comparison tools use explicit clock advances. |
 
-`commit-day` takes the integer `expectedCompletedDays` from the latest snapshot and `channelIndices`. An empty list advances without fuelling. In `demo`, consecutive half-day steps can use the same day counter until a whole-day boundary is reached. The [shared step contract](../gameplay/daily-turn-mode.md) explains ordering, loss and rollback.
+`commit-day` takes the integer `expectedCompletedDays` from the latest snapshot and `channelIndices`. An empty list advances without fuelling. The day counter counts whole elapsed days, including when a six-hour step crosses midnight. A violating move can end either run before time advances. The [shared step contract](../gameplay/daily-turn-mode.md) explains ordering, loss and rollback.
 
 For `demo` free practice, initialization may include `customPhysics`, a map of pack-field paths to finite numeric overrides. The bridge accepts at most 512 entries, with field names at most 100 characters long. Core validates the overrides against the embedded defaults, and Game settles the custom core and reference. The resulting `dataPackId` has a `custom-practice-v1-` content identity and the snapshot carries modified sandbox provenance. Resets reuse the custom parameters and reject a pacing mode other than `demo` or an objective other than `free-practice`. Custom runs support local update checkpoints.
 

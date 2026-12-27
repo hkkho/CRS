@@ -56,10 +56,10 @@ namespace ReactorSim.Core
         internal static double Overlap(double a0, double a1, double b0, double b1) =>
             Math.Max(0, Math.Min(a1, b1) - Math.Max(a0, b0));
 
-        internal static (PracticeLiquidZoneTube? Tube, double Fraction, PracticeLiquidZoneWaterColumn? Water) Binding(NodeKey node)
+        internal static (PracticeLiquidZoneTube? Tube, double Fraction, PracticeLiquidZoneWaterColumn? Water) Binding(NodeKey node, CoreLayout? layout = null)
         {
             double pitch = PracticeAdjusters.LatticePitchM, length = PracticeAdjusters.BundleLengthM;
-            var p = Candu6CoreTopologyFactory.GetPosition(node.ChannelId.Value);
+            var p = (layout ?? Candu6CoreTopologyFactory.Standard).GetPosition(node.ChannelId.Value);
             double x = (p.Column - 10.5) * pitch, y = (10.5 - p.DisplayRow) * pitch;
             foreach (var tube in Compartments)
             {

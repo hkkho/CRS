@@ -1,6 +1,6 @@
 # 4. Core state and physics
 
-`ReactorSim.Core` represents 380 channels with twelve positions each. Per-node arrays are channel-major; two-group values put fast before thermal. Channel and position indices are zero-based. A position identifies a physical slot, while a bundle ID follows the fuel. Validated topology supplies adjacency, boundaries and flow direction.
+`ReactorSim.Core` uses 380 channels by default and twelve positions per channel. Custom designs set the active channel count. Per-node arrays are channel-major; two-group values put fast before thermal. Channel and position indices are zero-based. A position identifies a physical slot, while a bundle ID follows the fuel. Validated topology supplies adjacency, boundaries and flow direction.
 
 ## Fuel moves and exposure
 
@@ -58,12 +58,12 @@ The next exposure update divides each bundle's accepted thermal fission energy b
 path: src/ReactorSim.Core/Domain/GameRefuellingContracts.cs
 title: Validate and apply per-bundle thermal energy
 language: csharp
-start: BundleState[][] nextChannels = new BundleState[ChannelCount][];
+start: BundleState[][] nextChannels = new BundleState[_channels.Length][];
 end: 'nextChannels[channelIndex] = target;
 
   }'
 steps:
-- through: double delta = deltaFissionEnergyJ[index++];
+- through: double delta = energyAt(index++);
   explanation: '**Walk channel-major input.** Allocate the replacement core, then visit every channel and position. `index++` reads the current energy increment before advancing the flat index. Thus channel 0 consumes the first twelve entries, channel 1 the next twelve, and so on.'
 - through: '"Burnup energy increments must be finite, canonical, and nonnegative SI joules.");
 
@@ -73,7 +73,7 @@ steps:
 
     }'
   explanation: '**Check accumulated energy as well.** Add the increment to the bundle''s prior lifetime energy, then validate the sum. Two individually valid numbers can still overflow when added.'
-- through: ': source[position].WithEnergy(cumulative);
+- through: 'afterExposure?.Invoke(index - 1, target[position]);
 
     }'
   explanation: '**Retain or replace each bundle state.** A zero increment reuses the old value. Otherwise `WithEnergy` creates its updated energy/burnup state while preserving bundle identity. The conditional avoids unnecessary replacement for unchanged fuel.'

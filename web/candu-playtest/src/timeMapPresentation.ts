@@ -1,8 +1,10 @@
 import type { CanduChannelSnapshot, CanduSnapshot } from "./protocol";
 import { bundleLimit, channelLimit, channelWatts } from "./studio/powerReadings";
 
-export type TimeMapMode = "power" | "bundle-power" | "ripple" | "burnup" | "inlet-zones";
+export type TimeMapMode = "power" | "bundle-power" | "power-change" | "ripple" | "burnup" | "inlet-zones" | "xenon";
 const unavailable = "#657080";
+const xenonUnit = "× 10²⁰ atoms/m³";
+const signedKw = new Intl.NumberFormat("en-US", { signDisplay: "exceptZero", maximumFractionDigits: 1 });
 type Stop = readonly [value: number, red: number, green: number, blue: number];
 
 // Internal IDs follow the calibrated model. Display order follows the letter
@@ -18,6 +20,10 @@ const scales: Record<TimeMapMode, { unit: string; stops: readonly Stop[] }> = {
     [6000, 185, 218, 88], [6450, 255, 176, 68], [7100, 240, 67, 83],
   ] },
   "bundle-power": { unit: "kW", stops: [[300, 35, 53, 116], [400, 52, 100, 192], [500, 36, 153, 195], [600, 48, 199, 154], [700, 185, 218, 88], [800, 255, 176, 68], [900, 240, 67, 83]] },
+  "power-change": { unit: "kW", stops: [
+    [-300, 31, 76, 163], [-150, 86, 163, 220], [0, 227, 231, 234],
+    [150, 244, 159, 78], [300, 192, 73, 24],
+  ] },
   ripple: { unit: "%", stops: [
     [94, 43, 60, 128], [97, 56, 113, 201], [99, 104, 197, 224], [100, 221, 234, 222],
     [101, 249, 205, 120], [103, 241, 130, 67], [107, 170, 53, 92],
@@ -29,6 +35,12 @@ const scales: Record<TimeMapMode, { unit: string; stops: readonly Stop[] }> = {
   "inlet-zones": { unit: "%", stops: [
     [0, 32, 48, 107], [35, 55, 102, 190], [42, 50, 167, 211], [50, 86, 208, 152],
     [57, 222, 220, 113], [65, 250, 159, 74], [100, 219, 62, 87],
+  ] },
+  // Startup channel means for seeds 1001–1003 span 1.05–1.19. A fuel move
+  // lowers the local mean well below that band (see refuelling-response-v1.json).
+  xenon: { unit: xenonUnit, stops: [
+    [.35, 68, 1, 84], [.8, 68, 57, 131], [1.04, 49, 104, 142], [1.1, 33, 145, 140],
+    [1.14, 53, 183, 121], [1.18, 144, 215, 67], [1.3, 253, 231, 37],
   ] },
 };
 
@@ -54,7 +66,7 @@ export function renderTimeMapScale(element: HTMLElement, mode: TimeMapMode): voi
   element.style.setProperty("--map-scale", `linear-gradient(90deg, ${stops.map(([, r, g, b]) => rgb(r, g, b)).join(", ")})`);
   const ticks = stops.map(([value], i) => {
     const tick = document.createElement("span");
-    tick.textContent = `${value.toLocaleString("en-US")}${unit === "%" ? "%" : ""}`;
+    tick.textContent = mode === "power-change" ? signedKw.format(value) : `${value.toLocaleString("en-US")}${unit === "%" ? "%" : ""}`;
     tick.style.left = `${i / (stops.length - 1) * 100}%`;
     return tick;
   });
@@ -70,7 +82,7 @@ export function channelZonePair(channel: CanduChannelSnapshot): [number | undefi
   return [endA.length === 1 ? endA[0] : undefined, endB.length === 1 ? endB[0] : undefined];
 }
 
-export function refuellingZoneReadings(snapshot: CanduSnapshot): string[] {
+export function refuellingZoneRows(snapshot: CanduSnapshot) {
   const step = snapshot.lastDayResult;
   const fills = step?.refuellingZoneFills;
   if (!fills) return [];
@@ -81,11 +93,18 @@ export function refuellingZoneReadings(snapshot: CanduSnapshot): string[] {
     for (const zone of channelZonePair(channel)) if (zone !== undefined) zones.add(zone);
   }
   const percent = (fill: number) => `${(fill * 100).toFixed(1)}%`;
-  return zoneDisplayOrder.filter(zone => zones.has(zone)).map(zone =>
-    `${timeZoneLabel(zone)} ${[fills.before, fills.after, fills.end].map(phase => percent(phase[zone])).join(" → ")}`);
+  return zoneDisplayOrder.filter(zone => zones.has(zone)).map(zone => ({
+    zone: timeZoneLabel(zone),
+    values: [fills.before, fills.after, fills.end].map(phase => percent(phase[zone])),
+  }));
 }
 
-export function timeMapCell(snapshot: CanduSnapshot, channel: CanduChannelSnapshot, mode: TimeMapMode): { background: string; reading: string } {
+export function refuellingZoneReadings(snapshot: CanduSnapshot): string[] {
+  return refuellingZoneRows(snapshot).map(({ zone, values }) => `${zone} ${values.join(" → ")}`);
+}
+
+export function timeMapCell(snapshot: CanduSnapshot, channel: CanduChannelSnapshot, mode: TimeMapMode,
+  result: CanduSnapshot["lastDayResult"] = snapshot.lastDayResult): { background: string; reading: string; fuelled?: boolean } {
   if (mode === "power") {
     const kw = channelWatts(snapshot, channel) / 1000;
     return { background: color(mode, kw), reading: Number.isFinite(kw) ? `${kw.toFixed(0)} kW` : "Power unavailable" };
@@ -95,6 +114,20 @@ export function timeMapCell(snapshot: CanduSnapshot, channel: CanduChannelSnapsh
     for (const bundle of channel.bundles) peakWatts = Math.max(peakWatts, bundle.powerWatts);
     const kw = peakWatts / 1000;
     return { background: color(mode, kw), reading: Number.isFinite(kw) ? `Maximum bundle ${kw.toFixed(0)} kW` : "Bundle power unavailable" };
+  }
+  if (mode === "power-change") {
+    const { channelIndex } = channel;
+    const power = result?.refuellingPower;
+    const kw = ((power?.afterWatts[channelIndex] ?? NaN) - (power?.beforeWatts[channelIndex] ?? NaN)) / 1000;
+    if (!Number.isFinite(kw)) return { background: unavailable, reading: "Power change unavailable" };
+    const fuelled = result?.executedChannels.includes(channelIndex) ?? false;
+    return { background: color(mode, kw), fuelled,
+      reading: `Immediate power change ${signedKw.format(kw)} kW${fuelled ? " · Fuelled channel" : ""}` };
+  }
+  if (mode === "xenon") {
+    const density = channel.xenon.meanXe135NumberDensityM3 / 1e20;
+    return { background: color(mode, density), reading: Number.isFinite(density)
+      ? `Mean xenon-135 ${density.toFixed(2)} ${xenonUnit}` : "Xenon unavailable" };
   }
   if (mode === "burnup") {
     const burnup = channel.averageBurnupMwdPerKg;
@@ -114,10 +147,15 @@ export function timeMapCell(snapshot: CanduSnapshot, channel: CanduChannelSnapsh
   return { background: color(mode, percent), reading: `Inlet End ${plan.incomingEnd} · ${timeZoneLabel(zone.logicalZoneId)} · ${percent.toFixed(1)}% filled` };
 }
 
-export function timeMapLegend(snapshot: CanduSnapshot, mode: TimeMapMode): string {
+export function timeMapLegend(snapshot: CanduSnapshot, mode: TimeMapMode,
+  result: CanduSnapshot["lastDayResult"] = snapshot.lastDayResult): string {
   if (mode === "power") return `Channel power (kW) · Above 6,500 pulses · Above 7,000 shakes · Limit ${(channelLimit(snapshot) / 1000).toLocaleString("en-US")} kW`;
   if (mode === "bundle-power") return `Maximum bundle power per channel (kW) · Latest solved reading · Limit ${(bundleLimit(snapshot) / 1000).toLocaleString("en-US")} kW`;
+  if (mode === "power-change") return result?.refuellingPower
+    ? "Immediate channel power change from latest fuelling (kW) · Blue = decrease · Orange = increase · ◆ = fuelled"
+    : "Immediate channel power change (kW) · Available after the first fuel move";
   if (mode === "inlet-zones") return "Inlet zone fill (%) · Six of eight fresh bundles go into this half · Grey = unavailable";
   if (mode === "ripple") return "Ripple · Percent of reference · 100% is the channel reference";
+  if (mode === "xenon") return `Mean channel xenon-135 (${xenonUnit}) · Latest solved reading`;
   return "Average channel burnup (MWd/kg)";
 }

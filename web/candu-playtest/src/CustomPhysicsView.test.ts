@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from "vitest";
+import { makePhysicsProfile } from "./physicsProfile";
 import { CustomPhysicsView } from "./CustomPhysicsView";
 
 it("hydrates a checkpoint draft, resets to defaults, and submits only changed values", () => {
@@ -81,4 +82,61 @@ it("restores and submits the DRAGON profile and resets the library selector", ()
   expect(build).toHaveBeenLastCalledWith(1001, {
     "practice.bundle37_branch": 5,
   });
+});
+
+it("preserves the design when importing physics and recovers earlier drafts after replacements", async () => {
+  const editor = new CustomPhysicsView(vi.fn());
+  const q = (selector: string) => editor.element.querySelector<HTMLInputElement>(selector)!;
+  const file = q("[type=file]");
+  const seed = q("[name=seed]");
+  seed.value = "0";
+  q("[type=text]").value = "Sketch";
+  q("[data-unlock]").click();
+  q(".design-face button").click();
+  const apply = async (text: string) => {
+    Object.defineProperty(file, "files", { configurable: true, value: [{
+      name: "settings.json", size: text.length, arrayBuffer: async () => new TextEncoder().encode(text).buffer,
+    }] });
+    file.dispatchEvent(new Event("change"));
+    await Promise.resolve();
+  };
+  const power = q('[name="practice.thermal_power_multiplier"]');
+  await apply(JSON.stringify(makePhysicsProfile({ [power.name]: .95 })));
+  expect(power.value).toBe("0.95");
+  expect(q("[type=text]").value).toBe("Sketch");
+  expect(q("[type=submit]").disabled).toBe(false);
+  expect(seed.value).toBe("0");
+  await apply(JSON.stringify(makePhysicsProfile({ [power.name]: 100 })));
+  expect(power.value).toBe("0.95");
+  q("[data-defaults]").click();
+  expect(q("[type=submit]").disabled).toBe(false);
+  q("[data-recover]").click();
+  expect(power.value).toBe("0.95");
+  q("[data-recover]").click();
+  expect(power.value).toBe("1");
+  expect(q("[type=submit]").disabled).toBe(false);
+});
+
+it("keeps half-pitch opt-in and prevents unsupported fuel combinations", () => {
+  const build = vi.fn();
+  const editor = new CustomPhysicsView(build);
+  editor.element.close = vi.fn();
+  const q = (selector: string) => editor.element.querySelector<HTMLInputElement>(selector)!;
+  q("[name=seed]").value = "1001";
+  const mesh = q('[name="practice.refine_devices"]');
+  const submit = () => q("form").dispatchEvent(new Event("submit", { cancelable: true }));
+  expect(mesh.value).toBe("0");
+  editor.setDraft({ "practice.refine_devices": 1 });
+  expect(mesh.value).toBe("1");
+  expect(q("#physics-mesh-note").hidden).toBe(false);
+  const fuel = q('[name="practice.bundle37_branch"]');
+  fuel.value = "2";
+  submit();
+  expect(build).not.toHaveBeenCalled();
+  expect(q("[data-status]").textContent).toContain("built-in game fuel");
+  fuel.value = "0";
+  submit();
+  expect(build).toHaveBeenCalledExactlyOnceWith(1001, { "practice.refine_devices": 1 });
+  q("[data-defaults]").click();
+  expect(mesh.value).toBe("0");
 });

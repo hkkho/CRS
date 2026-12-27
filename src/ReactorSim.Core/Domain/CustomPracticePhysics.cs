@@ -15,10 +15,12 @@ namespace ReactorSim.Core
 
         public CustomPracticePhysics(JObject values, double iodineYield = PracticeXenonData.GammaI,
             double xenonYield = PracticeXenonData.GammaXe, double thermalCaptureM2 = PracticeXenonData.SigmaGroup2M2,
-            double thermalWorthScale = 1)
+            double thermalWorthScale = 1, CoreLayout? layout = null, PracticeIncrements? increments = null)
         {
             double Scale(string name) => values.Value<double?>(name) ?? 1;
-            Local = new PracticeLocalResponse(values);
+            Increments = increments;
+            Layout = layout ?? Candu6CoreTopologyFactory.Standard;
+            Local = new PracticeLocalResponse(values, Layout);
             ThermalPowerMultiplier = Scale("thermal_power_multiplier");
             ZoneFastAbsorption = PracticeLiquidZoneRrsIdentity.Group1AbsorptionPerMPerFillFraction * Scale("lzc_fast_absorption_multiplier");
             ZoneThermalAbsorption = PracticeLiquidZoneRrsIdentity.Group2AbsorptionPerMPerFillFraction * Scale("lzc_thermal_absorption_multiplier");
@@ -32,6 +34,8 @@ namespace ReactorSim.Core
             SigmaThermal = SigmaThermalCapture * thermalWorthScale;
         }
 
+        internal PracticeIncrements? Increments { get; }
+        internal CoreLayout Layout { get; }
         internal PracticeLocalResponse Local { get; }
         public double ThermalPowerMultiplier { get; }
         public double ZoneFastAbsorption { get; }
@@ -47,9 +51,13 @@ namespace ReactorSim.Core
 
     public sealed partial class FullCoreDiffusionDataPack
     {
+        // Only generated practice packs have a content-derived version. Arbitrary JSON packs
+        // can supply their own version string, so they must never share a reference by that string.
+        internal string? PracticeContentKey { get; private set; }
         public const string CustomPracticeVersionPrefix = "custom-practice-v1-";
         internal CustomPracticePhysics PracticePhysics { get; }
         internal static byte[] BundleDigest(string text) => Sha256(text);
+        public CoreLayout Layout => PracticePhysics.Layout;
         public bool UsesReferenceLattice => PracticePhysics.Local.Library?.IsReference == true;
         public bool UsesBundleLibrary => PracticePhysics.Local.Library != null;
         public double PracticeThermalPowerMultiplier => PracticePhysics.ThermalPowerMultiplier;
@@ -57,7 +65,7 @@ namespace ReactorSim.Core
         public PracticeLiquidZoneRrsMapping CreatePracticeZoneMapping()
         {
             var result = PracticeLiquidZoneRrsMapping.TryCreateCandu6(
-                PracticePhysics.ZoneFastAbsorption, PracticePhysics.ZoneThermalAbsorption);
+                PracticePhysics.ZoneFastAbsorption, PracticePhysics.ZoneThermalAbsorption, Layout);
             if (!result.IsValid) throw new InvalidOperationException(result.FirstDiagnostic.ToString());
             return result.Value;
         }
@@ -78,6 +86,45 @@ namespace ReactorSim.Core
             if (requiredBasePack != null && requiredBasePack != activeBasePack)
                 return Invalid("CustomPhysics.Profile.BasePack", "basePack",
                     "This profile requires " + requiredBasePack + ", but the active base pack is " + activeBasePack + ".");
+            var layout = Candu6CoreTopologyFactory.Standard;
+            if (overrides.Keys.Any(k => k.StartsWith("layout.", StringComparison.Ordinal)))
+            {
+                var rows = new int[Candu6CoreTopologyFactory.GridHeight];
+                var remaining = overrides.ToDictionary(k => k.Key, k => k.Value, StringComparer.Ordinal);
+                for (int i = 0; i < rows.Length; i++)
+                {
+                    string key = "layout.row" + i.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    if (!remaining.TryGetValue(key, out double bits) || bits < 0 || bits >= (1 << Candu6CoreTopologyFactory.GridWidth) || bits != Math.Truncate(bits))
+                        return Invalid("CustomPhysics.Layout.Invalid", key, "Supply all 22 rows as unsigned 22-bit integers.");
+                    rows[i] = (int)bits;
+                    remaining.Remove(key);
+                }
+                overrides = remaining;
+                try { layout = CoreLayout.FromRows(rows); }
+                catch (ArgumentException ex) { return Invalid("CustomPhysics.Layout.Invalid", "layout", ex.Message); }
+                if (layout != Candu6CoreTopologyFactory.Standard)
+                {
+                    root["channel_count"] = layout.ChannelCount;
+                    root["topology_schema_id"] = layout.SchemaId;
+                    root["layout_rows"] = new JArray(rows);
+                    var zones = PracticeLiquidZoneRrsMapping.TryCreateCandu6(layout: layout);
+                    if (!zones.IsValid) return Invalid("CustomPhysics.Layout.Zones", "layout", zones.FirstDiagnostic.ToString());
+                }
+            }
+            PracticeIncrements? increments = null;
+            try
+            {
+                var layers = PracticeIncrements.Collect(overrides);
+                if (layers.Count > 0)
+                {
+                    increments = new PracticeIncrements(layout, layers);
+                    root["increments"] = layers;
+                }
+            }
+            catch (ArgumentException ex)
+            {
+                return Invalid("CustomPhysics.Increments.Invalid", "increments", ex.Message);
+            }
             var practice = new JObject
             {
                 ["thermal_power_multiplier"] = 1.0,
@@ -122,6 +169,7 @@ namespace ReactorSim.Core
             {
                 string path = edit.Key;
                 double value = edit.Value;
+                if (path.StartsWith("increments.", StringComparison.Ordinal)) continue;
                 if (PracticeLocalResponse.Fields.Any(f => path == "practice." + f.Key)) continue;
                 if (!fields.TryGetValue(path, out JValue field) || !ContractValidation.IsFinite(value) ||
                     value < 0 || (value == 0 && BitConverter.DoubleToInt64Bits(value) < 0))
@@ -156,6 +204,13 @@ namespace ReactorSim.Core
                 xenonRows[n]["burnup_j_per_kg_hm"] = fuelRows[n]["burnup_j_per_kg_hm"]!.DeepClone();
 
             double branch = practice.Value<double?>("bundle37_branch") ?? 0;
+            if (practice["refine_devices"] != null &&
+                (practice.Value<double>("refine_devices") != 1 || branch != 0))
+                return Invalid("CustomPhysics.Mesh.Unsupported", "practice.refine_devices",
+                    "Choose 0 or 1 for device refinement. Half-pitch requires built-in game fuel.");
+            if (layout != Candu6CoreTopologyFactory.Standard && branch == 1)
+                return Invalid("CustomPhysics.Layout.Reference", "practice.bundle37_branch",
+                    "The calibrated DRAGON reference cycle requires the standard outline. Choose built-in game fuel or a fixed branch.");
             if (branch != Math.Truncate(branch) || (branch != 1 && practice.Properties().Any(p =>
                 p.Name.StartsWith("bundle37_", StringComparison.Ordinal) && p.Name != "bundle37_branch")))
                 return Invalid("CustomPhysics.Bundle.Branch", "practice.bundle37_branch",
@@ -181,6 +236,8 @@ namespace ReactorSim.Core
                         RadialReflector.S12, RadialReflector.S21);
                 }
             }
+            // Warm starts change the floating-point convergence path for refined replays only.
+            if (practice["refine_devices"] != null) root["mesh_solver_revision"] = 3;
             string version = CustomPracticeVersionPrefix + BitConverter.ToString(Sha256(root.ToString(Formatting.None)))
                 .Replace("-", string.Empty).ToLowerInvariant();
             var table = root["coefficient_tables"]![0]!;
@@ -190,7 +247,9 @@ namespace ReactorSim.Core
             root["data_pack_version"] = version;
             root["evidence_class"] = "custom-practice";
             if (branch == 0) root["source_provenance"] = "Player-configured practice physics based on the embedded CANDU-6 pack.";
-            return TryLoadJson(root.ToString(Formatting.None), practice);
+            var result = TryLoadJson(root.ToString(Formatting.None), practice, layout, increments);
+            if (result.IsValid) result.Value.PracticeContentKey = version;
+            return result;
         }
     }
 }

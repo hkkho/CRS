@@ -8,6 +8,54 @@ namespace ReactorSim.Browser.Tests;
 public sealed class DemoModeTests
 {
     [Fact]
+    public void CustomPracticeMixesFastAndNormalTicksWithoutChangingOrderCapacity()
+    {
+        var runtime = new PlaytestRuntime();
+        var initial = Parse(runtime.Initialize("""{"protocol":"candu-playtest-v2","pacingMode":"demo-3h","seed":1001,"customPhysics":{"practice.left_rod_fraction":0.01}}"""));
+        Assert.True(initial.GetProperty("accepted").GetBoolean());
+        const string command = "\"type\":\"commit-day\",\"expectedCompletedDays\":0,\"channelIndices\":[]";
+        foreach (var hours in new[] { "0", "12", "3.5", "null" })
+            Assert.False(Send(runtime, command + ",\"stepHours\":" + hours).GetProperty("accepted").GetBoolean());
+        Assert.False(Send(runtime, command.Replace("[]", "[210,211]") + ",\"stepHours\":6").GetProperty("accepted").GetBoolean());
+
+        var progress = Parse(runtime.BeginDailyDispatchJson("""{"protocol":"candu-playtest-v2","type":"commit-day","channelIndices":[210],"expectedCompletedDays":0,"stepHours":6}"""));
+        Assert.Equal(21600, progress.GetProperty("requestedSimulationSeconds").GetDouble());
+        while (!progress.GetProperty("completed").GetBoolean()) progress = Parse(runtime.ContinueDailyDispatchJson());
+        var fast = Parse(progress.GetProperty("responseJson").GetString()!).GetProperty("snapshot");
+        Assert.Equal(21600, fast.GetProperty("simulationTimeSeconds").GetDouble());
+        Assert.Equal(8, fast.GetProperty("shift").GetProperty("fuelConsumed").GetInt32());
+        foreach (var hours in new[] { 3, 6, 6, 6 })
+            Assert.True(Send(runtime, command + (hours == 3 ? "" : ",\"stepHours\":6")).GetProperty("accepted").GetBoolean());
+        var snapshot = Parse(runtime.GetSnapshotJson());
+        Assert.Equal(97200, snapshot.GetProperty("simulationTimeSeconds").GetDouble());
+        Assert.Equal(1, snapshot.GetProperty("completedDays").GetInt32());
+    }
+
+    [Fact]
+    public void ThreeHourPreviewRejectsExtraOrdersAndKeepsCadenceOnReset()
+    {
+        var runtime = new PlaytestRuntime();
+        var initial = Parse(runtime.Initialize("""{"protocol":"candu-playtest-v2","pacingMode":"demo-3h","seed":1001}"""));
+        Assert.Equal(GameSession.ThreeHourIntegrationId,
+            initial.GetProperty("snapshot").GetProperty("physics").GetProperty("cadenceIdentity").GetString());
+        var rejected = Send(runtime, "\"type\":\"commit-day\",\"expectedCompletedDays\":0,\"channelIndices\":[210,211]");
+        Assert.False(rejected.GetProperty("accepted").GetBoolean());
+        Assert.Equal(0, rejected.GetProperty("snapshot").GetProperty("shift").GetProperty("fuelConsumed").GetInt32());
+        var step = Send(runtime, "\"type\":\"commit-day\",\"expectedCompletedDays\":0,\"channelIndices\":[210]");
+        Assert.True(step.GetProperty("accepted").GetBoolean());
+        var snapshot = step.GetProperty("snapshot");
+        Assert.Equal(10800, snapshot.GetProperty("simulationTimeSeconds").GetDouble());
+        Assert.Equal(8, snapshot.GetProperty("shift").GetProperty("fuelConsumed").GetInt32());
+        var power = snapshot.GetProperty("lastDayResult").GetProperty("refuellingPower");
+        Assert.Equal(initial.GetProperty("snapshot").GetProperty("core").GetProperty("channels")[210].GetProperty("powerWatts").GetDouble(),
+            power.GetProperty("beforeWatts")[210].GetDouble());
+        Assert.Equal(snapshot.GetProperty("core").GetProperty("channels")[210].GetProperty("powerWatts").GetDouble(),
+            power.GetProperty("endWatts")[210].GetDouble());
+        var reset = Send(runtime, "\"type\":\"reset\"");
+        Assert.Equal("demo-3h", reset.GetProperty("snapshot").GetProperty("pacingMode").GetString());
+    }
+
+    [Fact]
     public void TimeBasedRefuelsImmediatelyAndAdvancesAtomicHalfDaysWithCompactSnapshots()
     {
         var runtime = new PlaytestRuntime();
@@ -76,6 +124,19 @@ public sealed class DemoModeTests
             var readings = compact.GetProperty("demoReadings");
             Assert.Equal(380 * 12, readings.GetProperty("bundlePowerWatts").GetArrayLength());
             Assert.Equal(sequence == 0 ? 24 : 0, readings.GetProperty("bundleIdentities").GetArrayLength());
+            Assert.True(readings.GetProperty("channels")[210].GetProperty("xenon").GetProperty("meanXe135NumberDensityM3").GetDouble() > 0);
+            var receipt = compact.GetProperty("snapshotPatch").GetProperty("lastDayResult");
+            Assert.Equal(sequence == 0, receipt.TryGetProperty("refuellingPower", out var power));
+            if (sequence == 0)
+            {
+                foreach (var metric in new[] { "beforeWatts", "afterWatts", "endWatts", "beforePeakBundleWatts", "afterPeakBundleWatts", "endPeakBundleWatts" })
+                    Assert.Equal(380, power.GetProperty(metric).GetArrayLength());
+                Assert.Equal(readings.GetProperty("channels")[210].GetProperty("powerWatts").GetDouble(),
+                    power.GetProperty("endWatts")[210].GetDouble());
+                double peakBundleWatts = Enumerable.Range(210 * 12, 12).Max(
+                    index => readings.GetProperty("bundlePowerWatts")[index].GetDouble());
+                Assert.Equal(peakBundleWatts, power.GetProperty("endPeakBundleWatts")[210].GetDouble());
+            }
         }
 
         var end = Parse(modern.GetSnapshotJson());

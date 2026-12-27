@@ -44,6 +44,8 @@ namespace ReactorSim.Core
                 {
                     "practice" => section.Name,
                     "geometry" => section.Name,
+                    "layout" => section.Name,
+                    "increments" => section.Name,
                     "adjusters" => section.Name,
                     "solver" => section.Name,
                     "fuel_rows" => "coefficient_tables[0].rows",
@@ -53,7 +55,7 @@ namespace ReactorSim.Core
                 if (path == null || !(section.Value is JObject fields))
                     return Invalid("CustomPhysics.Profile.Section", section.Name, "A supported parameter section is required.");
                 bool rows = section.Name == "fuel_rows" || section.Name == "xenon_rows";
-                if (!TryCollectProfileEdits(fields, path, rows || section.Name == "geometry", rows, edits, out string failure))
+                if (!TryCollectProfileEdits(fields, path, rows || section.Name == "geometry" || section.Name == "increments", rows, edits, out string failure))
                     return Invalid("CustomPhysics.Profile.Parameter", failure, "Use numeric parameters and nonempty groups.");
             }
 

@@ -18,14 +18,14 @@ const lessons: readonly { title: string; map: TimeMapMode; trend?: DemoTrendMode
     text: "Burnup is accumulated thermal energy per kilogram of heavy metal. The Burnup tab averages all twelve bundles. A move pushes eight bundles out in the channel’s flow direction and shifts the four retained bundles to new positions. Use the outgoing average to compare candidates. Each outgoing bundle scores its burnup in MWd/kg minus 6." },
   { title: "Read liquid-zone headroom", map: "inlet-zones", trend: "zones",
     text: "The Inlet zones tab shows the inlet half, where six of the eight fresh bundles land. Compare Avg. Zone Fill with the individual gauges. A comfortable average can hide a nearly full zone. The Zone fills trend below the gauges plots the core average and both ends of your selected channel." },
-  { title: "Read tilt, multiplication and poison", map: "power",
-    text: "Global axial tilt shows which end carries more thermal flux. Positive means End B and negative means End A. Keff measures neutron multiplication. At 1 the neutron population is steady. Iodine decays into neutron-absorbing xenon, which changes reactivity and the power distribution as its concentration changes." },
+  { title: "Read tilt, multiplication and poison", map: "xenon",
+    text: "Xenon shows the mean Xe-135 density across each channel’s twelve bundles. Global axial tilt shows which end carries more thermal flux. Positive means End B and negative means End A. Keff measures neutron multiplication. At 1 the neutron population is steady. Iodine decays into neutron-absorbing xenon, which changes reactivity and the power distribution as its concentration changes." },
   { title: "Check all four operating limits", map: "power",
-    text: "Check the whole core before committing. The game checks the solved fuel batch and the half-day endpoint. Equality at a limit is allowed. In regular play, crossing a limit opens the Run ended dialog with the reason. Retry seed repeats that core and New core draws a different one. A rejected solve leaves the previous state available for inspection." },
+    text: "Check the whole core before committing. The game checks the core after each order and again at the end of the three-hour cycle. Equality at a limit is allowed. In regular play, crossing a limit opens the Run ended dialog with the reason. Retry seed repeats that core and New core draws a different one. A rejected solve leaves the previous state available for inspection." },
   { title: "Compare two channels and refuel one", map: "burnup",
-    text: "Look for high outgoing burnup with room below the power limits. Check ripple and inlet zone fill. Fresh fuel can raise power in nearby channels too. Compare the two channel cards, then use Queue fuel here and advance 12 hours. In regular play, use Queue fuel in the Selected channel panel." },
-  { title: "Review the solved result", map: "power", trend: "zones",
-    text: "Compare the starting and final readings. In Live trends, switch between Power and Zone fills to see each change over time. Open Zone response to last fuel batch in Fuel orders to compare the immediate move with the half-day endpoint. The score combines outgoing burnup minus fuel cost, zone balance, and operating points from ripple and tilt. Regular play advances automatically. Use Pause to inspect the core." },
+    text: "Look for high outgoing burnup with room below the power limits. Check ripple and inlet zone fill. Fresh fuel can raise power in nearby channels too. Compare the two channel cards, then use Queue fuel here and advance 3 hours. In regular play, the oldest waiting order runs each cycle. Leave the queue empty to wait." },
+  { title: "Review the solved result", map: "power-change", trend: "zones",
+    text: "Power change shows the immediate effect of refuelling. Select a neighbour of the marked channel and compare its power before fuel, just after fuel and at step end. Open Zone response to last fuel order in Fuel orders to compare the immediate move with the three-hour endpoint. The score combines outgoing burnup minus fuel cost, zone balance, and operating points from ripple and tilt. Regular play advances automatically. Use Pause to inspect the core." },
 ];
 const exercise = lessons.length - 2;
 const result = lessons.length - 1;
@@ -147,7 +147,7 @@ export class DemoTutorialView {
     this.retry.disabled = busy;
     this.retry.textContent = this.step === result ? "Try the other channel" : "Retry from the same core";
     this.next.disabled = busy || !!failed || (practice && !solved && !this.loop.canStep);
-    this.next.textContent = practice ? solved ? "See result" : "Advance 12 hours" : this.step === result ? "Finish tutorial" : "Next lesson";
+    this.next.textContent = practice ? solved ? "See result" : "Advance 3 hours" : this.step === result ? "Finish tutorial" : "Next lesson";
     const message = busy ? "Waiting for the simulator…" : failed ?? (practice
       ? solved ? "The solved result is ready." : queuedChannel ? `${gridCoordinateLabel(queuedChannel)} queued. Advance when ready or remove the order to change your choice.`
         : "Choose one of the two example channels, then press Queue fuel." : "");

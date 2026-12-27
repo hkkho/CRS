@@ -1,8 +1,17 @@
 import pack from "../../../data/packs/candu6-two-group-diffusion-pack-v1.json";
+import extendedExample from "../../../data/designs/extended-384.crs.json";
+import gridExample from "../../../data/profiles/lattice-grid.json";
+import localExample from "../../../data/profiles/local-response.json";
 import bundleExample from "../../../data/profiles/bundle37.json";
 import type { CustomPhysics } from "./customPhysics";
 import { makePhysicsProfile, maxProfileBytes, readPhysicsProfile } from "./physicsProfile";
+import { layoutMask, withLayout, makeDesign, maxDesignBytes, readDesign, standardMask } from "./coreDesign";
+import { IncrementEditor } from "./IncrementEditor";
+import { layerName, placements, readLayers, writeLayers } from "./incrementLayers";
+import { CoreDesigner } from "./CoreDesigner";
+import { DesignLibrary } from "./DesignLibrary";
 import "./customPhysics.css";
+import "./coreDesigner.css";
 
 const runtimeFields = [
   ["thermal_power_multiplier", "Thermal power (× 2,064 MW)", 1, 0.01, 10],
@@ -26,14 +35,18 @@ function labelFor(key: string): string {
   return label[0].toUpperCase() + label.slice(1);
 }
 
-type SectionId = "operating" | "geometry" | "fuel" | "solver";
+type SectionId = "increments" | "library" | "layout" | "review" | "operating" | "geometry" | "fuel" | "solver";
 type Field = { input: HTMLInputElement | HTMLSelectElement; baseline: number; section: SectionId; name: string };
 
 const sections: [SectionId, string][] = [
   ["operating", "Power and poisons"],
+  ["layout", "Core layout"],
+  ["increments", "Devices & structures"],
   ["geometry", "Geometry and adjusters"],
   ["fuel", "Fuel and xenon table"],
   ["solver", "Solver tolerances and iteration limits"],
+  ["review", "Review changes"],
+  ["library", "My designs"],
 ];
 
 const fuelColumns = [
@@ -63,6 +76,10 @@ export class CustomPhysicsView {
   private readonly form: HTMLFormElement;
   private draft: CustomPhysics = {};
   private active: SectionId = "operating";
+  private readonly increments: IncrementEditor;
+  private readonly designer: CoreDesigner;
+  private readonly library: DesignLibrary;
+  private readonly undo: (() => void)[] = [];
   private loadGeneration = 0;
 
   constructor(start: (seed: number, physics: CustomPhysics) => void) {
@@ -74,6 +91,7 @@ export class CustomPhysicsView {
           <label class="physics-seed">Core seed <input name="seed" type="number" required min="0" max="4294967295" step="1"></label>
         </div>
         <div class="physics-file-actions">
+          <button type="button" data-library>My designs</button>
           <button type="button" data-load>Load profile</button>
           <button type="button" data-save>Save profile</button>
           <input type="file" accept=".json,application/json" hidden>
@@ -86,7 +104,8 @@ export class CustomPhysicsView {
         <div class="physics-panels"></div>
       </div>
       <footer>
-        <p data-count aria-live="polite"></p>
+        <div><button type="button" data-count aria-live="polite"></button>
+          <button type="button" data-recover hidden>Undo replace</button></div>
         <div class="physics-actions">
           <button type="button" data-defaults>Restore defaults</button>
           <button type="button" data-cancel>Cancel</button>
@@ -156,6 +175,7 @@ export class CustomPhysicsView {
     example.textContent = "Load DRAGON example · full power";
     example.addEventListener("click", () => {
       this.loadGeneration++;
+      this.remember();
       this.writeFields(readPhysicsProfile(JSON.stringify(bundleExample), this.fields.keys()));
       this.showStatus("Loaded 37-element reference with local feedback at full power.");
     });
@@ -196,6 +216,70 @@ export class CustomPhysicsView {
     this.fuelTable(this.panels.get("fuel")!);
     this.record(this.group(this.panels.get("solver")!, "Convergence settings"), "solver", pack.solver, "solver");
 
+    this.designer = new CoreDesigner(key => this.fields.get(key)!.input as HTMLInputElement, () => {
+      this.loadGeneration++;
+      this.showStatus("");
+      this.updateCount();
+    });
+    this.panels.get("layout")!.append(this.designer.element);
+    this.increments = new IncrementEditor(() => this.designer.mask, () => {
+      this.loadGeneration++;
+      this.showStatus("");
+      this.updateCount();
+    });
+    const mesh = document.createElement("select");
+    mesh.name = "practice.refine_devices";
+    mesh.required = true;
+    mesh.add(new Option("Full pitch · default", "0"));
+    mesh.add(new Option("Half pitch near devices", "1"));
+    const meshLabel = document.createElement("label");
+    meshLabel.append("Solver mesh", mesh);
+    const meshNote = document.createElement("p");
+    meshNote.id = "physics-mesh-note";
+    meshNote.textContent = "Splits cells at adjusters, liquid zones and painted sites into four. Slower solves. Requires built-in game fuel.";
+    mesh.setAttribute("aria-describedby", meshNote.id);
+    this.fields.set(mesh.name, { input: mesh, baseline: 0, section: "increments", name: "Solver mesh" });
+    this.increments.element.querySelector(".layer-controls")!.prepend(meshLabel, meshNote);
+    this.panels.get("increments")!.append(this.increments.element);
+    this.library = new DesignLibrary(name => {
+      if (!this.seed.reportValidity()) return;
+      const values = this.readFields();
+      if (values) return JSON.stringify(makeDesign(name, this.seed.valueAsNumber, this.designer.mask, values), null, 2);
+    }, text => {
+      this.loadGeneration++;
+      this.applyFile(text, "saved design");
+    }, download, (text, error) => this.showStatus(text, error));
+    const examples = document.createElement("div");
+    examples.className = "design-actions";
+    examples.setAttribute("role", "group");
+    examples.setAttribute("aria-label", "Example physics profiles");
+    for (const [name, profile] of [
+      ["Local feedback", localExample], ["Lattice grid", gridExample], ["DRAGON reference", bundleExample],
+    ] as const) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = name;
+      button.onclick = () => {
+        this.loadGeneration++;
+        this.applyFile(JSON.stringify(profile), name);
+      };
+      examples.append(button);
+    }
+    const library = this.panels.get("library")!;
+    const caption = document.createElement("h4");
+    caption.textContent = "Try an example with this seed and outline";
+    const sample = document.createElement("button");
+    sample.type = "button";
+    sample.textContent = "Load Extended 384 · seed 1001";
+    sample.onclick = () => {
+      this.loadGeneration++;
+      this.applyFile(JSON.stringify(extendedExample), extendedExample.name);
+    };
+    library.append(sample, this.library.element, caption, examples);
+    this.form.querySelector("[data-library]")!.addEventListener("click", () => this.showSection("library"));
+    this.count.title = "Review changes";
+    this.count.addEventListener("click", () => this.showSection("review"));
+    this.form.querySelector("[data-recover]")!.addEventListener("click", () => this.undo.pop()?.());
     const fileInput = this.form.querySelector<HTMLInputElement>("input[type=file]")!;
     this.form.querySelector("[data-load]")!.addEventListener("click", () => fileInput.click());
     fileInput.addEventListener("change", () => {
@@ -206,22 +290,26 @@ export class CustomPhysicsView {
     this.form.querySelector("[data-save]")!.addEventListener("click", () => {
       const overrides = this.readFields();
       if (!overrides) return;
-      const blob = new Blob([JSON.stringify(makePhysicsProfile(overrides), null, 2) + "\n"], { type: "application/json" });
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(blob);
-      link.download = "crs-physics-profile.json";
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 0);
-      this.showStatus("Physics profile saved.");
+      download(JSON.stringify(makePhysicsProfile(overrides), null, 2), "crs-physics-profile.json");
+      this.showStatus("Physics profile download requested.");
     });
-    this.form.addEventListener("input", () => this.updateCount());
-    this.form.querySelector("[data-defaults]")!.addEventListener("click", () => {
+    this.form.addEventListener("input", event => {
+      if (event.target === this.sectionPicker || event.target === fileInput) return;
       this.loadGeneration++;
       this.showStatus("");
+      this.updateCount();
+    });
+    this.form.querySelector("[data-defaults]")!.addEventListener("click", () => {
+      this.loadGeneration++;
+      this.remember();
+      this.showStatus("Restored the standard outline and physics defaults.");
+      this.designer.load(standardMask);
       this.writeFields({});
     });
     const cancel = () => {
       this.loadGeneration++;
+      this.designer.load(layoutMask(this.draft));
+      this.library.title = "";
       this.writeFields(this.draft);
       this.element.close();
     };
@@ -233,9 +321,9 @@ export class CustomPhysicsView {
       const overrides = this.readFields();
       if (!overrides) return;
       this.loadGeneration++;
-      this.draft = overrides;
+      this.draft = withLayout(overrides, this.designer.mask);
       this.element.close();
-      start(this.seed.valueAsNumber, overrides);
+      start(this.seed.valueAsNumber, this.draft);
     });
     this.showSection("operating");
     this.updateCount();
@@ -243,14 +331,17 @@ export class CustomPhysicsView {
 
   open(seed: string): void {
     this.loadGeneration++;
+    this.undo.length = 0;
+    this.form.querySelector<HTMLElement>("[data-recover]")!.hidden = true;
     this.seed.value = seed;
     this.showStatus("");
-    this.showSection("operating");
+    this.showSection(this.designer.mask === standardMask ? "operating" : "layout");
     this.element.showModal();
   }
 
   setDraft(physics: CustomPhysics): void {
     this.draft = physics;
+    this.designer.load(layoutMask(physics));
     this.writeFields(physics);
   }
 
@@ -262,18 +353,10 @@ export class CustomPhysicsView {
   private async loadFile(file: File): Promise<void> {
     const generation = ++this.loadGeneration;
     try {
-      if (file.size > maxProfileBytes) throw new Error("Choose a JSON profile no larger than 64 KiB.");
+      if (file.size > maxDesignBytes) throw new Error("Choose a design under 96 KiB or a profile up to 64 KiB.");
       const text = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
       if (generation !== this.loadGeneration) return;
-      const overrides = readPhysicsProfile(text, this.fields.keys());
-      for (const [path, value] of Object.entries(overrides)) {
-        const { input, name } = this.fields.get(path)!;
-        const check = input.cloneNode(true) as typeof input;
-        check.value = String(value);
-        if (!check.validity.valid) throw new Error(name + ". " + check.validationMessage);
-      }
-      this.writeFields(overrides);
-      this.showStatus("Loaded " + file.name + ". Review the values before building.");
+      this.applyFile(text, file.name);
     } catch (error) {
       if (generation === this.loadGeneration) {
         this.showStatus(error instanceof Error ? error.message : "The physics profile could not be read.", true);
@@ -281,8 +364,106 @@ export class CustomPhysicsView {
     }
   }
 
+  private applyFile(text: string, filename: string): void {
+    const bytes = new TextEncoder().encode(text).length;
+    const design = readDesign(text, this.fields.keys());
+    if (design.seed === undefined && bytes > maxProfileBytes) throw new Error("Profile exceeds 64 KiB.");
+    for (const [path, value] of Object.entries(design.physics)) {
+      if (path.startsWith("increments.")) continue;
+      const { input, name } = this.fields.get(path)!;
+      const check = input.cloneNode(true) as typeof input;
+      check.disabled = false;
+      check.value = String(value);
+      if (!check.validity.valid) throw new Error(name + ". " + check.validationMessage);
+    }
+    writeLayers(readLayers(design.physics), design.seed === undefined ? this.designer.mask : design.mask);
+    this.remember();
+    if (design.seed !== undefined) {
+      this.seed.value = String(design.seed);
+      this.library.title = design.name;
+      this.designer.load(design.mask);
+    }
+    this.writeFields(design.physics);
+    this.showStatus("Loaded " + filename + ". Review changes before building.");
+    if (this.designer.mask !== standardMask) this.showSection("layout");
+    else if (this.active === "library") this.showSection("review");
+  }
+
+  private remember(): void {
+    const values = Array.from(this.fields.values(), ({ input }) => [input, input.value] as const);
+    const layers = this.increments.layers.map(l => ({ ...l, cells: new Set(l.cells) }));
+    const seed = this.seed.value, mask = this.designer.mask, title = this.library.title;
+    const button = this.form.querySelector<HTMLElement>("[data-recover]")!;
+    button.hidden = false;
+    if (this.undo.length === 10) this.undo.shift();
+    this.undo.push(() => {
+      this.loadGeneration++;
+      for (const [input, value] of values) input.value = value;
+      this.seed.value = seed;
+      this.library.title = title;
+      this.designer.load(mask);
+      this.increments.load(layers);
+      this.updateCount();
+      this.showStatus("Recovered the previous draft.");
+      button.hidden = !this.undo.length;
+    });
+  }
+
+  private review(): void {
+    const panel = this.panels.get("review")!;
+    panel.replaceChildren(panel.firstElementChild!);
+    const summary = document.createElement("p");
+    summary.textContent = this.designer.mask === standardMask ? "Standard outline · " + this.count.textContent :
+      "Custom outline · " + (this.designer.mask.split("1").length - 1) + " channels. Export a design to include the layout.";
+    panel.append(summary);
+    this.increments.layers.forEach((l, index) => {
+      if (!l.cells.size) return;
+      const row = document.createElement("div");
+      row.className = "change-row";
+      const go = document.createElement("button"), clear = document.createElement("button");
+      go.type = clear.type = "button";
+      go.textContent = layerName(l.id) + " · " + placements[l.placement] + " × " + l.cells.size;
+      go.onclick = () => { this.increments.select(index); this.showSection("increments"); };
+      const value = document.createElement("span");
+      value.textContent = "Positions " + l.first + "–" + l.last + " · fast " + l.fast +
+        ", thermal " + l.thermal + ", scatter " + l.scatter + " m⁻¹";
+      clear.textContent = "Clear";
+      clear.onclick = () => this.increments.clear(index);
+      row.append(go, value, clear);
+      panel.append(row);
+    });
+    for (const { input, name, baseline, section } of this.fields.values()) {
+      if (input.validity.valid && Number(input.value) === baseline) continue;
+      const row = document.createElement("div");
+      row.className = "change-row";
+      const go = document.createElement("button");
+      go.type = "button";
+      go.textContent = name;
+      go.onclick = () => { this.showSection(section); input.focus(); };
+      const value = document.createElement("span");
+      value.textContent = input instanceof HTMLSelectElement ?
+        input.options[baseline].text + " → " + input.selectedOptions[0]?.text :
+        baseline + " → " + (input.validity.valid ? input.value : "Invalid");
+      const reset = document.createElement("button");
+      reset.type = "button";
+      reset.textContent = "Reset";
+      reset.setAttribute("aria-label", "Reset " + name);
+      reset.onclick = () => {
+        input.value = String(baseline);
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        this.count.focus();
+      };
+      row.append(go, value, reset);
+      panel.append(row);
+    }
+  }
+
   private showSection(id: SectionId): void {
+    if (id === "library") this.library.refresh();
+    if (id === "review") this.review();
     this.active = id;
+    if (id === "increments") this.increments.refresh();
     this.sectionPicker.value = id;
     for (const [key, panel] of this.panels) panel.hidden = key !== id;
     for (const [key, button] of this.navigation) button.setAttribute("aria-pressed", String(key === id));
@@ -300,33 +481,60 @@ export class CustomPhysicsView {
       const value = Number(input.value);
       if (value !== baseline) overrides[path] = value;
     }
+    if (overrides["practice.refine_devices"] && overrides["practice.bundle37_branch"]) {
+      this.showSection("geometry");
+      this.showStatus("Choose built-in game fuel or switch to full pitch in Devices & structures.", true);
+      return;
+    }
     if (Object.keys(overrides).some(key => key.startsWith("practice.grid_")) &&
         (overrides["practice.fuel_temperature_feedback"] || overrides["practice.moderator_density_feedback"])) {
       this.showSection("geometry");
       this.status.textContent = "Set both illustrative response strengths to zero before using the lattice grid.";
       return;
     }
+    try {
+      Object.assign(overrides, writeLayers(this.increments.layers, this.designer.mask));
+    } catch (error) {
+      const message = (error as Error).message;
+      const index = this.increments.layers.findIndex(l => message.includes(layerName(l.id)));
+      if (index >= 0) this.increments.select(index);
+      this.showSection("increments");
+      this.showStatus(message, true);
+      return;
+    }
+    if (Object.keys(withLayout(overrides, this.designer.mask)).length > 512) {
+      this.showStatus("This design exceeds 512 settings. Clear a layer or reset some changes.", true);
+      return;
+    }
     return overrides;
   }
 
   private writeFields(physics: CustomPhysics): void {
+    this.increments.load(readLayers(physics));
     for (const [key, { input, baseline }] of this.fields) input.value = String(physics[key] ?? baseline);
     this.updateCount();
   }
 
   private updateCount(): void {
-    let changed = 0;
+    let changed = this.increments.layers.filter(l => l.cells.size).length;
+    this.form.querySelector<HTMLElement>("#physics-mesh-note")!.hidden =
+      this.fields.get("practice.refine_devices")!.input.value !== "1";
     const reference = this.fields.get("practice.bundle37_branch")!.input.value === "1";
     for (const [key, { input, baseline }] of this.fields) {
       if (key.startsWith("practice.bundle37_") && key !== "practice.bundle37_branch") {
         input.disabled = !reference;
       }
-      const edited = Number(input.value) !== baseline;
+      const edited = !input.validity.valid || Number(input.value) !== baseline;
       input.classList.toggle("physics-edited", edited);
       if (edited) changed++;
     }
-    const message = changed === 0 ? "Built-in defaults" : changed + (changed === 1 ? " edited parameter" : " edited parameters");
+    this.designer.refresh();
+    const custom = this.designer.mask !== standardMask;
+    this.form.querySelector<HTMLButtonElement>("[data-save]")!.disabled = custom;
+    this.form.querySelector<HTMLButtonElement>("[data-save]")!.title = custom ? "Use My designs to export the layout and settings together." : "Download physics settings";
+    const message = custom ? "Custom layout · " + changed + " edits" : changed === 0 ? "Built-in defaults" : changed + (changed === 1 ? " edited parameter" : " edited parameters");
     if (this.count.textContent !== message) this.count.textContent = message;
+    if (this.active === "review") this.review();
   }
 
   private group(parent: Element, title: string): HTMLElement {
@@ -425,4 +633,13 @@ export class CustomPhysicsView {
     this.fields.set(path, { input, section, name, baseline: value });
     return input;
   }
+}
+
+
+function download(text: string, filename: string): void {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([text + "\n"], { type: "application/json" }));
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 0);
 }

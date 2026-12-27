@@ -14,6 +14,19 @@ public sealed class PracticePhysicsProfileTests
         """;
 
     [Fact]
+    public void ProfilePreservesGapPlacementAndRange()
+    {
+        var profile = FullCoreDiffusionDataPack.TryLoadPracticeProfile(Header + """
+            {"increments":{"device1":{"placement":3,"row0":256,"first":6,"last":7,
+             "fast":0,"thermal":0.001,"scatter":0}}}}
+            """);
+        Assert.True(profile.IsValid);
+        var entries = profile.Value.PracticePhysics.Increments!.Entries;
+        Assert.Equal(8, entries.Count);
+        Assert.All(entries, e => Assert.Equal(0.00025, e.Thermal));
+    }
+
+    [Fact]
     public void ProfileAndLegacyEditsProduceTheSamePackAndLinkedXenonKnot()
     {
         var profile = FullCoreDiffusionDataPack.TryLoadPracticeProfile(Header + """

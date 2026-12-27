@@ -1,4 +1,4 @@
-# The spatial solver and half-day approximation
+# The spatial solver and exposure approximation
 
 CRS calculates neutron balance over 4,560 spatial nodes: 380 channels multiplied
 by twelve bundle positions. Each node has fast and thermal flux, material
@@ -55,6 +55,6 @@ The active model extrapolates radial flux to zero on a concentric circle and axi
 
 ## Time-based exposure
 
-In time-based play, after the waiting fuel batch, the shared model uses the accepted post-fuelling shape and flux to integrate energy, burnup and poison over 43,200 seconds. The next equilibrium solve produces the endpoint. Iterations improve the endpoint solution. They do not sample power inside the interval. The browser blends the readings for playback.
+In standard play, after any fuel order, the shared model uses the accepted post-fuelling shape and flux to integrate energy, burnup and poison over 10,800 seconds or 21,600 seconds at 2×. The next equilibrium solve produces the endpoint. Iterations improve the endpoint solution. They do not sample power inside the interval. The browser blends the readings for playback.
 
 The [shared step contract](../../gameplay/daily-turn-mode.md) explains adoption and failure. Daily and real-time comparison modes use separate integration cadences.

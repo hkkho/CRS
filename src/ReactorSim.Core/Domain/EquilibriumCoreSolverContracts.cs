@@ -433,7 +433,8 @@ namespace ReactorSim.Core
         internal ContractValidationResult<EquilibriumCoreProjection> TrySolveCandidate(
             EquilibriumCorePreparedCandidates prepared,
             FullCoreDiffusionSolveResult initialSpatialSolve,
-            StaticAbsorptionOverlay? staticAbsorptionOverlay = null)
+            StaticAbsorptionOverlay? staticAbsorptionOverlay = null,
+            SpatialConvergencePolicy? trialPolicy = null)
         {
 #if RUNTIME_PROFILE
             using var profileScope = ReactorSim.Core.RuntimeProfile.Measure("equilibrium-candidate");
@@ -479,7 +480,9 @@ namespace ReactorSim.Core
                         entries[entry.Node] = composed.Value;
                     }
                     var combined = StaticAbsorptionOverlay.TryCreate(
-                        prepared.BackgroundOverlay.SourceIdentity + "+" + staticAbsorptionOverlay.SourceIdentity, entries.Values);
+                        prepared.BackgroundOverlay.SourceIdentity + "+" + staticAbsorptionOverlay.SourceIdentity, entries.Values,
+                        _spatialModel.Mesh != null && staticAbsorptionOverlay.SourceIdentity == PracticeLiquidZoneRrsIdentity.OverlayIdentity
+                            ? staticAbsorptionOverlay : null);
                     if (!combined.IsValid) return InvalidCandidate(combined.FirstDiagnostic.Code,
                         combined.FirstDiagnostic.Path, combined.FirstDiagnostic.Message);
                     staticAbsorptionOverlay = combined.Value;
@@ -493,7 +496,7 @@ namespace ReactorSim.Core
                     initialSpatialSolve.EffectiveK,
                     initialSpatialSolve.Group1Flux,
                     initialSpatialSolve.Group2Flux,
-                    staticAbsorptionOverlay);
+                    staticAbsorptionOverlay, initialSpatialSolve, trialPolicy);
             if (!spatial.IsValid)
             {
                 return InvalidCandidate(
@@ -570,13 +573,7 @@ namespace ReactorSim.Core
             }
 
             ContractValidationResult<FullCoreDiffusionSolveResult> spatial =
-                _spatialModel.TrySolve(
-                    bundles.ToArray(),
-                    staticAbsorptionOverlay,
-                    _targetPowerWatts,
-                    initialSpatialSolve.EffectiveK,
-                    initialSpatialSolve.Group1Flux,
-                    initialSpatialSolve.Group2Flux);
+                _spatialModel.TrySolveFrom(bundles, _targetPowerWatts, initialSpatialSolve, staticAbsorptionOverlay);
             if (!spatial.IsValid)
             {
                 return InvalidCandidate(
@@ -631,12 +628,7 @@ namespace ReactorSim.Core
             }
 
             ContractValidationResult<FullCoreDiffusionSolveResult> spatial =
-                _spatialModel.TrySolve(
-                    bundles.ToArray(),
-                    _targetPowerWatts,
-                    initialSpatialSolve.EffectiveK,
-                    initialSpatialSolve.Group1Flux,
-                    initialSpatialSolve.Group2Flux);
+                _spatialModel.TrySolveFrom(bundles, _targetPowerWatts, initialSpatialSolve);
             if (!spatial.IsValid)
             {
                 return InvalidCandidate(

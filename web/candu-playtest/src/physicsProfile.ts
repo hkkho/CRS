@@ -1,3 +1,4 @@
+import { incrementPaths, readLayers } from "./incrementLayers";
 import pack from "../../../data/packs/candu6-two-group-diffusion-pack-v1.json";
 import type { CustomPhysics } from "./customPhysics";
 
@@ -34,7 +35,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 // JSON.parse resolves repeated keys before a reviver sees them. Check names within
 // each object after syntax validation so edits can never be silently discarded.
-function rejectDuplicateKeys(source: string): void {
+export function rejectDuplicateKeys(source: string): void {
   const scopes: Set<string>[] = [];
   for (const token of source.matchAll(/("(?:[^"\\]|\\.)*")(\s*:)?|[{}]/gs)) {
     if (token[0] === "{") scopes.push(new Set());
@@ -69,7 +70,7 @@ export function readPhysicsProfile(source: string, knownPaths: Iterable<string>)
 
   const allowed = new Map<string, string>();
   const branches = new Set<string>([""]);
-  for (const path of knownPaths) {
+  for (const path of [...knownPaths, ...incrementPaths]) {
     const parts = profilePath(path);
     allowed.set(parts.join("."), path);
     for (let i = 1; i < parts.length; i++) branches.add(parts.slice(0, i).join("."));
@@ -92,5 +93,6 @@ export function readPhysicsProfile(source: string, knownPaths: Iterable<string>)
     }
   }
   visit(profile.parameters, "");
+  readLayers(overrides);
   return overrides;
 }

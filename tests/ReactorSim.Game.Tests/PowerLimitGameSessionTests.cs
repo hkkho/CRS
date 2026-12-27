@@ -10,6 +10,53 @@ namespace ReactorSim.Game.Tests;
 public sealed class PowerLimitGameSessionTests
 {
     [Fact]
+    public void CustomPredictionVerifiesPowerAndRetriesAtAnImmediateLimit()
+    {
+        var pack = FullCoreDiffusionDataPack.TryLoadPracticeOverrides(
+            new System.Collections.Generic.Dictionary<string, double>()).Value;
+        GameSession Start()
+        {
+            var session = PracticeGameSessionFactory.CreateBrowserPlaytest(1001,
+                ShiftProgress.PracticeId, dailyTurns: false, demo: true, customPack: pack);
+            Assert.True(session.CommitDay(0, Array.Empty<uint>()).Accepted);
+            Assert.True(session.CommitDay(0, Array.Empty<uint>()).Accepted);
+            return session;
+        }
+
+        var normal = Start();
+        var full = normal.BeginDay(1, new uint[] { 210 }, allowPrediction: false);
+        double before = normal.CurrentSpatialCandidate.NodePowerWatts.Max();
+        full.CalculateDay();
+        var reference = full.Result!.Snapshot.LastDayResult!.RefuellingPower!;
+        var fast = Start();
+        var original = fast.CurrentEquilibriumProjection;
+        var move = fast.BeginDay(1, new uint[] { 210 });
+        Assert.Same(original, fast.CurrentEquilibriumProjection);
+        move.CalculateDay();
+        Assert.True(move.Result!.Accepted);
+        var observed = move.Result.Snapshot.LastDayResult!.RefuellingPower!;
+        Assert.NotEqual(reference.AfterWatts.ToArray(), observed.AfterWatts.ToArray());
+        Assert.InRange(reference.AfterWatts.Zip(observed.AfterWatts, (a, b) => Math.Abs(a - b)).Max(), 0, 50000);
+        Assert.InRange(Math.Abs(full.Result.Snapshot.ScoreTotal - move.Result.Snapshot.ScoreTotal), 0, .1);
+        Assert.Equal(1, fast.CurrentLiquidZoneRrs.BaseCandidateSolveCount);
+        Assert.Equal(129600, move.Result.Snapshot.SimulationTimeSeconds);
+
+        // Place the bundle limit between the two verified peaks so the old
+        // post-fuel evaluation must be used before advancing the clock.
+        double after = reference.AfterPeakBundleWatts.Max();
+        Assert.True(after > before);
+        var edge = Start();
+        SetTestPowerAmplitude(edge, PracticeOperatingLimits.MaximumBundlePowerWatts / ((before + after) / 2));
+        Assert.False(edge.Snapshot.IsGameOver);
+        var loss = edge.CommitDay(1, new uint[] { 210 });
+        Assert.True(loss.Accepted);
+        Assert.True(loss.Snapshot.IsGameOver);
+        Assert.Equal(86400, loss.Snapshot.SimulationTimeSeconds);
+        Assert.Equal(1, edge.CurrentLiquidZoneRrs.BaseCandidateSolveCount);
+        Assert.Equal(normal.Snapshot.LastDayResult!.RefuellingZoneFills!.After, edge.CurrentLiquidZoneRrs.ZoneFills);
+    }
+
+    [Fact]
     public void AnAlreadyOverpoweredCoreIsTerminalAndRejectsFurtherOperations()
     {
         var session = PracticeGameSessionFactory.Create();

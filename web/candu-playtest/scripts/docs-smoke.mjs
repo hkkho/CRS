@@ -20,7 +20,7 @@ try {
     ['manual/', 'Player manual'],
     ['manual/start/', 'Start a time-based run'],
     ['theory/', 'Reactor theory'],
-    ['theory/numerical-model/', 'The spatial solver and half-day approximation'],
+    ['theory/numerical-model/', 'The spatial solver and three-hour approximation'],
     ['01-startup/', '1. Entry points and startup'],
   ]) {
     await page.goto(new URL(route, docsUrl).href);

@@ -44,15 +44,15 @@ namespace ReactorSim.Core
                 Enumerable.Range(0, 7).Select(column => new PracticeAdjusterRod(
                     plane * 7 + column + 1, (column - 3) * 2 * LatticePitchM,
                     z * BundleLengthM))).ToArray());
-        public static IReadOnlyList<PracticeAdjusterCell> Cells { get; } = BuildCells();
+        public static IReadOnlyList<PracticeAdjusterCell> Cells { get; } = BuildCells(Candu6CoreTopologyFactory.Standard);
 
-        private static ReadOnlyCollection<PracticeAdjusterCell> BuildCells()
+        public static ReadOnlyCollection<PracticeAdjusterCell> BuildCells(CoreLayout layout)
         {
             var result = new List<PracticeAdjusterCell>();
             foreach (var rod in Rods)
-                for (uint channel = 0; channel < Candu6CoreTopologyFactory.ChannelCount; channel++)
+                for (uint channel = 0; channel < layout.ChannelCount; channel++)
                 {
-                    var position = Candu6CoreTopologyFactory.GetPosition(channel);
+                    var position = layout.GetPosition(channel);
                     double x = (position.Column - 10.5) * LatticePitchM;
                     double y = (10.5 - position.DisplayRow) * LatticePitchM;
                     double xFraction = Overlap(x - LatticePitchM / 2, x + LatticePitchM / 2,
@@ -79,13 +79,13 @@ namespace ReactorSim.Core
         private static double Overlap(double a0, double a1, double b0, double b1) =>
             Math.Max(0, Math.Min(a1, b1) - Math.Max(a0, b0));
 
-        public static StaticAbsorptionOverlay CreateOverlay(double group1PerM, double group2PerM)
+        public static StaticAbsorptionOverlay CreateOverlay(double group1PerM, double group2PerM, CoreLayout? layout = null)
         {
             if (!ContractValidation.IsFinite(group1PerM) || !ContractValidation.IsFinite(group2PerM) ||
                 group1PerM < 0 || group2PerM < 0)
                 throw new ArgumentOutOfRangeException(nameof(group1PerM));
             var result = StaticAbsorptionOverlay.TryCreate(LayoutId,
-                Cells.GroupBy(c => c.Node).Select(g => new StaticAbsorptionOverlayEntry(g.Key,
+                (layout == null || layout == Candu6CoreTopologyFactory.Standard ? Cells : BuildCells(layout)).GroupBy(c => c.Node).Select(g => new StaticAbsorptionOverlayEntry(g.Key,
                     group1PerM * g.Sum(c => c.AbsorptionWeight), group2PerM * g.Sum(c => c.AbsorptionWeight))));
             if (!result.IsValid) throw new InvalidOperationException(result.FirstDiagnostic.ToString());
             return result.Value;

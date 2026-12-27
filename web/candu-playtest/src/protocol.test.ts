@@ -14,6 +14,21 @@ import {
 } from "./protocol";
 
 describe("candu-playtest-v2 protocol validation", () => {
+  it("accepts custom extents only with matching inventory, zones and row-major positions", () => {
+    const snapshot = createSnapshot();
+    const channels = snapshot.core.channels.slice(0, 376);
+    const smaller = { ...snapshot, pacingMode: "demo", isPaused: true, completedDays: 0,
+      core: { ...snapshot.core, channelCount: channels.length, channels },
+      xenon: { ...snapshot.xenon, nodeCount: channels.length * 12 },
+      rrs: { ...snapshot.rrs, nodeCount: channels.length * 12 } };
+    expect(isProtocolSnapshot(smaller)).toBe(false);
+    const custom = { ...smaller, dataPackId: "custom-practice-v1-test" };
+    expect(isProtocolSnapshot(custom)).toBe(true);
+    expect(isProtocolSnapshot({ ...custom, xenon: snapshot.xenon })).toBe(false);
+    channels[1] = { ...channels[1], gridRow: channels[0].gridRow, gridColumn: channels[0].gridColumn };
+    expect(isProtocolSnapshot(custom)).toBe(false);
+  });
+
   it("validates authoritative device coordinates and overlap indices while accepting older hosts", () => {
     const snapshot = createSnapshot();
     expect(isProtocolSnapshot(snapshot)).toBe(true);
@@ -166,6 +181,26 @@ describe("candu-playtest-v2 protocol validation", () => {
     const fills = { before: Array(14).fill(.5), after: Array(14).fill(.6), end: Array(14).fill(.55) };
     expect(isProtocolSnapshot({ ...snapshot, lastDayResult: { ...result, refuellingZoneFills: fills } })).toBe(true);
     expect(isProtocolSnapshot({ ...snapshot, lastDayResult: { ...result, refuellingZoneFills: { ...fills, after: [1.1] } } })).toBe(false);
+    const watts = Array.from({ length: CORE_CHANNEL_COUNT }, (_, index) => index * 1000);
+    const refuellingPower = {
+      beforeWatts: watts, afterWatts: watts.map(power => power * 1.1), endWatts: watts.map(power => power * .9),
+      beforePeakBundleWatts: watts.map(power => power * .1),
+      afterPeakBundleWatts: watts.map(power => power * .11),
+      endPeakBundleWatts: watts.map(power => power * .09),
+    };
+    const fuelled = { ...result, refuellingPower };
+    expect(parseProtocolSnapshot(JSON.stringify({ ...snapshot, lastDayResult: fuelled })).lastDayResult).toEqual(fuelled);
+    const compact = (lastDayResult: object) => ({
+      ...responseEnvelope(snapshot, 1), responseKind: "compact", baseSequence: snapshot.sequence,
+      snapshotPatch: { ...patchFor(snapshot), lastDayResult },
+    });
+    expect(parseProtocolResponse(compact(fuelled), snapshot).snapshot.lastDayResult).toEqual(fuelled);
+    for (const endPeakBundleWatts of [undefined, watts.slice(1), [...watts, 0], Array(CORE_CHANNEL_COUNT),
+      ...[-1, Infinity, NaN, "0"].map(invalid => [invalid, ...watts.slice(1)])]) {
+      const malformed = { ...fuelled, refuellingPower: { ...refuellingPower, endPeakBundleWatts } };
+      expect(isProtocolSnapshot({ ...snapshot, lastDayResult: malformed })).toBe(false);
+      expect(() => parseProtocolResponse(compact(malformed), snapshot)).toThrow();
+    }
     expect(isProtocolSnapshot({ ...snapshot, lastDayResult: { ...result, scoreDelta: -Infinity } })).toBe(false);
     expect(isProtocolSnapshot({ ...snapshot, refuellingPlans: [{ ...plan, dischargedPositions: [12] }] })).toBe(false);
     expect(isProtocolSnapshot({ ...snapshot, lastFuelMovement: { ...snapshot.lastFuelMovement,

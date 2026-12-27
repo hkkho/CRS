@@ -13,6 +13,8 @@ namespace ReactorSim.Game
         private PracticeRunClock _runtime;
         private bool _dailyTurns;
         private bool _demo;
+        private bool _singleOrder;
+        private bool _threeHour;
         private bool _executingDay;
         private uint _completedDays;
         private DailyTurnResult? _lastDayResult;
@@ -102,22 +104,32 @@ namespace ReactorSim.Game
         }
 
         public PracticeXenonState CurrentXenonState => _xenon;
-        public string PacingMode => _demo ? "demo" : _dailyTurns ? "daily-turn" : "real-time";
+        public const string ThreeHourMode = "demo-3h";
+        public const string ThreeHourIntegrationId = "practice-demo-single-3h-v1";
+        public const string SingleHalfDayIntegrationId = "practice-demo-single-12h-v1";
+        public string PacingMode => _threeHour ? ThreeHourMode : _singleOrder ? "demo-single-12h" : _demo ? "demo" : _dailyTurns ? "daily-turn" : "real-time";
         public const string DailyIntegrationId = "practice-daily-one-step-reference-zones-v2";
         public const string DemoIntegrationId = "practice-demo-batch-refuelling-v1";
 
         internal void UseDailyTurns() { _dailyTurns = true; _runtime.TryPause(); }
 
-        // Time-based play uses atomic half-day steps, with immediate fuel moves.
+        // Time-based play uses atomic intervals, with immediate fuel moves.
         // Wall-time scheduling belongs to the browser; all physics remains here.
         internal void UseDemo() { UseDailyTurns(); _demo = true; }
+        internal void UseSingleOrder(bool threeHour)
+        {
+            if (!_demo) UseDemo();
+            _singleOrder = true;
+            _threeHour = threeHour;
+        }
 
         private GameSessionCommandResult RejectDailyBypass() => Rejected(
             "GameSession.Day.Command.Unsupported", "Choose today's channels and advance one day.");
 
-        public GameSessionCommandResult CommitDay(uint expectedCompletedDays, IReadOnlyList<uint> channelIndices)
+        public GameSessionCommandResult CommitDay(uint expectedCompletedDays, IReadOnlyList<uint> channelIndices,
+            uint? stepHours = null)
         {
-            var operation = BeginDay(expectedCompletedDays, channelIndices);
+            var operation = BeginDay(expectedCompletedDays, channelIndices, stepHours);
             operation.CalculateDay();
             return operation.Result!;
         }
@@ -127,9 +139,11 @@ namespace ReactorSim.Game
             if (IsRunTerminal) return RejectGameOver();
             if (!_dailyTurns) return Rejected("GameSession.Day.Mode.Invalid", "Daily turns require daily pacing.");
             if (expectedCompletedDays != _completedDays) return Rejected("GameSession.Day.Stale", "This day has already changed. Review the current core.");
-            if (channelIndices == null || channelIndices.Count > SyntheticGameCoreState.ChannelCount ||
-                channelIndices.Any(c => c >= SyntheticGameCoreState.ChannelCount) || channelIndices.Distinct().Count() != channelIndices.Count)
-                return Rejected("GameSession.Day.Channels.Invalid", "Supply unique channel indices from 0 through 379.");
+            if (channelIndices == null || channelIndices.Count > CurrentSpatialCandidate.DataPack.Layout.ChannelCount ||
+                channelIndices.Any(c => c >= CurrentSpatialCandidate.DataPack.Layout.ChannelCount) || channelIndices.Distinct().Count() != channelIndices.Count)
+                return Rejected("GameSession.Day.Channels.Invalid", "Supply unique channel indices from 0 through " + (CurrentSpatialCandidate.DataPack.Layout.ChannelCount - 1) + ".");
+            if (_singleOrder && channelIndices.Count > 1)
+                return Rejected("GameSession.Step.OrderLimit", "Submit at most one channel per interval.");
             uint[] ordered = channelIndices.OrderBy(c => c).ToArray();
             foreach (uint channel in ordered)
                 if (RefuellingIneligibilityReason(channel).Length > 0)
@@ -142,8 +156,16 @@ namespace ReactorSim.Game
         }
 
         /// <summary>Detached one-day calculation. Only the final result adopts the day.</summary>
-        public DailyTurnOperation BeginDay(uint expectedCompletedDays, IReadOnlyList<uint> channelIndices)
+        public DailyTurnOperation BeginDay(uint expectedCompletedDays, IReadOnlyList<uint> channelIndices,
+            uint? stepHours = null) =>
+            BeginDay(expectedCompletedDays, channelIndices, allowPrediction: true, stepHours);
+
+        internal DailyTurnOperation BeginDay(uint expectedCompletedDays, IReadOnlyList<uint> channelIndices,
+            bool allowPrediction, uint? stepHours = null)
         {
+            if (stepHours.HasValue && (!_threeHour || (stepHours != 3 && stepHours != 6)))
+                return new DailyTurnOperation(Rejected("GameSession.Step.Hours.Invalid",
+                    "Only single-order timed play accepts a three- or six-hour tick."));
             var rejected = ValidateDailyPlan(expectedCompletedDays, channelIndices);
             if (rejected != null) return new DailyTurnOperation(rejected);
             uint[] ordered = channelIndices.OrderBy(c => c).ToArray();
@@ -155,10 +177,10 @@ namespace ReactorSim.Game
             {
                 if (ordered.Length > 0)
                 {
-                    var failure = candidate.ApplyFuelBatch(ordered, movements);
+                    var failure = candidate.ApplyFuelBatch(ordered, movements, allowPrediction);
                     if (failure != null) return new DailyTurnOperation(Rejected(failure.Code, failure.Message));
                 }
-                return new DailyTurnOperation(this, candidate, ordered, movements);
+                return new DailyTurnOperation(this, candidate, ordered, movements, stepHours);
             }
 
             candidate._executingDay = true;
@@ -170,10 +192,10 @@ namespace ReactorSim.Game
                 movements.Add(candidate._lastFuelMovement!);
             }
             candidate._executingDay = false;
-            return new DailyTurnOperation(this, candidate, ordered, movements);
+            return new DailyTurnOperation(this, candidate, ordered, movements, stepHours);
         }
 
-        private ContractDiagnostic? ApplyFuelBatch(uint[] channels, List<RefuellingMovement> movements)
+        private ContractDiagnostic? ApplyFuelBatch(uint[] channels, List<RefuellingMovement> movements, bool allowPrediction)
         {
             // Stage every inventory change before binding poison and solving the combined core.
             var moves = new GameRefuellingResult[channels.Length];
@@ -188,7 +210,7 @@ namespace ReactorSim.Game
                 inventory = move.Value.ResultingState;
             }
 
-            var transaction = TryBuildRefuellingTransaction(moves, out var scores);
+            var transaction = TryBuildRefuellingTransaction(moves, out var scores, allowPrediction);
             if (!transaction.IsValid) return transaction.FirstDiagnostic;
             var committed = _equilibriumSolver.TryCommitCandidate(transaction.Value.SpatialCandidate);
             if (!committed.IsValid) return committed.FirstDiagnostic;
@@ -216,18 +238,29 @@ namespace ReactorSim.Game
             private readonly SyntheticGameCoreState? originalCore;
             private readonly EquilibriumCoreProjection? originalProjection;
             public GameSessionCommandResult? Result { get; private set; }
-            public double SimulationSecondsAdvanced => candidate == null ? 0 : candidate._runtime.SimulationTimeSeconds - start;
+            private readonly uint? stepHours;
+            private DailyTurnOperation? retry;
+            public double SimulationSecondsAdvanced => retry?.SimulationSecondsAdvanced ??
+                (candidate == null ? 0 : candidate._runtime.SimulationTimeSeconds - start);
             public double RequestedSimulationSeconds { get; }
             internal DailyTurnOperation(GameSessionCommandResult rejected) { Result = rejected; }
-            internal DailyTurnOperation(GameSession owner, GameSession candidate, uint[] channels, List<RefuellingMovement> movements)
+            internal DailyTurnOperation(GameSession owner, GameSession candidate, uint[] channels, List<RefuellingMovement> movements, uint? stepHours)
             {
+                this.stepHours = stepHours;
                 this.owner = owner; this.candidate = candidate; this.channels = channels; this.movements = movements;
                 start = owner._runtime.SimulationTimeSeconds;
-                double interval = owner._demo ? 43_200 : 86_400;
+                double interval = owner._threeHour ? (stepHours ?? 3) * 3600.0 : owner._demo ? 43_200 : 86_400;
                 end = start + interval;
                 RequestedSimulationSeconds = owner._runtime.ScenarioHorizonSeconds > 0 ? Math.Min(interval, owner._runtime.ScenarioHorizonSeconds - start) : interval;
                 originalGeneration = owner._runtime.Generation; originalClock = owner._runtime; originalCore = owner._coreState; originalProjection = owner.CurrentSpatialCandidate;
             }
+            private void RetryFull(GameSession live)
+            {
+                retry = live.BeginDay(live._completedDays, channels, allowPrediction: false, stepHours);
+                retry.CalculateDay();
+                Result = retry.Result;
+            }
+
             public void CalculateDay()
             {
                 if (Result != null) return;
@@ -235,12 +268,26 @@ namespace ReactorSim.Game
                 if (!ReferenceEquals(live._runtime, originalClock) || live._runtime.Generation != originalGeneration || !ReferenceEquals(live._coreState, originalCore) ||
                     !ReferenceEquals(live.CurrentSpatialCandidate, originalProjection))
                 { Result = live.Rejected("GameSession.Day.StaleCandidate", "The reactor changed while calculating the day."); return; }
+                bool predicted = next._demo && movements.Count > 0 && next._practiceRrs.BaseCandidateSolveCount == 0;
+                if (predicted && (next.IsRunTerminal || next._runtime.SimulationTimeSeconds >= end))
+                {
+                    RetryFull(live);
+                    return;
+                }
                 var afterFuel = next._practiceRrs.ZoneFills;
+                var afterFuelProjection = next._demo && movements.Count > 0 ? next.CurrentEquilibriumProjection : null;
+                double afterFuelAmplitude = next.CurrentPowerFraction();
                 if (!next.IsRunTerminal && next._runtime.SimulationTimeSeconds < end)
                 {
                     var planned = next._runtime.TryPlanSimulationStep(end - next._runtime.SimulationTimeSeconds);
                     if (!planned.IsValid) { Result = live.Rejected(planned.FirstDiagnostic.Code, planned.FirstDiagnostic.Message); return; }
                     var transaction = next.TryBuildDailyAdvance(planned.Value);
+                    if (predicted && (!transaction.IsValid ||
+                        next.NearOperatingLimit(transaction.Value.Rrs, transaction.Value.SpatialCandidate)))
+                    {
+                        RetryFull(live);
+                        return;
+                    }
                     if (!transaction.IsValid) { Result = live.Rejected(transaction.FirstDiagnostic.Code, transaction.FirstDiagnostic.Message); return; }
                     var projected = next._equilibriumSolver.TryCommitCandidate(transaction.Value.SpatialCandidate);
                     if (!projected.IsValid) { Result = live.Rejected(projected.FirstDiagnostic.Code, projected.FirstDiagnostic.Message); return; }
@@ -249,9 +296,12 @@ namespace ReactorSim.Game
                     next.ApplyPracticeCandidate(transaction.Value);
                 }
                 if (next._runtime.SimulationTimeSeconds == end) next._completedDays = (uint)(end / 86_400);
-                next._lastDayResult = new DailyTurnResult(start, next.Snapshot, channels, movements,
+                var endSnapshot = next.Snapshot;
+                var refuellingPower = afterFuelProjection == null ? null : new RefuellingPower(
+                    originalProjection!, live.CurrentPowerFraction(), afterFuelProjection, afterFuelAmplitude, endSnapshot.Core.Channels);
+                next._lastDayResult = new DailyTurnResult(start, endSnapshot, channels, movements,
                     live._fuelConsumed, live._usefulBundlesDischarged, live._syntheticScore, live._thermalEnergyJoules / 3_600_000_000.0,
-                    live._practiceRrs.ZoneFills, afterFuel);
+                    live._practiceRrs.ZoneFills, afterFuel, refuellingPower);
                 live.AdoptDailyCandidate(next);
                 Result = live.AcceptedMessage(live.IsRunTerminal ? "Day ended: " + live.RunEndReason :
                     "Day " + live._completedDays + " complete. " + movements.Count + " channels refuelled; choose the next day's plan.");
@@ -315,6 +365,8 @@ namespace ReactorSim.Game
                 return RejectGameOver();
             }
 
+            if (CurrentSpatialCandidate.DataPack.Layout != Candu6CoreTopologyFactory.Standard)
+                return Rejected("GameSession.Layout.Fixed", "Edit the custom outline before starting a run.");
             ContractValidationResult<ConfiguredCoreDesign> design =
                 TryBuildConfiguredCoreDesign(
                     channelIndex,
@@ -382,6 +434,8 @@ namespace ReactorSim.Game
             IEnumerable<PracticeLiquidZoneRrsNodeBinding> nodes)
         {
             if (IsRunTerminal) return RejectGameOver();
+            if (CurrentSpatialCandidate.DataPack.Layout != Candu6CoreTopologyFactory.Standard)
+                return Rejected("GameSession.Layout.Fixed", "Custom outlines use the built-in zone regions.");
             var mapping = PracticeLiquidZoneRrsMapping.TryCreate(nodes);
             if (!mapping.IsValid) return Rejected(mapping.FirstDiagnostic.Code, mapping.FirstDiagnostic.Message);
             var design = new ConfiguredCoreDesign(_nonfuelNodes,
@@ -596,6 +650,7 @@ namespace ReactorSim.Game
             ushort shiftCount,
             string fuelTypeId)
         {
+            if (_singleOrder) return Rejected("GameSession.Step.QueueRequired", "Queue a channel for the next interval.");
             if (_dailyTurns && !_executingDay && !_demo) return RejectDailyBypass();
             if (IsRunTerminal)
             {
@@ -618,8 +673,8 @@ namespace ReactorSim.Game
 
             if (shiftCount != 8)
                 return Rejected("GameRefuelling.ShiftCount.Unsupported", "Refuelling uses eight fresh bundles per move.");
-            if (channelIndex >= SyntheticGameCoreState.ChannelCount)
-                return Rejected("GameRefuelling.Channel.OutOfRange", "Choose a channel from 0 through 379.");
+            if (channelIndex >= CurrentSpatialCandidate.DataPack.Layout.ChannelCount)
+                return Rejected("GameRefuelling.Channel.OutOfRange", "Choose a channel from 0 through " + (CurrentSpatialCandidate.DataPack.Layout.ChannelCount - 1) + ".");
             ContractValidationResult<GameRefuellingResult> result = TryRefuel(
                 channelIndex,
                 RefuellingDirection(channelIndex),
@@ -661,9 +716,9 @@ namespace ReactorSim.Game
         }
 
         // Adjacent channels have opposite flow. Always fuel with the selected channel's flow.
-        private static GameRefuellingDirection RefuellingDirection(uint channelIndex) =>
+        private GameRefuellingDirection RefuellingDirection(uint channelIndex) =>
             Candu6CoreTopologyFactory.GetFlowDirection(
-                Candu6CoreTopologyFactory.GetPosition(channelIndex)) == FlowDirection.EndAtoEndB
+                CurrentSpatialCandidate.DataPack.Layout.GetPosition(channelIndex)) == FlowDirection.EndAtoEndB
                 ? GameRefuellingDirection.TowardEndB : GameRefuellingDirection.TowardEndA;
 
         private void RecordFuelMovement(SyntheticGameCoreState previousCore,
@@ -799,6 +854,17 @@ namespace ReactorSim.Game
                 projection.ShapeChannelPowerWatts.Max() * Clamp(powerAmplitude, 0, 1.5),
                 projection.ShapeNodePowerWatts.Max() * Clamp(powerAmplitude, 0, 1.5));
 
+        // A one-percentage-point margin on fill/tilt and 1% of either power limit
+        // routes close calls through the original transaction before any adoption.
+        private bool NearOperatingLimit(PracticeLiquidZoneRrs rrs, EquilibriumCoreProjection projection)
+        {
+            double amplitude = CurrentPowerFraction();
+            return rrs.IsGameOver || rrs.AverageFillFraction <= 0.11 || rrs.AverageFillFraction >= 0.89 ||
+                Math.Abs(GamePresentationProjector.ComputeSignedAxialTiltFraction(projection.SpatialSolve.Group2Flux)) >= 0.19 ||
+                projection.ShapeChannelPowerWatts.Max() * amplitude >= 0.99 * PracticeOperatingLimits.MaximumChannelPowerWatts ||
+                projection.ShapeNodePowerWatts.Max() * amplitude >= 0.99 * PracticeOperatingLimits.MaximumBundlePowerWatts;
+        }
+
         private static bool HasOperatingLoss(PracticeLiquidZoneRrs rrs, EquilibriumCoreProjection projection,
             double powerAmplitude)
             => rrs.IsGameOver || OperatingEndReason(rrs, projection, powerAmplitude).Length > 0;
@@ -845,7 +911,7 @@ namespace ReactorSim.Game
         }
 
         private ContractValidationResult<PracticeCandidate> TryBuildRefuellingTransaction(
-            GameRefuellingResult[] moves, out RefuellingScoreBreakdown[] scores)
+            GameRefuellingResult[] moves, out RefuellingScoreBreakdown[] scores, bool allowPrediction = false)
         {
             scores = Array.Empty<RefuellingScoreBreakdown>();
             double simulationTimeSeconds = _runtime.SimulationTimeSeconds;
@@ -860,13 +926,13 @@ namespace ReactorSim.Game
             }
 
             var inventory = moves[moves.Length - 1].ResultingState;
-            PracticeXenonState xenon = _xenon.Rebind(inventory);
-            ContractValidationResult<PracticeLiquidZoneRrsEquilibriumResult> regulated =
-                TryBuildRrsEquilibrium(
-                    inventory,
-                    _practiceRrs,
-                    simulationTimeSeconds,
-                    xenon: xenon);
+            var xenon = _xenon.RebindRefuelled(inventory, moves);
+            bool predict = allowPrediction && _customReference != null && _practiceRrs.Mapping.CustomResponse != null &&
+                (_runtime.ScenarioHorizonSeconds <= 0 || simulationTimeSeconds < _runtime.ScenarioHorizonSeconds);
+            var regulated = TryBuildRrsEquilibrium(inventory, _practiceRrs, simulationTimeSeconds,
+                xenon: xenon, predictRefuel: predict);
+            if (predict && (!regulated.IsValid || NearOperatingLimit(regulated.Value.State, regulated.Value.Projection)))
+                regulated = TryBuildRrsEquilibrium(inventory, _practiceRrs, simulationTimeSeconds, xenon: xenon);
             if (!regulated.IsValid)
             {
                 return InvalidTransaction(
@@ -958,9 +1024,9 @@ namespace ReactorSim.Game
             _powerProjectionVersion = transaction.PowerProjectionVersion;
         }
 
-        private static NodeKey GetNodeKey(uint channelIndex, uint position)
+        private NodeKey GetNodeKey(uint channelIndex, uint position)
         {
-            if (channelIndex >= GameCorePresentationConstants.ChannelCount)
+            if (channelIndex >= CurrentSpatialCandidate.DataPack.Layout.ChannelCount)
             {
                 throw new ArgumentOutOfRangeException(nameof(channelIndex));
             }
@@ -990,7 +1056,8 @@ namespace ReactorSim.Game
                 PracticeLiquidZoneRrs previousRrs,
                 double simulationTimeSeconds,
                 FullCoreDiffusionSolveResult? warmStart = null,
-                PracticeXenonState? xenon = null)
+                PracticeXenonState? xenon = null,
+                bool predictRefuel = false)
         {
             if (coreState == null)
             {
@@ -1008,13 +1075,13 @@ namespace ReactorSim.Game
                     "An RRS event requires the last accepted RRS state.");
             }
 
-            return PracticeLiquidZoneRrs.TryRunEquilibrium(
+            return PracticeLiquidZoneRrs.TryRunEvent(
                 _equilibriumSolver,
                 coreState.EnumerateBundles(),
                 previousRrs,
                 simulationTimeSeconds,
                 warmStart,
-                (xenon ?? _xenon).BuildOverlay(_nonfuelNodes), settleReferenceShape: true);
+                (xenon ?? _xenon).BuildOverlay(_nonfuelNodes), settleReferenceShape: true, predictRefuel: predictRefuel);
         }
 
         /// <summary>One frozen-power/flux exposure interval and one end-of-day
@@ -1033,15 +1100,18 @@ namespace ReactorSim.Game
             double amplitude = Clamp(segment.NormalizedPowerFraction, 0, 1.5);
             var transaction = new PracticeAdvanceBuilder(_coreState, CurrentSpatialCandidate, _practiceRrs,
                 _lastFullCoreSolveSimulationTime, _syntheticScore, _powerProjectionVersion, _xenon, _coupledXenon, _thermalEnergyJoules);
-            try { transaction.Xenon = transaction.Xenon.Advance(transaction.SpatialCandidate, amplitude, seconds); }
+            try
+            {
+                var exposed = transaction.Xenon.TryAdvanceExposure(transaction.CoreState,
+                    transaction.SpatialCandidate, amplitude, seconds, out var nextXenon, out double energyJ);
+                if (!exposed.IsValid) return InvalidTransaction(exposed.FirstDiagnostic.Code,
+                    exposed.FirstDiagnostic.Path, exposed.FirstDiagnostic.Message);
+                transaction.CoreState = exposed.Value;
+                transaction.Xenon = nextXenon;
+                transaction.ThermalEnergyJoules += energyJ;
+            }
             catch (Exception error) when (error is ArgumentException || error is InvalidOperationException || error is OverflowException)
             { return InvalidTransaction("GameSession.Xenon.Advance.Invalid", "xenon", error.Message); }
-            var energy = transaction.SpatialCandidate.ShapeNodePowerWatts.Select(watts => watts * amplitude * seconds).ToArray();
-            var exposed = transaction.CoreState.TryAddFissionEnergy(energy);
-            if (!exposed.IsValid) return InvalidTransaction(exposed.FirstDiagnostic.Code, exposed.FirstDiagnostic.Path, exposed.FirstDiagnostic.Message);
-            transaction.CoreState = exposed.Value;
-            transaction.Xenon = transaction.Xenon.BindBurnupReference(transaction.CoreState);
-            transaction.ThermalEnergyJoules += energy.Sum();
             transaction.SyntheticScore += PracticeScoring.OperatingPoints(seconds,
                 transaction.SpatialCandidate, amplitude, _customReference);
             var timedRrs = transaction.Rrs.TryWithSimulationTime(segment.SimulationTimeEndSeconds);
@@ -1370,6 +1440,7 @@ namespace ReactorSim.Game
                 CreateXenonPresentationSnapshot(state.RefuellingOperationCount == 0 ? -1 : state.LastRefuelledChannel,
                     _runtime.SimulationTimeSeconds), _runtime.NormalizedPowerFraction,
                 _powerProjectionVersion, _xenon, RefuellingIneligibilityReason,
+                _threeHour ? ThreeHourIntegrationId : _singleOrder ? SingleHalfDayIntegrationId :
                 _demo ? DemoIntegrationId : _dailyTurns ? DailyIntegrationId : null);
         private GameXenonPresentationSnapshot CreateXenonPresentationSnapshot(int selectedChannelIndex, double simulationTimeSeconds)
             => GamePresentationProjector.Poison(selectedChannelIndex, simulationTimeSeconds, _xenon, _coupledXenon,
@@ -1398,7 +1469,7 @@ namespace ReactorSim.Game
                               GameCorePresentationConstants.JoulesPerMegaWattDayPerKilogram);
             string inventory = _coreState.UnlimitedFreshFuel ? "; unlimited fresh fuel" :
                 "; " + _coreState.FreshBundlesAvailable.ToString(CultureInfo.InvariantCulture) + " fresh bundles remain";
-            return "Channel " + PracticeCoreLayout.GetChannelName(result.ChannelIndex) +
+            return "Channel " + PracticeCoreLayout.GetChannelName(result.ChannelIndex, CurrentSpatialCandidate.DataPack.Layout) +
                    " refuelled toward " + endName + " with " +
                    result.ShiftCount.ToString(CultureInfo.InvariantCulture) + " " +
                    result.FuelTypeId + " bundles; discharged burnup " +

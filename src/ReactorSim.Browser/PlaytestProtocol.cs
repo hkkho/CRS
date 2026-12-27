@@ -57,10 +57,10 @@ namespace ReactorSim.Browser
             return result.ToString();
         }
 
-        internal static string CanonicalizeJson(JsonElement value, bool omitRefuellingZoneFills = false)
+        internal static string CanonicalizeJson(JsonElement value, bool omitRefuellingObservations = false)
         {
             StringBuilder builder = new StringBuilder();
-            AppendCanonicalJson(builder, value, omitRefuellingZoneFills: omitRefuellingZoneFills);
+            AppendCanonicalJson(builder, value, omitRefuellingObservations: omitRefuellingObservations);
             return builder.ToString();
         }
 
@@ -137,7 +137,7 @@ namespace ReactorSim.Browser
         }
 
         private static void AppendCanonicalJson(StringBuilder builder, JsonElement value,
-            string? excludedProperty = null, bool omitRefuellingZoneFills = false)
+            bool inDayResult = false, bool omitRefuellingObservations = false)
         {
             switch (value.ValueKind)
             {
@@ -147,7 +147,7 @@ namespace ReactorSim.Browser
                     foreach (JsonProperty property in value.EnumerateObject()
                                  .OrderBy(item => item.Name, StringComparer.Ordinal))
                     {
-                        if (excludedProperty != null && property.NameEquals(excludedProperty)) continue;
+                        if (inDayResult && (property.NameEquals("refuellingZoneFills") || property.NameEquals("refuellingPower"))) continue;
                         if (!firstProperty)
                         {
                             builder.Append(',');
@@ -157,7 +157,7 @@ namespace ReactorSim.Browser
                         builder.Append(JsonSerializer.Serialize(property.Name, PlaytestJsonContext.Default.String));
                         builder.Append(':');
                         AppendCanonicalJson(builder, property.Value,
-                            omitRefuellingZoneFills && property.NameEquals("lastDayResult") ? "refuellingZoneFills" : null);
+                            inDayResult: omitRefuellingObservations && property.NameEquals("lastDayResult"));
                     }
 
                     builder.Append('}');

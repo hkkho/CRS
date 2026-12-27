@@ -9,7 +9,7 @@ namespace ReactorSim.Core
     {
         internal static readonly (string Key, double Default, double Max)[] Fields =
         {
-            ("bundle37_branch", 0, 29), ("radial_reflector_m", 0, 2),
+            ("refine_devices", 0, 1), ("bundle37_branch", 0, 29), ("radial_reflector_m", 0, 2),
             ("bundle37_fuel_zero_k", 960.15, 2073.15), ("bundle37_fuel_double_k", 960.15, 2073.15),
             ("bundle37_density_zero", 1082.88, 1191.168), ("bundle37_density_double", 1082.88, 1191.168),
             ("left_rod_fraction", 0, 1), ("right_rod_fraction", 0, 1),
@@ -36,13 +36,15 @@ namespace ReactorSim.Core
             double w = Math.Min(1, Math.Max(0, relativePower / 2));
             return (_t0 + w * (_t2 - _t0), _d0 + w * (_d2 - _d0));
         }
+        internal bool RefineDevices { get; }
         internal StaticAbsorptionOverlay? Rods { get; }
 
-        internal PracticeLocalResponse(JObject values)
+        internal PracticeLocalResponse(JObject values, CoreLayout layout)
         {
             double Read(string key) => values.Value<double?>(key) ??
                 Array.Find(Fields, field => field.Key == key).Default;
             if (Read("bundle37_branch") > 0) Library = new BundleLibrary(values);
+            RefineDevices = Read("refine_devices") == 1;
             double thickness = Read("radial_reflector_m");
             if (thickness > 0) Reflector = new RadialReflector(thickness);
             _t0 = Read("grid_fuel_zero_k");
@@ -59,9 +61,9 @@ namespace ReactorSim.Core
             // One pitch wide, one bundle long, centred on interstitial lines
             // +/-3 pitches and the axial midplane. Split over the four adjacent
             // cells. The tip moves continuously from +8 to -8 pitches.
-            for (uint channel = 0; channel < Candu6CoreTopologyFactory.ChannelCount; channel++)
+            for (uint channel = 0; channel < layout.ChannelCount; channel++)
             {
-                var p = Candu6CoreTopologyFactory.GetPosition(channel);
+                var p = layout.GetPosition(channel);
                 double x = p.Column - 10.5;
                 if (Math.Abs(Math.Abs(x) - 3) != 0.5) continue;
                 double bottom = 10.0 - p.DisplayRow;

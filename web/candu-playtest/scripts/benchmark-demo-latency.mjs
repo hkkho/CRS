@@ -9,11 +9,15 @@ if (!Number.isInteger(blocks) || blocks < 1 || blocks > 3) {
   throw new Error("Pass one to three sample blocks per seed.");
 }
 
-// One excluded empty half-day, then one sample of each batch size per block.
-const batches = [[], [], [210], [45, 324], [], [105], [75, 270], [], [180], [25, 352]]
+const fast = process.argv.includes("--fast");
+const threeHour = fast || process.argv.includes("--three-hour");
+const pacingMode = threeHour ? "demo-3h" : "demo";
+// Exclude one empty warmup. On the three-hour clock each move occupies its own interval.
+const batches = (threeHour ? [[], [], [210], [45], [], [105], [75], [], [180], [25]] : [[], [], [210], [45, 324], [], [105], [75, 270], [], [180], [25, 352]])
   .slice(0, 1 + 3 * blocks);
 const seeds = [1001, 1002, 1003];
 const reportTerminal = process.argv.includes("--report-terminal");
+const measureReset = process.argv.includes("--measure-reset");
 const verifyLegacy = process.argv.includes("--verify-legacy");
 const profileName = process.argv.includes("--lattice-grid") ? "lattice-grid"
   : process.argv.includes("--local-response") ? "local-response" : undefined;
@@ -44,7 +48,7 @@ try {
     });
     await page.addScriptTag({ content: parser.outputFiles[0].text });
   }
-  const runs = await page.evaluate(async ({ seeds, batches, verifyLegacy, customPhysics, reportTerminal }) => {
+  const runs = await page.evaluate(async ({ seeds, batches, verifyLegacy, measureReset, customPhysics, reportTerminal, pacingMode, fast }) => {
     const entry = document.querySelector('script[type="module"][src]').src;
     const source = await (await fetch(entry)).text();
     const workerAsset = source.match(/wasmWorker-[A-Za-z0-9_-]+\.js/)?.[0];
@@ -97,9 +101,9 @@ try {
       try {
         await exchange();
         const initializationStart = performance.now();
-        const initial = await exchange({ type: "initialize", mode: "play", seed, pacingMode: "demo", customPhysics });
+        const initial = await exchange({ type: "initialize", mode: "play", seed, pacingMode, customPhysics });
         const initialResult = JSON.parse(initial.resultJson);
-        if (!initialResult.accepted || initialResult.snapshot.pacingMode !== "demo" ||
+        if (!initialResult.accepted || initialResult.snapshot.pacingMode !== pacingMode ||
             initialResult.snapshot.core.channelCount !== 380 ||
             initialResult.snapshot.core.bundlePositionCount !== 12) {
           throw new Error(`Seed ${seed} did not initialize the expected core. ${initialResult.message ?? ""}`);
@@ -129,7 +133,7 @@ try {
               responseMode: "compact",
               ...(demoReadings ? { demoReadings: true } : {}),
               baseSequence: sequence,
-              payload: { type: "commit-day", expectedCompletedDays: completedDays, channelIndices: channels },
+              payload: { type: "commit-day", expectedCompletedDays: completedDays, channelIndices: channels, ...(fast ? { stepHours: 6 } : {}) },
             }),
           });
           const result = JSON.parse(response.resultJson);
@@ -143,7 +147,7 @@ try {
             snapshotHash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), byte => byte.toString(16).padStart(2, "0")).join("");
           }
           const endpoint = result.snapshotPatch;
-          // A fuel move can end a full-power run before the half-day solve.
+          // A fuel move can end a full-power run before the interval solve.
           // Report that separately so it never counts as a completed timing sample.
           if (reportTerminal && result.accepted && endpoint?.runStatus === "ended" &&
               result.sequence === sequence + 1 && endpoint.runEndReason) {
@@ -153,7 +157,7 @@ try {
           }
           if (!result.accepted || !["paused", "running"].includes(endpoint?.runStatus) ||
               result.sequence !== sequence + 1 ||
-              endpoint.simulationTimeSeconds !== simulationTimeSeconds + 43_200 ||
+              endpoint.simulationTimeSeconds !== simulationTimeSeconds + (fast ? 21_600 : pacingMode === "demo-3h" ? 10_800 : 43_200) ||
               endpoint.shift.fuelConsumed !== fuelConsumed + 8 * channels.length ||
               !result.stateDigest?.startsWith("sha256:") ||
               !Number.isFinite(endpoint.physics.solverResidualRelativeInfinity)) {
@@ -172,22 +176,39 @@ try {
             endpointCandidateSolves: endpoint.rrs.candidateSolveCount,
           });
         }
+        if (measureReset) {
+          const start = performance.now();
+          const reset = await exchange({ type: "dispatch", commandJson: JSON.stringify({
+            protocol: "candu-playtest-v2", type: "command", baseSequence: sequence,
+            payload: { type: "reset", seed, shiftId: "free-practice", pacingMode },
+          }) });
+          const result = JSON.parse(reset.resultJson);
+          startup.resetMs = performance.now() - start;
+          if (!result.accepted || !result.snapshot) throw new Error(result.message ?? "Reset failed");
+          for (const key of ["core", "physics", "rrs", "ripple"]) {
+            if (JSON.stringify(result.snapshot[key]) !== JSON.stringify(initialResult.snapshot[key]))
+              throw new Error("Reset differs from cold startup for " + key + " on seed " + seed);
+          }
+        }
         return { seed, dataPackId: initialResult.snapshot.dataPackId, startup, samples };
       } finally {
         worker.terminate();
       }
     }
-  }, { seeds, batches, verifyLegacy, customPhysics, reportTerminal });
+  }, { seeds, batches, verifyLegacy, measureReset, customPhysics, reportTerminal, pacingMode, fast });
   if (errors.length) throw new Error(errors.join(" | "));
   const measured = runs.flatMap(run => run.samples.filter(sample => !sample.warmup));
   const expected = seeds.length * (batches.length - 1);
   const targets = {
     completed: measured.length,
     expected,
+    ...(threeHour ? { withinBudget: (fast ? [8000] : [8000, 16000]).map(ms => ({
+      ms, count: measured.filter(sample => sample.elapsedMs <= ms).length,
+    })) } : {}),
     allCommandsUnderFiveSeconds: measured.length === expected && measured.every(sample => sample.elapsedMs < 5000),
     startupRippleBelowGoal: runs.every(run => run.startup.maximumRipple < 1.08),
   };
-  console.log(JSON.stringify({ url, chromium: browser.version(), buildInfo, customPhysics, verifiedLegacyParity: verifyLegacy, targets, runs }, null, 2));
+  console.log(JSON.stringify({ url, pacingMode, stepHours: fast ? 6 : threeHour ? 3 : 12, chromium: browser.version(), buildInfo, customPhysics, verifiedLegacyParity: verifyLegacy, targets, runs }, null, 2));
 } finally {
   await browser.close();
 }

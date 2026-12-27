@@ -137,21 +137,86 @@ namespace ReactorSim.Core
 #if RUNTIME_PROFILE
             using var profileScope = ReactorSim.Core.RuntimeProfile.Measure("isotopes");
 #endif
+            ValidateExposure(projection, amplitude, seconds);
+            var iodine = new double[_iodine.Length]; var xenon = new double[_xenon.Length];
+            for (int n = 0; n < iodine.Length; n++)
+                (iodine[n], xenon[n]) = AdvanceBundle(n, projection, amplitude, seconds);
+            return new PracticeXenonState(_bundles, iodine, xenon, _reference,
+                SimulationTimeSeconds + seconds, checked(StateVersion + 1), _background, _physics);
+        }
+
+        private void ValidateExposure(EquilibriumCoreProjection projection, double amplitude, double seconds)
+        {
             if (projection == null || projection.ShapeNodePowerWatts.Count != _bundles.Length)
                 throw new ArgumentException("Poison update requires the complete practice projection.");
             if (!ContractValidation.IsFinite(amplitude) || amplitude < 0 ||
                 !ContractValidation.IsFinite(seconds) || seconds <= 0 ||
                 !ContractValidation.IsFinite(SimulationTimeSeconds + seconds))
                 throw new ArgumentOutOfRangeException(nameof(seconds));
-            var iodine = new double[_iodine.Length]; var xenon = new double[_xenon.Length];
-            for (int n = 0; n < iodine.Length; n++)
+        }
+
+        private (double Iodine, double Xenon) AdvanceBundle(int n, EquilibriumCoreProjection projection,
+            double amplitude, double seconds) =>
+            PracticeXenonData.Advance(_iodine[n], _xenon[n], FissionRate(projection, n) * amplitude,
+                projection.ShapeGroup1[n] * amplitude, projection.ShapeGroup2[n] * amplitude, seconds, _physics);
+
+        internal ContractValidationResult<SyntheticGameCoreState> TryAdvanceExposure(SyntheticGameCoreState core,
+            EquilibriumCoreProjection projection, double amplitude, double seconds,
+            out PracticeXenonState next, out double energyJ)
+        {
+#if RUNTIME_PROFILE
+            using var profileScope = RuntimeProfile.Measure("exposure");
+#endif
+            ValidateExposure(projection, amplitude, seconds);
+            var iodine = new double[_iodine.Length];
+            var xenon = new double[_xenon.Length];
+            var reference = _background == null ? _reference : new double[_reference.Length];
+            double total = 0;
+            var exposed = core.TryAccumulateExposure(
+                n =>
+                {
+                    double delta = projection.ShapeNodePowerWatts[n] * amplitude * seconds;
+                    total += delta;
+                    return delta;
+                },
+                (n, bundle) =>
+                {
+                    if (bundle.BundleId != _bundles[n])
+                        throw new ArgumentException("Exposure requires matching poison bundle identities.");
+                    (iodine[n], xenon[n]) = AdvanceBundle(n, projection, amplitude, seconds);
+                    if (_background != null) reference[n] = _background.At(bundle.CurrentBurnupJPerKgHm);
+                });
+            next = exposed.IsValid ? new PracticeXenonState(_bundles, iodine, xenon, reference,
+                SimulationTimeSeconds + seconds, checked(StateVersion + 1), _background, _physics) : this;
+            energyJ = exposed.IsValid ? total : 0;
+            return exposed;
+        }
+
+        // Fuel moves never transfer a bundle between channels. Copy the immutable
+        // arrays once and remap just the affected windows from the original state.
+        internal PracticeXenonState RebindRefuelled(SyntheticGameCoreState core, GameRefuellingResult[] moves)
+        {
+            var ids = (StableId[])_bundles.Clone();
+            var iodine = (double[])_iodine.Clone();
+            var xenon = (double[])_xenon.Clone();
+            var reference = _background == null ? _reference : (double[])_reference.Clone();
+            const int width = (int)SyntheticGameCoreState.BundlePositionCount;
+            foreach (var move in moves)
             {
-                double f = FissionRate(projection, n) * amplitude;
-                (iodine[n], xenon[n]) = PracticeXenonData.Advance(_iodine[n], _xenon[n], f,
-                    projection.ShapeGroup1[n] * amplitude, projection.ShapeGroup2[n] * amplitude, seconds, _physics);
+                int offset = checked((int)move.ChannelIndex * width);
+                for (int j = 0; j < width; j++)
+                {
+                    var bundle = core.GetBundle(move.ChannelIndex, (uint)j);
+                    int n = offset + j;
+                    int old = Array.IndexOf(_bundles, bundle.BundleId, offset, width);
+                    ids[n] = bundle.BundleId;
+                    iodine[n] = old < 0 ? 0 : _iodine[old];
+                    xenon[n] = old < 0 ? 0 : _xenon[old];
+                    if (_background != null) reference[n] = _background.At(bundle.CurrentBurnupJPerKgHm);
+                }
             }
-            return new PracticeXenonState(_bundles, iodine, xenon, _reference,
-                SimulationTimeSeconds + seconds, checked(StateVersion + 1), _background, _physics);
+            return new PracticeXenonState(ids, iodine, xenon, reference, SimulationTimeSeconds,
+                checked(StateVersion + 1), _background, _physics);
         }
 
         public PracticeXenonState Rebind(SyntheticGameCoreState core)

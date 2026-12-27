@@ -20,9 +20,9 @@ namespace ReactorSim.Browser
         {
             string snapshotJson = PlaytestProtocol.Serialize(snapshot);
             using JsonDocument document = JsonDocument.Parse(snapshotJson);
-            // The optional fuel receipt extension is presentation data. Older
+            // The optional fuel receipt observations are presentation data. Older
             // checkpoints must replay to the same state digest.
-            string canonical = PlaytestProtocol.CanonicalizeJson(document.RootElement, omitRefuellingZoneFills: true);
+            string canonical = PlaytestProtocol.CanonicalizeJson(document.RootElement, omitRefuellingObservations: true);
             return PlaytestProtocol.ComputeDigest(canonical);
         }
 
@@ -39,7 +39,7 @@ namespace ReactorSim.Browser
             string canonical = PlaytestProtocol.CompactStateDigestAlgorithm +
                 "|sequence=" + runtime.Sequence.ToString(CultureInfo.InvariantCulture) +
                 "|mode=" + runtime.Mode +
-                "|patch=" + PlaytestProtocol.CanonicalizeJson(document.RootElement, omitRefuellingZoneFills: true) +
+                "|patch=" + PlaytestProtocol.CanonicalizeJson(document.RootElement, omitRefuellingObservations: true) +
                 "|core=" + ComputeCompactCoreIdentity(runtime, game);
             return PlaytestProtocol.ComputeDigest(canonical);
         }

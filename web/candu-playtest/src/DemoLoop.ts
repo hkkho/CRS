@@ -1,13 +1,15 @@
-import { isRunTerminal, type CanduSnapshot } from "./protocol";
+import { isDemoPacing, isRunTerminal, type CanduSnapshot } from "./protocol";
 import type { CanduPlaytestBridgeLifecycle } from "./bridge";
 import { parseRunSave, RunJournal, type RunSave } from "./runSave";
 import { interpolateDemo } from "./demoPresentation";
 
 const stepDurationMs = { slow: 10_000, normal: 7_500, fast: 5_000 } as const;
+export const threeHourDurationMs = { slow: 16_000, normal: 8_000, fast: 8_000 } as const;
 type DemoSpeed = keyof typeof stepDurationMs;
 const MAX_WAITING_FUEL = 8;
 type RecoveryBridge = CanduPlaytestBridgeLifecycle & { whenReady(): Promise<CanduSnapshot> };
-type Step = { snapshot: CanduSnapshot; fuel: number[] };
+type FuelEntry = { operationId: number; channelIndex: number; timeSeconds: number; score: number };
+type Step = { snapshot: CanduSnapshot; fuel: number[]; stepHours: number };
 
 /** One solved endpoint ahead of the display, at most one worker operation.
  * Interpolation is presentation only; every time step and fuel move belongs to Game.
@@ -18,8 +20,9 @@ export class DemoLoop {
   visible = true;
   busy = false;
   message = "Preparing the core…";
-  private readonly history = new Map<number, { operationId: number; timeSeconds: number; score: number }>();
-  private inFlight?: { fuel: readonly number[]; startSeconds: number };
+  private readonly history: FuelEntry[] = [];
+  private fuelResult: CanduSnapshot["lastDayResult"];
+  private inFlight?: { fuel: readonly number[]; startSeconds: number; stepHours: number };
   private unknownFuel: readonly number[] = [];
   private historyRevision = 0;
   readonly waitingFuel = new Set<number>();
@@ -50,7 +53,7 @@ export class DemoLoop {
     this.snapshot = this.solved = this.from = bridge.getSnapshot();
     this.lastTime = now();
     this.unsubscribe = this.watch(bridge);
-    if (!this.restoring && !this.ready && bridge.status.isWasmAvailable && this.snapshot.pacingMode === "demo") this.initialize(this.snapshot);
+    if (!this.restoring && !this.ready && bridge.status.isWasmAvailable && isDemoPacing(this.snapshot.pacingMode)) this.initialize(this.snapshot);
     this.timer = setInterval(() => this.pump(), 50);
     if (restore) void this.restore(restore, bridge as RecoveryBridge);
   }
@@ -60,11 +63,13 @@ export class DemoLoop {
       const save = parseRunSave(await input);
       if (this.disposed) return;
       const initial = await bridge.whenReady();
-      if (save.pacingMode !== "demo" || initial.pacingMode !== "demo" ||
+      if (!isDemoPacing(initial.pacingMode) || save.pacingMode !== initial.pacingMode ||
           save.dataPackId !== initial.dataPackId ||
           save.dailyIntegrationId !== initial.physics.cadenceIdentity) {
         throw new Error("The saved run uses a different reactor model.");
       }
+      if (save.draftChannels?.some(index => index >= initial.core.channelCount))
+        throw new Error("A saved fuel order is outside this core layout.");
       if (save.scorePolicyId !== initial.scorePolicyId) throw new Error("The saved run uses a different scoring policy.");
       let snapshot = initial, digest: string | undefined;
       for (const record of save.commands) {
@@ -72,7 +77,10 @@ export class DemoLoop {
         const response = await bridge.dispatch(record.command, { responseMode: record.responseMode, demoReadings: record.command.type === "commit-day" });
         if (response.accepted !== record.accepted) throw new Error("The saved commands could not be replayed.");
         snapshot = response.snapshot; digest = response.stateDigest;
-        if (response.accepted) this.recordFuelHistory(snapshot);
+        if (response.accepted) {
+          if (record.command.type === "reset") this.clearFuelHistory();
+          this.recordFuelResult(snapshot);
+        }
       }
       if (this.disposed) return;
       if (digest !== save.stateDigest) throw new Error("The saved reactor state could not be verified.");
@@ -97,7 +105,7 @@ export class DemoLoop {
       });
       const seed = this.solved.shift?.seed;
       if (this.ready && seed !== undefined) {
-        // An order can be queued before the first half-day is dispatched.
+        // An order can be queued before the first interval is dispatched.
         if (!this.journal.hasCommands && this.waitingFuel.size) {
           const command = { type: "pause" } as const;
           const result = await this.bridge.dispatch(command, { responseMode: "compact" });
@@ -116,7 +124,7 @@ export class DemoLoop {
     return bridge.subscribe((status, snapshot) => {
       if (this.disposed) return;
       // Dispatch subscriptions must never leak the ahead-of-display endpoint.
-      if (!this.restoring && !this.ready && status.isWasmAvailable && snapshot.pacingMode === "demo") {
+      if (!this.restoring && !this.ready && status.isWasmAvailable && isDemoPacing(snapshot.pacingMode)) {
         this.initialize(snapshot);
         this.emit();
       } else if (!status.isWasmAvailable && status.source !== "loading" && (!this.faulted || this.message !== status.detail)) {
@@ -128,30 +136,45 @@ export class DemoLoop {
 
   private initialize(snapshot: CanduSnapshot): void {
     this.snapshot = this.solved = this.from = snapshot;
+    this.recordFuelResult(snapshot);
     this.active = this.buffered = undefined; this.elapsed = 0; this.lastTime = this.now();
     this.ready = true; this.faulted = false; this.message = "";
   }
   get isReady(): boolean { return this.ready; }
   get loadError(): string | undefined { return this.faulted ? this.message : undefined; }
   get speed(): DemoSpeed { return this.speedValue; }
-  get dayProgress(): number { return this.elapsed / stepDurationMs[this.speed]; }
+  get threeHour(): boolean { return this.snapshot.pacingMode === "demo-3h"; }
+  get stepHours(): 3 | 6 | 12 { return this.threeHour ? this.speed === "fast" ? 6 : 3 : 12; }
+  private get durationMs(): number {
+    if (this.active?.stepHours === 6) return threeHourDurationMs.fast;
+    return (this.threeHour ? threeHourDurationMs : stepDurationMs)[this.speed];
+  }
+  get dayProgress(): number { return this.elapsed / this.durationMs; }
   get playbackDay(): number {
     const start = this.from.simulationTimeSeconds / 86400;
     return this.active ? start + (this.active.snapshot.simulationTimeSeconds / 86400 - start) * this.dayProgress : this.snapshot.simulationTimeSeconds / 86400;
   }
-  get fuelHistory(): ReadonlyMap<number, { operationId: number; timeSeconds: number; score: number }> { return this.history; }
+  get fuelHistory(): readonly FuelEntry[] { return this.history; }
   get fuelHistoryRevision(): number { return this.historyRevision; }
-  private recordFuelHistory(snapshot: CanduSnapshot): void {
+  get lastFuelResult(): CanduSnapshot["lastDayResult"] { return this.ready ? this.fuelResult : undefined; }
+  private clearFuelHistory(): void {
+    this.history.length = 0;
+    this.historyRevision++;
+    this.fuelResult = undefined;
+  }
+  private recordFuelResult(snapshot: CanduSnapshot): void {
     const result = snapshot.lastDayResult;
-    if (!result) return;
+    if (!result?.movements.length) return;
+    this.fuelResult = result;
     for (const movement of result.movements) {
-      const previous = this.history.get(movement.channelIndex);
-      if (!previous || movement.operationId > previous.operationId) {
-        this.history.set(movement.channelIndex, {
-          operationId: movement.operationId, timeSeconds: result.startSimulationTimeSeconds, score: movement.score.netPoints,
-        });
-        this.historyRevision++;
-      }
+      // Replay also passes the final snapshot to initialize. Record each move only once.
+      const previous = this.history.at(-1);
+      if (previous && movement.operationId <= previous.operationId) continue;
+      this.history.push({
+        operationId: movement.operationId, channelIndex: movement.channelIndex,
+        timeSeconds: result.startSimulationTimeSeconds, score: movement.score.netPoints,
+      });
+      this.historyRevision++;
     }
   }
   /** Simulation hours until the scheduled move, not wall-clock solve latency. */
@@ -161,8 +184,10 @@ export class DemoLoop {
       const step = [this.active, this.buffered].find(step => step?.fuel.includes(index));
       time = step?.snapshot.lastDayResult?.startSimulationTimeSeconds ?? (this.inFlight?.fuel.includes(index) ? this.inFlight.startSeconds : undefined) ?? time;
     } else if (this.inFlight) {
-      time = this.inFlight.startSeconds + 43200;
+      time = this.inFlight.startSeconds + this.inFlight.stepHours * 3600;
     }
+    if (this.threeHour && index !== undefined && this.waitingFuel.has(index))
+      time += [...this.waitingFuel].indexOf(index) * this.stepHours * 3600;
     return Math.max(0, time / 3600 - this.playbackDay * 24);
   }
   get pendingFuel(): number[] { return [...this.pending]; }
@@ -187,7 +212,7 @@ export class DemoLoop {
     if (this.pending.has(index)) return;
     if (this.waitingFuel.size >= MAX_WAITING_FUEL) { this.message = "Fuel queue is full (8 channels)."; this.emit(); return; }
     this.waitingFuel.add(index); this.pending.add(index);
-    this.message = `${this.waitingFuel.size} channel${this.waitingFuel.size === 1 ? "" : "s"} queued for the next step.`;
+    this.message = "";
     this.emit();
   }
 
@@ -199,7 +224,7 @@ export class DemoLoop {
     if (!this.canRemoveFuel(index)) return;
     this.waitingFuel.delete(index);
     this.pending.delete(index);
-    this.message = "Fuel order removed.";
+    this.message = "";
     this.emit();
   }
 
@@ -217,7 +242,7 @@ export class DemoLoop {
     if (!this.canTogglePause) return;
     const progress = this.dayProgress;
     this.speedValue = this.speed === speed ? "normal" : speed;
-    this.elapsed = progress * stepDurationMs[this.speed];
+    this.elapsed = progress * this.durationMs;
     this.lastTime = this.now();
     this.emit();
   }
@@ -237,15 +262,14 @@ export class DemoLoop {
         snapshot = await replacement.whenReady();
         this.journal.clear();
       } else {
-        const result = await this.bridge.dispatch({ type: "reset", seed, shiftId: "free-practice", pacingMode: "demo" }, { responseMode: "compact" });
+        const result = await this.bridge.dispatch({ type: "reset", seed, shiftId: "free-practice", pacingMode: this.threeHour ? "demo-3h" : "demo" }, { responseMode: "compact" });
         if (this.disposed) return false;
         if (!result.accepted) { this.message = result.message; return false; }
         snapshot = result.snapshot;
-        this.journal.record({ type: "reset", seed, shiftId: "free-practice", pacingMode: "demo" }, result, "compact");
+        this.journal.record({ type: "reset", seed, shiftId: "free-practice", pacingMode: this.threeHour ? "demo-3h" : "demo" }, result, "compact");
       }
       if (this.disposed) return false;
-      this.history.clear();
-      this.historyRevision++;
+      this.clearFuelHistory();
       this.unknownFuel = [];
       this.waitingFuel.clear(); this.pending.clear(); this.initialize(snapshot);
       this.running = !this.singleStep && !isRunTerminal(snapshot);
@@ -263,13 +287,13 @@ export class DemoLoop {
     let changed = false;
     if (this.active && delta > 0) {
       changed = true;
-      const duration = stepDurationMs[this.speed];
+      const duration = this.durationMs;
       this.elapsed = Math.min(duration, this.elapsed + delta);
       this.snapshot = interpolateDemo(this.from, this.active.snapshot, this.dayProgress);
       if (this.elapsed === duration) {
         for (const index of this.active.fuel) this.pending.delete(index);
         this.message = "";
-        this.recordFuelHistory(this.snapshot);
+        this.recordFuelResult(this.snapshot);
         this.from = this.snapshot; this.active = undefined;
         if (isRunTerminal(this.snapshot)) {
           this.running = false; this.waitingFuel.clear(); this.pending.clear();
@@ -288,15 +312,17 @@ export class DemoLoop {
   }
 
   private async advance(): Promise<void> {
-    // Capture the entire waiting batch once. Input arriving during this solve
+    // Capture only orders due now, in insertion order. Input arriving during this solve
     // belongs to the following step and cannot mutate an endpoint in playback.
-    const fuel = [...this.waitingFuel];
-    this.waitingFuel.clear();
+    const fuel = [...this.waitingFuel].slice(0, this.threeHour ? 1 : undefined);
+    for (const index of fuel) this.waitingFuel.delete(index);
     this.busy = true;
-    this.inFlight = { fuel, startSeconds: this.solved.simulationTimeSeconds };
+    const stepHours = this.stepHours;
+    this.inFlight = { fuel, stepHours, startSeconds: this.solved.simulationTimeSeconds };
     this.emit();
     try {
-      const command = { type: "commit-day", expectedCompletedDays: this.solved.completedDays ?? 0, channelIndices: fuel } as const;
+      const command = { type: "commit-day", expectedCompletedDays: this.solved.completedDays ?? 0, channelIndices: fuel,
+        ...(stepHours === 6 ? { stepHours } : {}) } as const;
       const result = await this.bridge.dispatch(command, { responseMode: "compact", demoReadings: true });
       if (this.disposed) return;
       if (result.accepted) {
@@ -304,11 +330,12 @@ export class DemoLoop {
         this.solved = result.snapshot;
         if (this.singleStep) {
           this.snapshot = this.from = result.snapshot;
-          this.recordFuelHistory(result.snapshot);
+          this.recordFuelResult(result.snapshot);
           for (const index of fuel) this.pending.delete(index);
-          this.message = "Half-day result ready.";
+          this.message = isRunTerminal(result.snapshot) ? result.snapshot.runEndReason || "Run ended."
+            : this.threeHour ? "Three-hour result ready." : "Half-day result ready.";
         } else {
-          this.buffered = { snapshot: result.snapshot, fuel };
+          this.buffered = { snapshot: result.snapshot, fuel, stepHours };
         }
       } else {
         for (const index of fuel) this.pending.delete(index);

@@ -9,6 +9,35 @@ namespace ReactorSim.Core.Tests;
 
 public sealed class PracticeXenonReferenceTests
 {
+    [Theory]
+    [InlineData(10800)]
+    [InlineData(43200)]
+    public void LocalRebindingAndCombinedExposureMatchSeparateSteps(double seconds)
+    {
+        var core = SyntheticGameCoreState.CreateAgedPractice(1001);
+        var model = Require(FullCoreDiffusionModel.TryCreateCandu6(Require(FullCoreDiffusionDataPack.TryLoadEmbeddedCandu6())));
+        var solver = Require(EquilibriumCoreSolver.TryCreate(model, core.EnumerateBundles(), 2_064_000_000));
+        var poison = PracticeXenonState.CreateEquilibrium(core, solver.CurrentProjection, 0);
+        var first = Require(core.TryRefuel(210, GameRefuellingDirection.TowardEndA, 8, "NAT-U-SYNTHETIC", 0));
+        var last = Require(first.ResultingState.TryRefuel(211, GameRefuellingDirection.TowardEndB, 8, "NAT-U-SYNTHETIC", 0));
+        var moved = last.ResultingState;
+        var rebound = poison.RebindRefuelled(moved, new[] { first, last });
+        Assert.Equal(poison.Rebind(moved).StateDigest, rebound.StateDigest);
+        var projection = Require(solver.TrySolveCandidate(moved.EnumerateBundles()));
+        const double amplitude = 0.87;
+        var energy = projection.ShapeNodePowerWatts.Select(w => w * amplitude * seconds).ToArray();
+        var expected = Require(moved.TryAddFissionEnergy(energy));
+        var xe = rebound.Advance(projection, amplitude, seconds).BindBurnupReference(expected);
+        var actual = Require(rebound.TryAdvanceExposure(moved, projection, amplitude, seconds,
+            out var combined, out double total));
+        Assert.Equal(energy.Sum(), total);
+        Assert.Equal(xe.StateDigest, combined.StateDigest);
+        Assert.Equal(expected.EnumerateBundles().Select(b => b.CurrentBurnupJPerKgHm),
+            actual.EnumerateBundles().Select(b => b.CurrentBurnupJPerKgHm));
+        Assert.Throws<ArgumentException>(() =>
+            poison.TryAdvanceExposure(moved, projection, amplitude, seconds, out _, out _));
+    }
+
     [Fact]
     public void ActiveKineticsUseCaptureDominatedLossAndAnIndependentDiffusionWorth()
     {

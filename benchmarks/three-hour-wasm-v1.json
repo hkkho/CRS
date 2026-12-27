@@ -1,0 +1,562 @@
+{
+  "url": "http://127.0.0.1:4193/CRS/",
+  "pacingMode": "demo-3h",
+  "chromium": "151.0.7922.34",
+  "buildInfo": {
+    "gitCommitSha": "1c108c3ea81d0a61ad574532d8e9971022312b0d",
+    "configuration": "Release",
+    "targetFramework": "net10.0",
+    "runtimeIdentifier": "browser-wasm",
+    "runAotCompilation": true,
+    "enableRuntimeProfiling": false,
+    "wasmEnableSIMD": "default",
+    "researchExperiments": false,
+    "wasmEnableThreads": false,
+    "cpuOperatorPartitions": 1,
+    "omitPrecompressedAssets": true
+  },
+  "verifiedLegacyParity": true,
+  "targets": {
+    "completed": 27,
+    "expected": 27,
+    "withinBudget": [
+      {
+        "ms": 3000,
+        "count": 22
+      },
+      {
+        "ms": 6000,
+        "count": 27
+      },
+      {
+        "ms": 12000,
+        "count": 27
+      }
+    ],
+    "allCommandsUnderFiveSeconds": true,
+    "startupRippleBelowGoal": true
+  },
+  "runs": [
+    {
+      "seed": 1001,
+      "dataPackId": "candu6-two-group-diffusion-v1-xenon-v11-bundle-mass-v12",
+      "startup": {
+        "elapsedMs": 9565.200000047684,
+        "maximumRipple": 1.057431808244979,
+        "effectiveK": 1.0000098446247134,
+        "thermalPowerWatts": 2064000000.0000005,
+        "minimumFill": 0.33999999999999997,
+        "maximumFill": 0.6599999999999999,
+        "controllerReactivity": 0.000009844527797747079
+      },
+      "samples": [
+        {
+          "channels": [],
+          "warmup": true,
+          "elapsedMs": 1457.3999999761581,
+          "workerMs": 1453.7999999523163,
+          "bytes": 941124,
+          "simulationTimeSeconds": 10800,
+          "stateDigest": "sha256:8b15fb1c9ec989f31e0a250e8fb4b35a9fd90b99b53d2dade9275f47e574d575",
+          "replayDigest": "sha256:247e1e495bcfb9d1d175075da6cd519daa465869270a89f9e58defdff0859433",
+          "snapshotHash": "bd9281a909124ab09b1adb546b3ca3ed87ed575fdf7abf1e71256e94d5e860c7",
+          "endpointK": 1.000015548253714,
+          "endpointOuterIterations": 46,
+          "endpointResidual": 0.000019431530419852118,
+          "endpointCandidateSolves": 3,
+          "legacyBytes": 2754677
+        },
+        {
+          "channels": [],
+          "warmup": false,
+          "elapsedMs": 1406,
+          "workerMs": 1402.5,
+          "bytes": 941202,
+          "simulationTimeSeconds": 21600,
+          "stateDigest": "sha256:41154303efbc2bb9eda7b20bb7e540ad2aca2f789b0dbc6a50e4ed6a6346e57e",
+          "replayDigest": "sha256:da7f8c132fca12810ff016b2f62563b75c27beb1794e8726c707cdabd65e6181",
+          "snapshotHash": "5b217b7ed8f93c174474b2d3342d57df77913804496928bc26e4e989171d4c13",
+          "endpointK": 1.0000010855673014,
+          "endpointOuterIterations": 43,
+          "endpointResidual": 0.00001950911929588557,
+          "endpointCandidateSolves": 3,
+          "legacyBytes": 2754755
+        },
+        {
+          "channels": [
+            210
+          ],
+          "warmup": false,
+          "elapsedMs": 2995,
+          "workerMs": 2991.6999999284744,
+          "bytes": 949072,
+          "simulationTimeSeconds": 32400,
+          "stateDigest": "sha256:91fed76cad3687c1aa2486abc9c8af9c6dc6a16be684f34553306046f5a0393c",
+          "replayDigest": "sha256:fd6528098915580dc873755ccbced35c0d426858df5afe0b62fca81989894632",
+          "snapshotHash": "d906a0e9e44a7d2a6144073c41cbb63ece8d6c613e1714af7295a96f547b77ce",
+          "endpointK": 0.9999965511249036,
+          "endpointOuterIterations": 34,
+          "endpointResidual": 0.000019874010072308794,
+          "endpointCandidateSolves": 3,
+          "legacyBytes": 2761210
+        },
+        {
+          "channels": [
+            45
+          ],
+          "warmup": false,
+          "elapsedMs": 2880.2000000476837,
+          "workerMs": 2877,
+          "bytes": 949522,
+          "simulationTimeSeconds": 43200,
+          "stateDigest": "sha256:66e2e9e401289f996056e69322e63c8d24966ddce8d8db25fb483e3ad3d73fab",
+          "replayDigest": "sha256:1bcc4f792babc031f2c348de3c15d386f24d34feb4000f6bf9d6d9b3f2eb6fc3",
+          "snapshotHash": "991e91b25f3e916c33d77d3137e684c305eac5ee9513e0af29c4ace7e0b2447f",
+          "endpointK": 1.0000030700702527,
+          "endpointOuterIterations": 20,
+          "endpointResidual": 0.000019816374573908215,
+          "endpointCandidateSolves": 3,
+          "legacyBytes": 2761704
+        },
+        {
+          "channels": [],
+          "warmup": false,
+          "elapsedMs": 1425.7999999523163,
+          "workerMs": 1422.6000000238419,
+          "bytes": 944221,
+          "simulationTimeSeconds": 54000,
+          "stateDigest": "sha256:95b9da85448d864ddbe17ad5cd8bf3afc10326571384749a6da70a2c3d96ebe1",
+          "replayDigest": "sha256:3be712d5b064abc78008873862ef033d31ffec9983b84c0c19c1c1bf5a6c82cc",
+          "snapshotHash": "e8229cd1d6ef4404c0111e1fe18253476495d010e2c9b0d1295667fcdce9935b",
+          "endpointK": 0.9999979179795847,
+          "endpointOuterIterations": 51,
+          "endpointResidual": 0.00001962731082025358,
+          "endpointCandidateSolves": 3,
+          "legacyBytes": 2757838
+        },
+        {
+          "channels": [
+            105
+          ],
+          "warmup": false,
+          "elapsedMs": 2742.600000023842,
+          "workerMs": 2738.600000023842,
+          "bytes": 949200,
+          "simulationTimeSeconds": 64800,
+          "stateDigest": "sha256:14c0c0953a8f9b820bce0cbfaae4c6659765b61fcca697f9d53150d57b2dbd29",
+          "replayDigest": "sha256:275537c86ef0ad2ec2450bd5b3ecade8dbf94cbc2f31c4f21d02ce9a4774d50f",
+          "snapshotHash": "6a62d4d260492cdce934958af94fd9172e582c55c75b00d81fa77a6f545c244d",
+          "endpointK": 0.9999966519682539,
+          "endpointOuterIterations": 42,
+          "endpointResidual": 0.00001912625892746598,
+          "endpointCandidateSolves": 3,
+          "legacyBytes": 2761402
+        },
+        {
+          "channels": [
+            75
+          ],
+          "warmup": false,
+          "elapsedMs": 2681,
+          "workerMs": 2677.6999999284744,
+          "bytes": 949016,
+          "simulationTimeSeconds": 75600,
+          "stateDigest": "sha256:ce6f06110e5bbfeedd2b47da8351d66d56e7b848f7afb293765fd9f3f38256bc",
+          "replayDigest": "sha256:30f2626c785eb4837114193c81622024160a87674ec040fcbee76aff1dc3151f",
+          "snapshotHash": "3e17a040d1d2568eef86e4356010331005f6b03721689e8e55edb3753372eaff",
+          "endpointK": 1.0000051385668494,
+          "endpointOuterIterations": 48,
+          "endpointResidual": 0.00001991642286850339,
+          "endpointCandidateSolves": 3,
+          "legacyBytes": 2761262
+        },
+        {
+          "channels": [],
+          "warmup": false,
+          "elapsedMs": 1201.3999999761581,
+          "workerMs": 1198.1999999284744,
+          "bytes": 944456,
+          "simulationTimeSeconds": 86400,
+          "stateDigest": "sha256:1fe9d937c98a497a6edbd759ca64df3e99eb017a55942aea56c4ed0b2e6fa46b",
+          "replayDigest": "sha256:da65cdcfba69339f70bfeac912776511ab02a684ac5c8cc3ad0ea02b49264f9c",
+          "snapshotHash": "8dc7ed4e695840bfb8321b2014e0ba5bc41e7de65ef364b2ce8b390369516e3b",
+          "endpointK": 0.9999947683150076,
+          "endpointOuterIterations": 49,
+          "endpointResidual": 0.00001958774320716737,
+          "endpointCandidateSolves": 3,
+          "legacyBytes": 2758137
+        },
+        {
+          "channels": [
+            180
+          ],
+          "warmup": false,
+          "elapsedMs": 2367.7000000476837,
+          "workerMs": 2364.399999976158,
+          "bytes": 949411,
+          "simulationTimeSeconds": 97200,
+          "stateDigest": "sha256:79ed02d29345f729a21e07a5a1f41975ac2915b82f5a194280ba115f1f3f4207",
+          "replayDigest": "sha256:da7351e6383ccadfab0b64a06b4fb95fe56935695516d27acaf30361acc7479a",
+          "snapshotHash": "a4cc3069020403f71c2640dd12e1d3447c71877a5ca1a63d7ede0737e7e396a2",
+          "endpointK": 0.999986108978127,
+          "endpointOuterIterations": 28,
+          "endpointResidual": 0.00001982032181679609,
+          "endpointCandidateSolves": 3,
+          "legacyBytes": 2761677
+        },
+        {
+          "channels": [
+            25
+          ],
+          "warmup": false,
+          "elapsedMs": 2756.7999999523163,
+          "workerMs": 2753.7999999523163,
+          "bytes": 949179,
+          "simulationTimeSeconds": 108000,
+          "stateDigest": "sha256:7623fe622b012562538f7bafbc6e6c258f72e3c336a3dadb29569864a2f4a0e6",
+          "replayDigest": "sha256:e0ccf0dae7fc782f4c994237789fd190afde36287e946fec7a1719dab28b7cd8",
+          "snapshotHash": "e08c58e1e67e7ecbfb9fd82895bc4dedd5033021e3e251198980a6165bd9e2cd",
+          "endpointK": 1.0000042486832514,
+          "endpointOuterIterations": 31,
+          "endpointResidual": 0.000019793435054066806,
+          "endpointCandidateSolves": 3,
+          "legacyBytes": 2761489
+        }
+      ]
+    },
+    {
+      "seed": 1002,
+      "dataPackId": "candu6-two-group-diffusion-v1-xenon-v11-bundle-mass-v12",
+      "startup": {
+        "elapsedMs": 8496,
+        "maximumRipple": 1.0519986777812729,
+        "effectiveK": 0.9999830501330788,
+        "thermalPowerWatts": 2064000000.0000021,
+        "minimumFill": 0.33999999999999997,
+        "maximumFill": 0.6599999999999999,
+        "controllerReactivity": -0.000016950154224103732
+      },
+      "samples": [
+        {
+          "channels": [],
+          "warmup": true,
+          "elapsedMs": 1706.3999999761581,
+          "workerMs": 1703.0999999046326,
+          "bytes": 941107,
+          "simulationTimeSeconds": 10800,
+          "stateDigest": "sha256:4d7b9b61df71d0e75f883d666650835bae0fae73b82bb0d8eedaf486b3602393",
+          "replayDigest": "sha256:63ae9f19e9f7539887124740fcfe526d954ed89e3b3c4613fd8f4419601a486d",
+          "endpointK": 0.9999775721206287,
+          "endpointOuterIterations": 40,
+          "endpointResidual": 0.000019775793015544246,
+          "endpointCandidateSolves": 3
+        },
+        {
+          "channels": [],
+          "warmup": false,
+          "elapsedMs": 1579.7000000476837,
+          "workerMs": 1576.6000000238419,
+          "bytes": 941100,
+          "simulationTimeSeconds": 21600,
+          "stateDigest": "sha256:4b98abad008318e87679deebb0c1f328699e3de6d561b8859eee63e0f8dbf5af",
+          "replayDigest": "sha256:d89cccf2f6be5c3596c94d6668b7b49c0e4cc4c8ff854be99aa14c8c71f34a08",
+          "endpointK": 0.9999840412789879,
+          "endpointOuterIterations": 28,
+          "endpointResidual": 0.00001986975497517788,
+          "endpointCandidateSolves": 3
+        },
+        {
+          "channels": [
+            210
+          ],
+          "warmup": false,
+          "elapsedMs": 3458,
+          "workerMs": 3454.4000000953674,
+          "bytes": 949388,
+          "simulationTimeSeconds": 32400,
+          "stateDigest": "sha256:e8c8c9738de949341869db597db07b2aa31386db137a7b99475ee24b14355145",
+          "replayDigest": "sha256:88cf45025e543a7162b75b2f5f82a81799a32054230eec153af4310d820abebf",
+          "endpointK": 0.9999986277887828,
+          "endpointOuterIterations": 37,
+          "endpointResidual": 0.000019377705297608976,
+          "endpointCandidateSolves": 3
+        },
+        {
+          "channels": [
+            45
+          ],
+          "warmup": false,
+          "elapsedMs": 3319.899999976158,
+          "workerMs": 3316.5,
+          "bytes": 949322,
+          "simulationTimeSeconds": 43200,
+          "stateDigest": "sha256:abe3ccf34350d0a24d7190c9300109eee49a6dfcb9f6cac7b7a10d89c3dcaa73",
+          "replayDigest": "sha256:4c1f7713234fbb89c15acd096934926f7e5e65c7b9d4d81837c62677a3f2ee74",
+          "endpointK": 0.9999992983471241,
+          "endpointOuterIterations": 30,
+          "endpointResidual": 0.000019801549429250593,
+          "endpointCandidateSolves": 3
+        },
+        {
+          "channels": [],
+          "warmup": false,
+          "elapsedMs": 1595.3999999761581,
+          "workerMs": 1592,
+          "bytes": 944342,
+          "simulationTimeSeconds": 54000,
+          "stateDigest": "sha256:3517c61188c4c2346bc5e69923c238406b2b4c8a5e90bdddbf41ebc02ccd63af",
+          "replayDigest": "sha256:c5de50abbcdc1982b8c65c25a1ab1540ae7ee8ab1c8cc972479230ca2a0028af",
+          "endpointK": 0.9999932742065539,
+          "endpointOuterIterations": 51,
+          "endpointResidual": 0.000019639461856566456,
+          "endpointCandidateSolves": 3
+        },
+        {
+          "channels": [
+            105
+          ],
+          "warmup": false,
+          "elapsedMs": 3119.100000023842,
+          "workerMs": 3110.600000023842,
+          "bytes": 949183,
+          "simulationTimeSeconds": 64800,
+          "stateDigest": "sha256:f651fbca998acc5a4f4d923fa67196d9b436ab8d2fb8eee735a3dfb9bbdec7dc",
+          "replayDigest": "sha256:d4a9631409efa8af5d034106a4b357856a1325b908ea49c07ef0ea44027b11e0",
+          "endpointK": 0.9999981432115805,
+          "endpointOuterIterations": 38,
+          "endpointResidual": 0.000019546604175128498,
+          "endpointCandidateSolves": 3
+        },
+        {
+          "channels": [
+            75
+          ],
+          "warmup": false,
+          "elapsedMs": 2852.2999999523163,
+          "workerMs": 2848.7999999523163,
+          "bytes": 949271,
+          "simulationTimeSeconds": 75600,
+          "stateDigest": "sha256:6e83f2160b6e86365a3dd4fa17c977f51f2b30f45ba22fe742d41585887d3030",
+          "replayDigest": "sha256:39144eda6ca458c89e1c36694fe97204be01459bfdb0ec3bd7af4a45103f74b4",
+          "endpointK": 0.9999995563032201,
+          "endpointOuterIterations": 30,
+          "endpointResidual": 0.000019854139729653585,
+          "endpointCandidateSolves": 3
+        },
+        {
+          "channels": [],
+          "warmup": false,
+          "elapsedMs": 1525.2000000476837,
+          "workerMs": 1521.6000000238419,
+          "bytes": 944319,
+          "simulationTimeSeconds": 86400,
+          "stateDigest": "sha256:2f0e611c2e32a4141e9552ec7426da680dcae72c466fd9575a93fc80f3b20317",
+          "replayDigest": "sha256:c0f86ba1851697afff3b9a6e23a186fd507d3800d6e9f471b7e65bc79769c159",
+          "endpointK": 0.999995127302843,
+          "endpointOuterIterations": 61,
+          "endpointResidual": 0.000019788420393019815,
+          "endpointCandidateSolves": 3
+        },
+        {
+          "channels": [
+            180
+          ],
+          "warmup": false,
+          "elapsedMs": 2794.899999976158,
+          "workerMs": 2791.6999999284744,
+          "bytes": 949366,
+          "simulationTimeSeconds": 97200,
+          "stateDigest": "sha256:fc29045b70aedd19328f0013480e305a4bfea70c774d2d1b312a4d4371df2cf1",
+          "replayDigest": "sha256:c2fb10a6f7a7ce2eeb3fc3f4e79201614ad77f7e8843667e1517e25fa76c0c63",
+          "endpointK": 0.9999987367047966,
+          "endpointOuterIterations": 19,
+          "endpointResidual": 0.000019235356773200885,
+          "endpointCandidateSolves": 3
+        },
+        {
+          "channels": [
+            25
+          ],
+          "warmup": false,
+          "elapsedMs": 2795.2000000476837,
+          "workerMs": 2791.899999976158,
+          "bytes": 949189,
+          "simulationTimeSeconds": 108000,
+          "stateDigest": "sha256:f0d30429b6258da41d2967c7d24f86508588dbc939f4518b62dbdd7715ef88be",
+          "replayDigest": "sha256:cba10d508e0a0192dfeaf8d927e6839e94d6a604ae9c3da1bd9221a67fe01b0d",
+          "endpointK": 1.0000061404599587,
+          "endpointOuterIterations": 62,
+          "endpointResidual": 0.00001996259723626073,
+          "endpointCandidateSolves": 3
+        }
+      ]
+    },
+    {
+      "seed": 1003,
+      "dataPackId": "candu6-two-group-diffusion-v1-xenon-v11-bundle-mass-v12",
+      "startup": {
+        "elapsedMs": 8055.899999976158,
+        "maximumRipple": 1.0660920385859278,
+        "effectiveK": 0.9999827631235859,
+        "thermalPowerWatts": 2064000000.0000002,
+        "minimumFill": 0.33999999999999997,
+        "maximumFill": 0.6599999999999999,
+        "controllerReactivity": -0.00001723717352911385
+      },
+      "samples": [
+        {
+          "channels": [],
+          "warmup": true,
+          "elapsedMs": 1455.3000000715256,
+          "workerMs": 1452,
+          "bytes": 941023,
+          "simulationTimeSeconds": 10800,
+          "stateDigest": "sha256:13deedf881cee512fbfaa843dadebd3630757feddcfb684a242b679d477cb5a8",
+          "replayDigest": "sha256:6717a43203406d05c6c47f99d93e5a8a4485859338d8c39f2b5be4408c04be27",
+          "endpointK": 0.9999850515648828,
+          "endpointOuterIterations": 44,
+          "endpointResidual": 0.000019285243360542438,
+          "endpointCandidateSolves": 3
+        },
+        {
+          "channels": [],
+          "warmup": false,
+          "elapsedMs": 1388.2999999523163,
+          "workerMs": 1385.2000000476837,
+          "bytes": 941165,
+          "simulationTimeSeconds": 21600,
+          "stateDigest": "sha256:298cf0afc9c5bea81f962449930c9508461e2168ea09c7e79176875db07dfa81",
+          "replayDigest": "sha256:5c509b9a908f3bd836865be9111e92a0865085f78d60c8d76d0223a000002f16",
+          "endpointK": 0.9999968859302428,
+          "endpointOuterIterations": 46,
+          "endpointResidual": 0.0000197349073386028,
+          "endpointCandidateSolves": 3
+        },
+        {
+          "channels": [
+            210
+          ],
+          "warmup": false,
+          "elapsedMs": 3250.5,
+          "workerMs": 3247.100000023842,
+          "bytes": 949261,
+          "simulationTimeSeconds": 32400,
+          "stateDigest": "sha256:b519962c904d495ae5fd80d19a49eaba8fb8b2d5b4d2ab1a0a6f8b03b59034e8",
+          "replayDigest": "sha256:aecd154ff7f725708deaa1e071bbdab3a882a9cf3800cd4c7e1b825056ce2de2",
+          "endpointK": 1.0000045679894558,
+          "endpointOuterIterations": 77,
+          "endpointResidual": 0.00001976310929792795,
+          "endpointCandidateSolves": 3
+        },
+        {
+          "channels": [
+            45
+          ],
+          "warmup": false,
+          "elapsedMs": 3043.2999999523163,
+          "workerMs": 3039.899999976158,
+          "bytes": 949541,
+          "simulationTimeSeconds": 43200,
+          "stateDigest": "sha256:9616c367a0260f270112cb26ddd7e35e0da8e833c50adb8c06d8d7dbdc6581db",
+          "replayDigest": "sha256:58eee8330b07bd9ea902fee4f9587749633bf1d6647d02ee6aa2774a7188f955",
+          "endpointK": 0.9999907306103387,
+          "endpointOuterIterations": 36,
+          "endpointResidual": 0.00001998769716902484,
+          "endpointCandidateSolves": 3
+        },
+        {
+          "channels": [],
+          "warmup": false,
+          "elapsedMs": 1463.4000000953674,
+          "workerMs": 1460.1000000238419,
+          "bytes": 944335,
+          "simulationTimeSeconds": 54000,
+          "stateDigest": "sha256:b980c7efa0cf7f652ed996c2b3c4dda1c0f4fb0e1200695edcbc59346ac34219",
+          "replayDigest": "sha256:5ad9b631427feafc50ba42927f262d8dee136189b191724ce7255a4e47504c65",
+          "endpointK": 0.9999924441867956,
+          "endpointOuterIterations": 50,
+          "endpointResidual": 0.000019920294068738238,
+          "endpointCandidateSolves": 3
+        },
+        {
+          "channels": [
+            105
+          ],
+          "warmup": false,
+          "elapsedMs": 2557.0999999046326,
+          "workerMs": 2548.5,
+          "bytes": 949185,
+          "simulationTimeSeconds": 64800,
+          "stateDigest": "sha256:6293555534b1b3d3ef4e3c586e3fb6fe5031e0998fe7b9bc8a77ba08701103d2",
+          "replayDigest": "sha256:6ce83974c5b5ba7b189ffb29aced545611d7073a378fccfa6da3974562357716",
+          "endpointK": 0.9999997365070119,
+          "endpointOuterIterations": 22,
+          "endpointResidual": 0.000019951376682263973,
+          "endpointCandidateSolves": 3
+        },
+        {
+          "channels": [
+            75
+          ],
+          "warmup": false,
+          "elapsedMs": 2643.7000000476837,
+          "workerMs": 2640.600000023842,
+          "bytes": 949259,
+          "simulationTimeSeconds": 75600,
+          "stateDigest": "sha256:78a16f9308f04a750fee862caa2b2357cae3577109e3d8ea5f990c37a39bea9f",
+          "replayDigest": "sha256:30307a9793bccdeca7448e24a59f34a8131739138174fa1ecd436d578d328032",
+          "endpointK": 0.9999985801297399,
+          "endpointOuterIterations": 49,
+          "endpointResidual": 0.000019775184356597635,
+          "endpointCandidateSolves": 3
+        },
+        {
+          "channels": [],
+          "warmup": false,
+          "elapsedMs": 1249.1000000238419,
+          "workerMs": 1245.6000000238419,
+          "bytes": 944333,
+          "simulationTimeSeconds": 86400,
+          "stateDigest": "sha256:8a5a383c3af951518f7b2c34150d19b6c57c56ccfbfffbba2cc6b9c18c9c830c",
+          "replayDigest": "sha256:9b5acf90a98b6de8f27a09d5ed857603f7fa0f456a103b8bfd2e4c69f0ab6058",
+          "endpointK": 0.9999924781624188,
+          "endpointOuterIterations": 43,
+          "endpointResidual": 0.000019618753128038585,
+          "endpointCandidateSolves": 3
+        },
+        {
+          "channels": [
+            180
+          ],
+          "warmup": false,
+          "elapsedMs": 2417,
+          "workerMs": 2413.6999999284744,
+          "bytes": 949273,
+          "simulationTimeSeconds": 97200,
+          "stateDigest": "sha256:ea7fd22f18a0e1d07ce2b193aab543e466690b3f28df93c67f6fdd233ccda20a",
+          "replayDigest": "sha256:3c9113db6927cb2f35466db75f93e9cb9ebfd09a8fde97d8bf8ee38a3507d0dc",
+          "endpointK": 0.9999942888305351,
+          "endpointOuterIterations": 22,
+          "endpointResidual": 0.0000194761149324186,
+          "endpointCandidateSolves": 3
+        },
+        {
+          "channels": [
+            25
+          ],
+          "warmup": false,
+          "elapsedMs": 2719.1999999284744,
+          "workerMs": 2715.5,
+          "bytes": 949220,
+          "simulationTimeSeconds": 108000,
+          "stateDigest": "sha256:38ba8ffaff48a7354136765fe1817f1ec3bed61534bb35a7c714b3dd95a4557d",
+          "replayDigest": "sha256:74f546cc057dd82ad6e291bcfc1fd0afc810eb5ec655d85625b248f2b39a1ec7",
+          "endpointK": 1.0000033255464902,
+          "endpointOuterIterations": 27,
+          "endpointResidual": 0.000018941953759688364,
+          "endpointCandidateSolves": 3
+        }
+      ]
+    }
+  ]
+}

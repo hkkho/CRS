@@ -1,0 +1,117 @@
+{
+  "url": "http://127.0.0.1:4196/CRS/",
+  "pacingMode": "demo",
+  "chromium": "151.0.7922.34",
+  "buildInfo": {
+    "gitCommitSha": "1c108c3ea81d0a61ad574532d8e9971022312b0d",
+    "configuration": "Release",
+    "targetFramework": "net10.0",
+    "runtimeIdentifier": "browser-wasm",
+    "runAotCompilation": true,
+    "enableRuntimeProfiling": false,
+    "wasmEnableSIMD": "default",
+    "researchExperiments": false,
+    "wasmEnableThreads": false,
+    "cpuOperatorPartitions": 1,
+    "omitPrecompressedAssets": true
+  },
+  "customPhysics": {
+    "format": "crs-physics-profile",
+    "version": 1,
+    "model": "candu6-two-group-full-core-diffusion-v1",
+    "basePack": "candu6-two-group-diffusion-v1-xenon-v11-bundle-mass-v12",
+    "units": "SI-v1",
+    "parameters": {
+      "practice": {
+        "refine_devices": 1
+      }
+    }
+  },
+  "verifiedLegacyParity": false,
+  "targets": {
+    "completed": 3,
+    "expected": 3,
+    "allCommandsUnderFiveSeconds": false,
+    "startupRippleBelowGoal": true
+  },
+  "runs": [
+    {
+      "seed": 1002,
+      "dataPackId": "custom-practice-v1-6952a969497e33a7456e8bbff4f46feed373c09739ca536d6d483c75b2568e9d",
+      "startup": {
+        "elapsedMs": 50223.40000000596,
+        "maximumRipple": 1.055659634299734,
+        "effectiveK": 0.9999814540546659,
+        "thermalPowerWatts": 2063999999.9999993,
+        "minimumFill": 0.49999999999999994,
+        "maximumFill": 0.6599999999999999,
+        "controllerReactivity": -1.8546289292592606e-05,
+        "resetMs": 20436.10000000894
+      },
+      "samples": [
+        {
+          "channels": [],
+          "warmup": true,
+          "elapsedMs": 5358.5,
+          "workerMs": 5352.399999991059,
+          "bytes": 941284,
+          "simulationTimeSeconds": 43200,
+          "stateDigest": "sha256:7b003dbb0a57347a77b8d514599ccbe94f7404401944ae33e2d5e9760cb4fbc6",
+          "replayDigest": "sha256:9a0103e9b6343ef615702d1ad455ecac674fb0f9855b5e6fdaee19d1ac998697",
+          "endpointK": 0.9999708639428444,
+          "endpointOuterIterations": 43,
+          "endpointResidual": 1.9369105398898536e-05,
+          "endpointCandidateSolves": 3
+        },
+        {
+          "channels": [],
+          "warmup": false,
+          "elapsedMs": 5207,
+          "workerMs": 5203,
+          "bytes": 941304,
+          "simulationTimeSeconds": 86400,
+          "stateDigest": "sha256:23d4e90b71c560d1ce5f394d9ce7fa385e648352d9af3a57c76053f18b8ddfd0",
+          "replayDigest": "sha256:ada3fb3ef684cf7b89ddb26a009e56e680b25b27de40e38c764943fb32e53668",
+          "endpointK": 0.9999807491147775,
+          "endpointOuterIterations": 37,
+          "endpointResidual": 1.8857242497258753e-05,
+          "endpointCandidateSolves": 3
+        },
+        {
+          "channels": [
+            210
+          ],
+          "warmup": false,
+          "elapsedMs": 11659.5,
+          "workerMs": 11655.40000000596,
+          "bytes": 990445,
+          "simulationTimeSeconds": 129600,
+          "stateDigest": "sha256:91f06986720a63a7f0a61bcd484ea9dc2b839a86f9d913995209132a639bfea1",
+          "replayDigest": "sha256:42c7f9a221029103ca080d89721d457651b9fdf99f1539a948e0ae5b89dfaece",
+          "endpointK": 0.9999898046736706,
+          "endpointOuterIterations": 60,
+          "endpointResidual": 1.955751108272098e-05,
+          "endpointCandidateSolves": 3
+        },
+        {
+          "channels": [
+            45,
+            324
+          ],
+          "warmup": false,
+          "elapsedMs": 12608.5,
+          "workerMs": 12604.59999999404,
+          "bytes": 994461,
+          "simulationTimeSeconds": 172800,
+          "stateDigest": "sha256:1374d6be812a75db9d89a653e1540ce5191f0d9654a8babf3cbb7b632ec2dd10",
+          "replayDigest": "sha256:dc5ea5e7c43536f2b4bcabf546646470c1ccf87a07aaf18c6d463cf45dd9a171",
+          "endpointK": 0.9999809565494812,
+          "endpointOuterIterations": 76,
+          "endpointResidual": 1.953005027296684e-05,
+          "endpointCandidateSolves": 3
+        }
+      ]
+    }
+  ],
+  "scope": "Local uncommitted changes on the listed base commit. One seed, one block, 300 s worker timeout. Other checks ran concurrently."
+}

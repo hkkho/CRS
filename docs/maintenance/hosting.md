@@ -47,7 +47,7 @@ npm run smoke:docs -- http://127.0.0.1:4175/CRS/
 npm run smoke:upgrade
 npm run smoke:upgrade -- ../../tmp/custom-physics-upgrade --custom-physics
 npm run benchmark -- http://127.0.0.1:4175/CRS/ --bridge=direct --label=pages-local --warm-samples=1
-node scripts/benchmark-demo-latency.mjs http://127.0.0.1:4175/CRS/ 1 --verify-legacy
+node scripts/benchmark-demo-latency.mjs http://127.0.0.1:4175/CRS/ 1 --three-hour --verify-legacy
 ```
 
 The upgrade smoke can take `--previous-build=PATH` to start from a prior production build and verify that its checkpoint restores on the candidate.
@@ -57,3 +57,18 @@ The upgrade smoke can take `--previous-build=PATH` to start from a prior product
 Canonical and embedded packs must match byte for byte. Use [Sync-PhysicsPacks.ps1](../../tools/Sync-PhysicsPacks.ps1) and preserve hashes, units, group ordering and provenance. Use `AgedCoreBenchmark` for calibration, `ChannelReferenceBenchmark` for ripple references, `LongRunPlaytest` for campaigns and `BrowserWireFixtures` to regenerate the shared wire fixture. Follow the [calibration records](../physics/calibration-provenance.md) for reproduction commands. External analysis tools support development and run offline.
 
 The public launcher stores time-based update checkpoints in the browser. Daily views and their compatibility tests use the account/save components and the checked-in [environment example](../../web/candu-playtest/.env.example).
+
+## Three-hour gameplay checks
+
+After staging a Release AOT build and starting the Pages preview, run these commands from `web/candu-playtest`. The gameplay check queues three moves, cancels the middle one and verifies the two deliveries are 10,800 seconds apart. The upgrade check verifies that a confirmed move and waiting order survive a reload in the default game.
+
+```powershell
+node scripts/three-hour-smoke.mjs http://127.0.0.1:4175/CRS/
+node scripts/tutorial-smoke.mjs 'http://127.0.0.1:4175/CRS/'
+node scripts/upgrade-smoke.mjs ../../tmp/three-hour-upgrade
+node scripts/benchmark-demo-latency.mjs http://127.0.0.1:4175/CRS/ 3 --three-hour --verify-legacy
+```
+
+The worker benchmark samples the actual production bridge on three seeds. It excludes an initial warmup per seed and compares compact and legacy wire results on the first seed. Report timing separately for empty and fuelled ticks. A miss holds the previous solved endpoint until the new one is ready.
+
+The [local three-hour AOT sample](../../benchmarks/three-hour-wasm-v1.json) recorded 9 empty ticks (median 1.43 s) and 18 fuelled ticks (median 2.80 s). Five fuelled ticks exceeded 3 s. The slowest took 3.46 s. All 27 fit the 6 s and 12 s budgets. This desktop Chromium build includes local preview changes on top of the recorded base commit. Timing excludes worker startup and the first warmup tick on each seed. Mobile performance remains unmeasured.

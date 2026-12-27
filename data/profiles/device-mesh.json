@@ -1,0 +1,12 @@
+{
+  "format": "crs-physics-profile",
+  "version": 1,
+  "model": "candu6-two-group-full-core-diffusion-v1",
+  "basePack": "candu6-two-group-diffusion-v1-xenon-v11-bundle-mass-v12",
+  "units": "SI-v1",
+  "parameters": {
+    "practice": {
+      "refine_devices": 1
+    }
+  }
+}

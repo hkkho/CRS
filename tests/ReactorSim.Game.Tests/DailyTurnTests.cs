@@ -6,6 +6,54 @@ namespace ReactorSim.Game.Tests;
 
 public sealed class DailyTurnTests
 {
+    [Theory]
+    [InlineData(true, 8, GameSession.ThreeHourIntegrationId)]
+    [InlineData(false, 2, GameSession.SingleHalfDayIntegrationId)]
+    public void SingleOrderIntervalsEnforceOneMoveAndAdvanceWholeDays(bool threeHour, int ticks, string cadence)
+    {
+        var game = PracticeGameSessionFactory.CreateSingleOrderPlaytest(1001, threeHour);
+        Assert.Equal(cadence, game.Snapshot.Physics.CadenceIdentity);
+        Assert.False(game.RefuelChannel(210, "toward-end-b", 8, "NAT-U-SYNTHETIC").Accepted);
+        var rejected = game.CommitDay(0, new uint[] { 210, 211 });
+        Assert.False(rejected.Accepted);
+        Assert.Equal("GameSession.Step.OrderLimit", rejected.DiagnosticCode);
+        Assert.Equal(0, game.Snapshot.SimulationTimeSeconds);
+        Assert.Equal(0u, game.Snapshot.Shift.FuelConsumed);
+        for (int tick = 1; tick <= ticks; tick++)
+        {
+            var step = game.CommitDay(0, tick == 1 ? new uint[] { 210 } : Array.Empty<uint>());
+            Assert.True(step.Accepted, step.DiagnosticMessage);
+            Assert.Equal(86400.0 * tick / ticks, step.Snapshot.SimulationTimeSeconds);
+            Assert.Equal((uint)(tick / ticks), step.Snapshot.CompletedDays);
+            Assert.Equal(8u, step.Snapshot.Shift.FuelConsumed);
+        }
+        Assert.False(game.CommitDay(0, Array.Empty<uint>()).Accepted);
+    }
+
+    [Fact]
+    public void ThreeHourFuelReceiptMatchesStartImmediateMoveAndEndpointReadings()
+    {
+        var game = PracticeGameSessionFactory.CreateSingleOrderPlaytest(1001, threeHour: true);
+        var immediate = PracticeGameSessionFactory.CreateBrowserPlaytest(1001, ShiftProgress.PracticeId, dailyTurns: false, demo: true);
+        var initial = game.Snapshot;
+        var moved = immediate.RefuelChannel(210, "toward-end-a", 8, "NAT-U-SYNTHETIC");
+        Assert.True(moved.Accepted, moved.DiagnosticMessage);
+        Assert.Equal(0, moved.Snapshot.SimulationTimeSeconds);
+
+        var step = game.CommitDay(0, new uint[] { 210 });
+        Assert.True(step.Accepted, step.DiagnosticMessage);
+        Assert.Equal(10800, step.Snapshot.SimulationTimeSeconds);
+        var power = Assert.IsType<RefuellingPower>(step.Snapshot.LastDayResult!.RefuellingPower);
+        AssertPowerMatches(initial, power.BeforeWatts, power.BeforePeakBundleWatts);
+        AssertPowerMatches(moved.Snapshot, power.AfterWatts, power.AfterPeakBundleWatts);
+        AssertPowerMatches(step.Snapshot, power.EndWatts, power.EndPeakBundleWatts);
+
+        var empty = game.CommitDay(0, Array.Empty<uint>());
+        Assert.True(empty.Accepted, empty.DiagnosticMessage);
+        Assert.Null(empty.Snapshot.LastDayResult!.RefuellingPower);
+        AssertPowerMatches(step.Snapshot, power.EndWatts, power.EndPeakBundleWatts);
+    }
+
     [Fact]
     public void NewBrowserRunsFreezeAndOnlyDailyCommandsAdvance()
     {
@@ -118,6 +166,11 @@ public sealed class DailyTurnTests
         Assert.Equal(64u, receipt.FuelUsed);
         Assert.Equal(64u, session.Snapshot.Shift.FuelConsumed);
         Assert.Equal(receipt.RefuellingZoneFills!.After, receipt.RefuellingZoneFills.End);
+        var power = Assert.IsType<RefuellingPower>(receipt.RefuellingPower);
+        AssertPowerMatches(initial, power.BeforeWatts, power.BeforePeakBundleWatts);
+        AssertPowerMatches(step.Snapshot, power.AfterWatts, power.AfterPeakBundleWatts);
+        Assert.Equal(power.AfterWatts, power.EndWatts);
+        Assert.Equal(power.AfterPeakBundleWatts, power.EndPeakBundleWatts);
         Assert.False(session.CommitDay(0, Array.Empty<uint>()).Accepted);
     }
 
@@ -191,5 +244,12 @@ public sealed class DailyTurnTests
         operation.CalculateDay();
         Assert.False(operation.Result!.Accepted);
         Assert.Same(before, session.CoreState);
+    }
+
+    private static void AssertPowerMatches(GameSessionSnapshot snapshot, IReadOnlyList<double> watts,
+        IReadOnlyList<double> peakBundleWatts)
+    {
+        Assert.Equal(snapshot.Core.Channels.Select(channel => channel.PowerWatts), watts);
+        Assert.Equal(snapshot.Core.Channels.Select(channel => channel.Bundles.Max(bundle => bundle.PowerWatts)), peakBundleWatts);
     }
 }

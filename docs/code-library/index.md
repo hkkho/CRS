@@ -8,7 +8,7 @@ This library explains how to play CRS and how the shared simulation produces the
 | --- | --- |
 | [Startup](01-startup.md) | Launcher, seed, custom setup and the Start gate |
 | [Transport](02-browser-transport.md) | Worker queues, managed exports and full or compact responses |
-| [A half-day step](03-daily-turn.md) | Fuel batch, exposure and the detached simulation transaction |
+| [A three-hour step](03-daily-turn.md) | Fuel order, exposure and the detached simulation transaction |
 | [Core physics](04-core-physics.md) | Topology, bundle identities, material binding, diffusion and regulation |
 | [Presentation](05-presentation.md) | From authoritative powers and inventory to the map and trends |
 | [Checkpoints](06-saves-lifecycle.md) | Replay, custom settings and automatic updates |

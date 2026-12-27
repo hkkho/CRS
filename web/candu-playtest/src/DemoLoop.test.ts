@@ -8,9 +8,10 @@ import { channelWatts } from "./studio/powerReadings";
 
 let loop: DemoLoop;
 afterEach(() => { loop?.destroy(); vi.useRealTimers(); });
-function setup(createRecoveryBridge?: ConstructorParameters<typeof DemoLoop>[3], singleStep = false) {
+function setup(createRecoveryBridge?: ConstructorParameters<typeof DemoLoop>[3], singleStep = false, threeHour = false) {
+  const pacingMode = threeHour ? "demo-3h" : "demo";
   vi.useFakeTimers();
-  let snapshot: CanduSnapshot = { ...createSnapshot(), pacingMode: "demo", scorePolicyId: "test-policy", completedDays: 0, simulationTimeSeconds: 0, shift: { ...createShift(), fuelConsumed: 0 }, ripple: undefined };
+  let snapshot: CanduSnapshot = { ...createSnapshot(), pacingMode, scorePolicyId: "test-policy", completedDays: 0, simulationTimeSeconds: 0, shift: { ...createShift(), fuelConsumed: 0 }, ripple: undefined };
   snapshot.core.channels[211].flowDirection = "toward-end-b";
   const calls: CanduCommand[] = [];
   let rejectDispatch: (error: Error) => void = () => {};
@@ -20,18 +21,19 @@ function setup(createRecoveryBridge?: ConstructorParameters<typeof DemoLoop>[3],
     status: { source: "wasm", title: "Ready", detail: "", isWasmAvailable: true, capabilities: [] },
     getSnapshot: () => snapshot, initializeMode: async () => snapshot, subscribe: listener => { notify = listener; return () => {}; }, dispose: vi.fn(),
     dispatch: command => {
+      const interval = threeHour && command.type === "commit-day" ? (command.stepHours ?? 3) * 3600 : 43200;
       calls.push(command);
       return new Promise<CanduCommandResponse>((resolve, reject) => {
         rejectDispatch = reject;
         complete = (accepted = true, terminal = false) => {
           if (accepted && command.type === "commit-day") snapshot = { ...snapshot,
-            completedDays: Math.floor((snapshot.simulationTimeSeconds + 43200) / 86400), simulationTimeSeconds: snapshot.simulationTimeSeconds + 43200,
+            completedDays: Math.floor((snapshot.simulationTimeSeconds + interval) / 86400), simulationTimeSeconds: snapshot.simulationTimeSeconds + interval,
             shift: snapshot.shift ? { ...snapshot.shift, fuelConsumed: snapshot.shift.fuelConsumed + command.channelIndices.length * 8 } : undefined,
             core: { ...snapshot.core, channels: snapshot.core.channels.map(c => ({ ...c, powerWatts: c.powerWatts + 100000 })) },
             rrs: { ...snapshot.rrs, averageFillFraction: snapshot.rrs.averageFillFraction + .1 },
             runStatus: terminal ? "ended" : "running", runEndReason: terminal ? "Channel power" : "",
           };
-          if (accepted && command.type === "reset") snapshot = { ...createSnapshot(), pacingMode: "demo", completedDays: 0, simulationTimeSeconds: 0 };
+          if (accepted && command.type === "reset") snapshot = { ...createSnapshot(), pacingMode, completedDays: 0, simulationTimeSeconds: 0 };
           notify(bridge.status, snapshot); // A real bridge publishes before dispatch resolves.
           resolve({ protocol: "candu-playtest-v2", accepted, sequence: 1, command, message: "Rejected", diagnostics: [], stateDigest: "test", snapshot });
         };
@@ -259,6 +261,24 @@ it("keeps a rejected tutorial step at its starting state and retries paused", as
   expect(loop.canStep).toBe(false);
 });
 
+it("publishes an accepted tutorial fuel result as soon as the step finishes", async () => {
+  const h = setup(undefined, true, true);
+  const result = {
+    startSimulationTimeSeconds: 0, endSimulationTimeSeconds: 10800,
+    requestedChannels: [210], executedChannels: [210], unexecutedChannels: [],
+    movements: [movement(210, 1, 12)], fuelUsed: 8, usefulBundlesDischarged: 0,
+    scoreDelta: 12, thermalEnergyMwh: 0, electricalEnergyMwhEstimate: 0,
+    averageLzcFillFraction: .5, axialTiltFraction: 0, endReason: "",
+  };
+  loop.fuel(210);
+  loop.stepOnce();
+  expect(loop.lastFuelResult).toBeUndefined();
+  h.setResult(result); h.complete();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(loop.snapshot.lastDayResult).toBe(result);
+  expect(loop.lastFuelResult).toBe(result);
+});
+
 it("finishes the in-flight step and checkpoints its confirmed endpoint plus waiting fuel", async () => {
   const h = setup();
   loop.fuel(210);
@@ -295,6 +315,7 @@ it("checkpoints a fuel order queued before the first time step", async () => {
 });
 
 it.each([
+  ["pacingMode", "demo-3h", "different reactor model"],
   ["dataPackId", "alternate-model", "different reactor model"],
   ["scorePolicyId", "practice-channel-ripple-v3", "different scoring policy"],
 ] as const)("retains a checkpoint with an incompatible %s", async (key, value, reason) => {
@@ -329,46 +350,64 @@ it("estimates waiting batches beyond the solve ahead and freezes estimates while
   expect(loop.fuelEtaHours(211)).toBeCloseTo(18);
 });
 
-it("records batch history only at display completion, keeps the latest score, and clears on retry", async () => {
-  const h = setup();
-  const movement = (channelIndex: number, operationId: number, netPoints: number) => ({ channelIndex, operationId,
+function movement(channelIndex: number, operationId: number, netPoints: number) {
+  return { channelIndex, operationId,
     plan: { directionId: "toward-end-a" as const, shiftCount: 8 as const, incomingEnd: "B" as const, outgoingEnd: "A" as const,
       insertedPositions: [], dischargedPositions: [], retainedFromPositions: [], retainedToPositions: [] },
-    score: { policyId: "test", dischargeReward: netPoints, freshFuelCost: 0, netPoints }, bundles: [] });
+    score: { policyId: "test", dischargeReward: netPoints, freshFuelCost: 0, netPoints }, bundles: [] };
+}
+
+it("keeps the latest displayed fuel result through empty steps and checkpoint replay", async () => {
+  const h = setup();
   const result = { startSimulationTimeSeconds: 0, endSimulationTimeSeconds: 43200,
     requestedChannels: [210, 211], executedChannels: [210, 211], unexecutedChannels: [],
     movements: [movement(210, 1, 12), movement(211, 2, -4)], fuelUsed: 16, usefulBundlesDischarged: 0,
     scoreDelta: 8, thermalEnergyMwh: 0, electricalEnergyMwhEstimate: 0, averageLzcFillFraction: .5, axialTiltFraction: 0, endReason: "" };
+  const second = { ...result, startSimulationTimeSeconds: 43200, endSimulationTimeSeconds: 86400,
+    requestedChannels: [210], executedChannels: [210], movements: [movement(210, 3, 20)], fuelUsed: 8, scoreDelta: 20 };
+  const empty = { ...result, startSimulationTimeSeconds: 86400, endSimulationTimeSeconds: 129600,
+    requestedChannels: [], executedChannels: [], movements: [], fuelUsed: 0, scoreDelta: 0 };
   const initial = h.bridge.getSnapshot();
   loop.fuel(210); loop.fuel(211);
   await vi.advanceTimersByTimeAsync(50);
   h.setResult(result); h.complete(); await vi.advanceTimersByTimeAsync(50);
-  expect(loop.fuelHistory.size).toBe(0);
-  h.setResult({ ...result, startSimulationTimeSeconds: 43200, endSimulationTimeSeconds: 86400,
-    movements: [movement(210, 3, 20)] });
+  expect(loop.fuelHistory.length).toBe(0);
+  expect(loop.lastFuelResult).toBeUndefined();
+  h.setResult(second);
   h.complete(); await vi.advanceTimersByTimeAsync(7500);
-  expect(loop.fuelHistory.get(210)).toEqual({ operationId: 1, timeSeconds: 0, score: 12 });
-  expect(loop.fuelHistory.get(211)?.score).toBe(-4);
+  expect(loop.fuelHistory[0]).toEqual({ channelIndex: 210, operationId: 1, timeSeconds: 0, score: 12 });
+  expect(loop.fuelHistory[1]?.score).toBe(-4);
+  expect(loop.lastFuelResult).toBe(result);
+  h.setResult(empty);
   h.complete(); await vi.advanceTimersByTimeAsync(7500);
-  expect(loop.fuelHistory.get(210)).toEqual({ operationId: 3, timeSeconds: 43200, score: 20 });
+  expect(loop.fuelHistory.map(entry => entry.channelIndex)).toEqual([210, 211, 210]);
+  expect(loop.fuelHistory[2]).toEqual({ channelIndex: 210, operationId: 3, timeSeconds: 43200, score: 20 });
+  expect(loop.lastFuelResult).toBe(second);
+  await vi.advanceTimersByTimeAsync(7500);
+  expect(loop.snapshot.lastDayResult).toBe(empty);
+  expect(loop.lastFuelResult).toBe(second);
   loop.togglePause(); h.complete(); await vi.advanceTimersByTimeAsync(0);
   const write = vi.fn<(seed: number, save?: RunSave) => Promise<void>>();
   (await loop.checkpoint(write))();
   const save = write.mock.calls[0][1]!;
   const final = h.bridge.getSnapshot();
   const restart = loop.restart(1001); h.complete(); await restart;
-  expect(loop.fuelHistory.size).toBe(0);
+  expect(loop.fuelHistory.length).toBe(0);
+  expect(loop.lastFuelResult).toBeUndefined();
   loop.destroy();
   let replayIndex = 0;
   const bridge = { ...h.bridge, getSnapshot: () => initial, whenReady: async () => initial,
     dispatch: async (command: CanduCommand): Promise<CanduCommandResponse> => ({ protocol: "candu-playtest-v2",
       command, accepted: true, message: "", diagnostics: [], sequence: ++replayIndex, stateDigest: save.stateDigest,
-      snapshot: replayIndex === 1 ? { ...final, lastDayResult: result } : final }) };
+      snapshot: { ...final, lastDayResult: [result, second][replayIndex - 1] ?? empty } }) };
   loop = new DemoLoop(bridge, () => Date.now(), true, undefined, Promise.resolve(save));
   await vi.advanceTimersByTimeAsync(0);
   expect(loop.loadError).toBeUndefined();
-  expect(loop.fuelHistory.get(210)).toEqual({ operationId: 3, timeSeconds: 43200, score: 20 });
-  expect(loop.fuelHistory.get(211)).toEqual({ operationId: 2, timeSeconds: 0, score: -4 });
+  expect(loop.snapshot.lastDayResult).toBe(empty);
+  expect(loop.lastFuelResult).toBe(second);
+  expect(loop.fuelHistory.map(entry => entry.channelIndex)).toEqual([210, 211, 210]);
+  expect(loop.fuelHistory[2]).toEqual({ channelIndex: 210, operationId: 3, timeSeconds: 43200, score: 20 });
+  expect(loop.fuelHistory[1]).toEqual({ channelIndex: 211, operationId: 2, timeSeconds: 0, score: -4 });
 });
 
 it("leaves only waiting and confirmed batches pending when an in-flight outcome is unknown", async () => {
@@ -400,4 +439,61 @@ it("holds the endpoint without emitting repeated renders while an unresolved sol
   await vi.advanceTimersByTimeAsync(1_000);
   expect(h.calls).toHaveLength(1);
   expect(render).not.toHaveBeenCalled();
+});
+
+it.each([["slow", 16_000], ["normal", 8_000], ["fast", 8_000]] as const)(
+  "plays a single-order tick at %s speed in %i ms", async (speed, duration) => {
+    const h = setup(undefined, false, true);
+    if (speed !== "normal") loop.toggleSpeed(speed);
+    await vi.advanceTimersByTimeAsync(50);
+    h.complete(); await vi.advanceTimersByTimeAsync(50);
+    h.complete(); await vi.advanceTimersByTimeAsync(duration - 50);
+    expect(loop.snapshot.simulationTimeSeconds).toBe(0);
+    await vi.advanceTimersByTimeAsync(50);
+    const hours = speed === "fast" ? 6 : 3;
+    expect(loop.snapshot.simulationTimeSeconds).toBe(hours * 3600);
+    expect(loop.playbackDay).toBeCloseTo(hours / 24);
+  });
+
+it("preserves the submitted six hours when switching back to normal", async () => {
+  const h = setup(undefined, false, true);
+  loop.toggleSpeed("fast");
+  loop.fuel(211); loop.fuel(210); loop.fuel(75);
+  expect(loop.fuelEtaHours(75)).toBe(12);
+  await vi.advanceTimersByTimeAsync(50);
+  expect(h.calls[0]).toMatchObject({ stepHours: 6, channelIndices: [211] });
+  loop.toggleSpeed("fast");
+  expect(loop.fuelEtaHours(210)).toBe(6);
+  expect(loop.fuelEtaHours(75)).toBe(9);
+  h.complete(); await vi.advanceTimersByTimeAsync(50);
+  expect(h.calls[1]).toMatchObject({ channelIndices: [210] });
+  expect(h.calls[1]).not.toHaveProperty("stepHours");
+  h.complete(); await vi.advanceTimersByTimeAsync(8000);
+  expect(loop.snapshot.simulationTimeSeconds).toBe(21600);
+  await vi.advanceTimersByTimeAsync(8000);
+  expect(loop.snapshot.simulationTimeSeconds).toBe(32400);
+});
+
+it("sends one order per three-hour tick and brings later orders forward on cancellation", async () => {
+  const h = setup(undefined, false, true);
+  loop.fuel(211); loop.fuel(210); loop.fuel(75);
+  expect(loop.fuelEtaHours(75)).toBe(6);
+  await vi.advanceTimersByTimeAsync(50);
+  expect(h.calls[0]).toMatchObject({ channelIndices: [211] });
+  expect([...loop.waitingFuel]).toEqual([210, 75]);
+  expect(loop.fuelEtaHours(75)).toBe(6);
+  loop.togglePause();
+  loop.removeFuel(210);
+  expect(loop.fuelEtaHours(75)).toBe(3);
+  h.complete(); await vi.advanceTimersByTimeAsync(50);
+  expect(h.calls).toHaveLength(1);
+  loop.togglePause();
+  await vi.advanceTimersByTimeAsync(50);
+  expect(h.calls[1]).toMatchObject({ channelIndices: [75] });
+  h.complete(); await vi.advanceTimersByTimeAsync(0);
+  const reset = loop.restart(1002);
+  expect(h.calls[2]).toMatchObject({ type: "reset", pacingMode: "demo-3h" });
+  h.complete(); await reset;
+  expect(loop.threeHour).toBe(true);
+  expect(loop.pendingFuel).toEqual([]);
 });

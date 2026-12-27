@@ -46,10 +46,134 @@ namespace ReactorSim.Core
             20, 20, 18, 18, 16, 14, 12, 6
         };
 
-        private static readonly Candu6GridPosition[] Positions = CreatePositions();
-        private static readonly Dictionary<int, uint> ChannelIndices = CreateChannelIndices();
 
-        public static CoreTopology Create()
+        public static CoreLayout Standard { get; } = new CoreLayout(CreatePositions(), GetTopologyIdentity());
+        public static CoreTopology Create() => Standard.Create();
+        public static CoreTopology Create(IEnumerable<ReflectiveFaceOverride> reflectiveFaceOverrides) => Standard.Create(reflectiveFaceOverrides);
+        public static ContractValidationResult<CoreTopology> TryCreate() => Standard.TryCreate();
+        public static ContractValidationResult<CoreTopology> TryCreate(IEnumerable<ReflectiveFaceOverride> reflectiveFaceOverrides)
+            => Standard.TryCreate(reflectiveFaceOverrides);
+        public static Candu6GridPosition GetPosition(uint channelIndex) => Standard.GetPosition(channelIndex);
+        public static bool TryGetChannelIndex(int column, int displayRow, out uint channelIndex)
+            => Standard.TryGetChannelIndex(column, displayRow, out channelIndex);
+
+        public static int GetRowLength(int displayRow)
+        {
+            if (displayRow < 0 || displayRow >= RowLengths.Length)
+            {
+                throw new ArgumentOutOfRangeException(nameof(displayRow));
+            }
+
+            return RowLengths[displayRow];
+        }
+
+        public static FlowDirection GetFlowDirection(Candu6GridPosition position)
+        {
+            return (position.Column + position.DisplayRow) % 2 == 0
+                ? FlowDirection.EndAtoEndB
+                : FlowDirection.EndBtoEndA;
+        }
+
+        public static FlowDirection GetFlowDirection(int column, int displayRow)
+        {
+            if (column < 0 || column >= GridWidth ||
+                displayRow < 0 || displayRow >= GridHeight)
+            {
+                throw new ArgumentOutOfRangeException(nameof(displayRow));
+            }
+
+            return (column + displayRow) % 2 == 0
+                ? FlowDirection.EndAtoEndB
+                : FlowDirection.EndBtoEndA;
+        }
+
+        public static string GetTopologyIdentity()
+        {
+            return TopologySchemaId + ":22x22:380:12:"
+                   + "6,12,14,16,18,18,20,20,22,22,22,22,22,22,20,20,18,18,16,14,12,6";
+        }
+
+        private static Candu6GridPosition[] CreatePositions()
+        {
+            var positions = new List<Candu6GridPosition>((int)ChannelCount);
+            for (int displayRow = 0; displayRow < RowLengths.Length; displayRow++)
+            {
+                int rowLength = RowLengths[displayRow];
+                int firstColumn = (GridWidth - rowLength) / 2;
+                for (int offset = 0; offset < rowLength; offset++)
+                {
+                    positions.Add(new Candu6GridPosition(
+                        firstColumn + offset,
+                        displayRow,
+                        GridHeight - 1 - displayRow));
+                }
+            }
+
+            if (positions.Count != ChannelCount)
+            {
+                throw new InvalidOperationException(
+                    "The CANDU-6 topology must contain exactly 380 channels.");
+            }
+
+            return positions.ToArray();
+        }
+
+    }
+
+    /// <summary>Immutable channel indexing owned by a pack, never shared mutable run state.</summary>
+    public sealed class CoreLayout
+    {
+        private const int GridWidth = Candu6CoreTopologyFactory.GridWidth;
+        private const int GridHeight = Candu6CoreTopologyFactory.GridHeight;
+        private const uint BundlePositionCount = Candu6CoreTopologyFactory.BundlePositionCount;
+        private readonly Candu6GridPosition[] Positions;
+        private readonly Dictionary<int, uint> ChannelIndices;
+        public uint ChannelCount => (uint)Positions.Length;
+        public string Identity { get; }
+        public string SchemaId => this == Candu6CoreTopologyFactory.Standard
+            ? Candu6CoreTopologyFactory.TopologySchemaId : "custom-22x22x12-v1";
+
+        internal CoreLayout(Candu6GridPosition[] positions, string identity)
+        {
+            Positions = positions;
+            ChannelIndices = CreateChannelIndices();
+            Identity = identity;
+        }
+
+        internal static CoreLayout FromRows(int[] rows)
+        {
+            if (rows == null || rows.Length != GridHeight || rows.Any(row => row < 0 || row >= (1 << GridWidth)))
+                throw new ArgumentException("Expected 22 rows of 22 channel bits.", nameof(rows));
+            var positions = new List<Candu6GridPosition>();
+            for (int y = 0; y < GridHeight; y++)
+                for (int x = 0; x < GridWidth; x++)
+                    if ((rows[y] & (1 << x)) != 0)
+                        positions.Add(new Candu6GridPosition(x, y, GridHeight - 1 - y));
+            if (positions.Count == 0) throw new ArgumentException("Add channels to the empty outline.");
+            var standard = Candu6CoreTopologyFactory.Standard;
+            if (positions.SequenceEqual(standard.Positions)) return standard;
+            var layout = new CoreLayout(positions.ToArray(), "custom-22x22x12-v1:" +
+                string.Join(",", rows.Select(row => row.ToString("X6", System.Globalization.CultureInfo.InvariantCulture))));
+            var seen = new HashSet<uint> { 0 };
+            var pending = new Queue<uint>();
+            pending.Enqueue(0);
+            while (pending.Count != 0)
+            {
+                var p = layout.GetPosition(pending.Dequeue());
+                Visit(p.Column - 1, p.DisplayRow);
+                Visit(p.Column + 1, p.DisplayRow);
+                Visit(p.Column, p.DisplayRow - 1);
+                Visit(p.Column, p.DisplayRow + 1);
+            }
+            void Visit(int x, int y)
+            {
+                if (layout.TryGetChannelIndex(x, y, out uint index) && seen.Add(index)) pending.Enqueue(index);
+            }
+            if (seen.Count != positions.Count) throw new ArgumentException("Connect every channel through shared edges.");
+            return layout;
+        }
+
+        public CoreTopology Create()
         {
             ContractValidationResult<CoreTopology> result = TryCreate();
             if (!result.IsValid)
@@ -60,7 +184,7 @@ namespace ReactorSim.Core
             return result.Value;
         }
 
-        public static ContractValidationResult<CoreTopology> TryCreate()
+        public ContractValidationResult<CoreTopology> TryCreate()
         {
             return TryCreate(Array.Empty<ReflectiveFaceOverride>());
         }
@@ -71,7 +195,7 @@ namespace ReactorSim.Core
         /// the returned topology: overrides are validated and applied by
         /// NodeKey/face order.
         /// </summary>
-        public static ContractValidationResult<CoreTopology> TryCreate(
+        public ContractValidationResult<CoreTopology> TryCreate(
             IEnumerable<ReflectiveFaceOverride> reflectiveFaceOverrides)
         {
             if (reflectiveFaceOverrides == null)
@@ -139,7 +263,7 @@ namespace ReactorSim.Core
             return TryCreateCore(facesByNode);
         }
 
-        public static CoreTopology Create(
+        public CoreTopology Create(
             IEnumerable<ReflectiveFaceOverride> reflectiveFaceOverrides)
         {
             ContractValidationResult<CoreTopology> result = TryCreate(reflectiveFaceOverrides);
@@ -151,14 +275,14 @@ namespace ReactorSim.Core
             return result.Value;
         }
 
-        private static ContractValidationResult<CoreTopology> TryCreateCore(
+        private ContractValidationResult<CoreTopology> TryCreateCore(
             IReadOnlyDictionary<NodeKey, HashSet<TopologyFace>> reflectiveFaces)
         {
             var channels = new List<ChannelTopology>((int)ChannelCount);
             for (uint channelIndex = 0; channelIndex < ChannelCount; channelIndex++)
             {
                 Candu6GridPosition position = GetPosition(channelIndex);
-                FlowDirection flowDirection = GetFlowDirection(position);
+                FlowDirection flowDirection = Candu6CoreTopologyFactory.GetFlowDirection(position);
                 var neighbors = new List<NeighborRecord>();
                 var boundaries = new List<BoundaryFaceRecord>();
 
@@ -285,7 +409,7 @@ namespace ReactorSim.Core
             return CoreTopology.TryCreate(ChannelCount, BundlePositionCount, channels);
         }
 
-        public static Candu6GridPosition GetPosition(uint channelIndex)
+        public Candu6GridPosition GetPosition(uint channelIndex)
         {
             if (channelIndex >= ChannelCount)
             {
@@ -295,17 +419,7 @@ namespace ReactorSim.Core
             return Positions[(int)channelIndex];
         }
 
-        public static int GetRowLength(int displayRow)
-        {
-            if (displayRow < 0 || displayRow >= RowLengths.Length)
-            {
-                throw new ArgumentOutOfRangeException(nameof(displayRow));
-            }
-
-            return RowLengths[displayRow];
-        }
-
-        public static bool TryGetChannelIndex(
+        public bool TryGetChannelIndex(
             int column,
             int displayRow,
             out uint channelIndex)
@@ -322,33 +436,7 @@ namespace ReactorSim.Core
                 out channelIndex);
         }
 
-        public static FlowDirection GetFlowDirection(Candu6GridPosition position)
-        {
-            return (position.Column + position.DisplayRow) % 2 == 0
-                ? FlowDirection.EndAtoEndB
-                : FlowDirection.EndBtoEndA;
-        }
-
-        public static FlowDirection GetFlowDirection(int column, int displayRow)
-        {
-            if (column < 0 || column >= GridWidth ||
-                displayRow < 0 || displayRow >= GridHeight)
-            {
-                throw new ArgumentOutOfRangeException(nameof(displayRow));
-            }
-
-            return (column + displayRow) % 2 == 0
-                ? FlowDirection.EndAtoEndB
-                : FlowDirection.EndBtoEndA;
-        }
-
-        public static string GetTopologyIdentity()
-        {
-            return TopologySchemaId + ":22x22:380:12:"
-                   + "6,12,14,16,18,18,20,20,22,22,22,22,22,22,20,20,18,18,16,14,12,6";
-        }
-
-        private static void AddCardinalRelationOrBoundary(
+        private void AddCardinalRelationOrBoundary(
             uint channelIndex,
             uint bundlePosition,
             Candu6GridPosition position,
@@ -447,32 +535,7 @@ namespace ReactorSim.Core
             }
         }
 
-        private static Candu6GridPosition[] CreatePositions()
-        {
-            var positions = new List<Candu6GridPosition>((int)ChannelCount);
-            for (int displayRow = 0; displayRow < RowLengths.Length; displayRow++)
-            {
-                int rowLength = RowLengths[displayRow];
-                int firstColumn = (GridWidth - rowLength) / 2;
-                for (int offset = 0; offset < rowLength; offset++)
-                {
-                    positions.Add(new Candu6GridPosition(
-                        firstColumn + offset,
-                        displayRow,
-                        GridHeight - 1 - displayRow));
-                }
-            }
-
-            if (positions.Count != ChannelCount)
-            {
-                throw new InvalidOperationException(
-                    "The CANDU-6 topology must contain exactly 380 channels.");
-            }
-
-            return positions.ToArray();
-        }
-
-        private static Dictionary<int, uint> CreateChannelIndices()
+        private Dictionary<int, uint> CreateChannelIndices()
         {
             var result = new Dictionary<int, uint>();
             for (uint channelIndex = 0; channelIndex < Positions.Length; channelIndex++)

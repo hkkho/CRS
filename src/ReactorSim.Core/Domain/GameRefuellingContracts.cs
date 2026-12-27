@@ -176,20 +176,21 @@ namespace ReactorSim.Core
         }
 
         public static SyntheticGameCoreState CreateAgedPractice(ulong seed = 1001,
-            double targetDischargeBurnupMwDayPerKg = AgedCoreSnapshotGenerator.TargetDischargeBurnupMwDayPerKg)
+            double targetDischargeBurnupMwDayPerKg = AgedCoreSnapshotGenerator.TargetDischargeBurnupMwDayPerKg, CoreLayout? layout = null)
         {
-            return CreateAgedPractice(AgedCoreSnapshotGenerator.CreateChannelAges(seed), null, targetDischargeBurnupMwDayPerKg);
+            return CreateAgedPractice(AgedCoreSnapshotGenerator.CreateChannelAges(seed, false, layout), null, targetDischargeBurnupMwDayPerKg, layout);
         }
 
-        internal static SyntheticGameCoreState CreateAgedPractice(double[] ages, PracticeExposureCycle? cycle, double discharge = 0)
+        internal static SyntheticGameCoreState CreateAgedPractice(double[] ages, PracticeExposureCycle? cycle, double discharge = 0, CoreLayout? layout = null)
         {
-            var channels = new BundleState[ChannelCount][];
+            layout ??= Candu6CoreTopologyFactory.Standard;
+            var channels = new BundleState[layout.ChannelCount][];
             ulong bundleSequence = 1;
-            for (uint channel = 0; channel < ChannelCount; channel++)
+            for (uint channel = 0; channel < layout.ChannelCount; channel++)
             {
                 channels[channel] = new BundleState[BundlePositionCount];
                 Candu6GridPosition gridPosition =
-                    Candu6CoreTopologyFactory.GetPosition(channel);
+                    layout.GetPosition(channel);
                 bool reverse = Candu6CoreTopologyFactory.GetFlowDirection(gridPosition) == FlowDirection.EndBtoEndA;
                 for (uint position = 0; position < BundlePositionCount; position++)
                 {
@@ -222,7 +223,7 @@ namespace ReactorSim.Core
 
         public BundleState GetBundle(uint channelIndex, uint positionIndex)
         {
-            if (channelIndex >= ChannelCount)
+            if (channelIndex >= _channels.Length)
             {
                 throw new ArgumentOutOfRangeException(nameof(channelIndex));
             }
@@ -237,7 +238,7 @@ namespace ReactorSim.Core
 
         public IReadOnlyList<BundleState> GetChannel(uint channelIndex)
         {
-            if (channelIndex >= ChannelCount)
+            if (channelIndex >= _channels.Length)
             {
                 throw new ArgumentOutOfRangeException(nameof(channelIndex));
             }
@@ -251,7 +252,7 @@ namespace ReactorSim.Core
         /// </summary>
         public IEnumerable<BundleState> EnumerateBundles()
         {
-            for (uint channelIndex = 0; channelIndex < ChannelCount; channelIndex++)
+            for (uint channelIndex = 0; channelIndex < _channels.Length; channelIndex++)
             {
                 for (uint positionIndex = 0;
                      positionIndex < BundlePositionCount;
@@ -304,24 +305,30 @@ namespace ReactorSim.Core
                     "A burnup integration requires one energy increment for every bundle position.");
             }
 
-            int expectedCount = checked((int)(ChannelCount * BundlePositionCount));
+            int expectedCount = checked((int)(_channels.Length * BundlePositionCount));
             if (deltaFissionEnergyJ.Count != expectedCount)
             {
                 return ContractValidationResult<SyntheticGameCoreState>.Invalid(
                     "SyntheticCore.Burnup.Energy.CountMismatch",
                     "delta_fission_energy_j",
-                    "Burnup integration requires exactly 4560 channel-major bundle energy increments.");
+                    "Burnup integration requires one set of channel-major bundle energy increments.");
             }
 
-            BundleState[][] nextChannels = new BundleState[ChannelCount][];
+            return TryAccumulateExposure(index => deltaFissionEnergyJ[index], null);
+        }
+
+        internal ContractValidationResult<SyntheticGameCoreState> TryAccumulateExposure(
+            Func<int, double> energyAt, Action<int, BundleState>? afterExposure)
+        {
+            BundleState[][] nextChannels = new BundleState[_channels.Length][];
             int index = 0;
-            for (uint channelIndex = 0; channelIndex < ChannelCount; channelIndex++)
+            for (uint channelIndex = 0; channelIndex < _channels.Length; channelIndex++)
             {
                 BundleState[] source = _channels[channelIndex];
                 BundleState[] target = new BundleState[BundlePositionCount];
                 for (uint position = 0; position < BundlePositionCount; position++)
                 {
-                    double delta = deltaFissionEnergyJ[index++];
+                    double delta = energyAt(index++);
                     if (!PowerHistoryRecord.IsCanonicalNonnegative(delta))
                     {
                         return ContractValidationResult<SyntheticGameCoreState>.Invalid(
@@ -342,6 +349,7 @@ namespace ReactorSim.Core
                     target[position] = delta == 0.0
                         ? source[position]
                         : source[position].WithEnergy(cumulative);
+                    afterExposure?.Invoke(index - 1, target[position]);
                 }
 
                 nextChannels[channelIndex] = target;
@@ -365,12 +373,12 @@ namespace ReactorSim.Core
             string fuelTypeId,
             double simulationTimeSeconds)
         {
-            if (channelIndex >= ChannelCount)
+            if (channelIndex >= _channels.Length)
             {
                 return Invalid(
                     "GameRefuelling.Channel.OutOfRange",
                     "channelIndex",
-                    "Choose a channel from 0 through 379.");
+                    "Choose a channel from 0 through " + (_channels.Length - 1) + ".");
             }
 
             if (direction != GameRefuellingDirection.TowardEndA &&

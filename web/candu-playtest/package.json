@@ -13,6 +13,8 @@
     "smoke": "node scripts/demo-smoke.mjs",
     "smoke:daily": "node scripts/daily-acceptance-smoke.mjs",
     "smoke:arcade": "node scripts/arcade-smoke.mjs",
+    "smoke:increments": "node scripts/increments-smoke.mjs",
+    "smoke:design": "node scripts/core-design-smoke.mjs",
     "smoke:demo": "node scripts/demo-smoke.mjs",
     "smoke:tutorial": "node scripts/tutorial-smoke.mjs",
     "smoke:scales": "node scripts/display-scales-smoke.mjs",

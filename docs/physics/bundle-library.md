@@ -158,14 +158,16 @@ dotnet run --project tools/BundleCycle -c Release -- --audit
 
 [DRAGON's flux calculation](https://github.com/Ahmed-Naceur/DRAGON5/blob/d918abcd1d258e9841f1cb10d3d190d98325a762/Dragon/src/FLU2DR.f#L1172-L1173) uses production divided by absorption in the computed spectrum. Recover that spectrum using the exported critical buckling before checking k∞. Setting buckling to zero changes the spectrum. Across 406 rows, the maximum absolute errors in k∞ and critical k are below 0.000007. This checks internal consistency. The difference of 0.00787 at 7.1 still needs a matched lattice benchmark with the same fuel, irradiation conditions and nuclear data.
 
-At 50% fill the uncorrected core gives k_eff 1.027043 (+26.331 mk). Summed production divided by absorption plus boundary currents agrees within 0.00000004. The fuel production-to-absorption ratio at that flux is 1.052026 after subtracting device absorption and the live-minus-tabulated xenon change. Its proximity to the lattice mean is a useful cross-check despite different spatial weighting. The fitted game absorption brings k_eff to 1.000000.
+At 50% fill the uncorrected core gives k_eff 1.02705732 (+26.345 mk). Summed production divided by absorption plus boundary currents agrees within 0.00000005. The homogenized lattice production-to-absorption ratio at that flux is 1.052031 after subtracting device absorption and the live-minus-tabulated xenon change. Its proximity to the lattice mean is a useful cross-check despite different spatial weighting. The fitted game absorption brings k_eff to 1.000000.
 
 | Device | [Original target](calibration-provenance.md) | Frozen xenon and feedback | Re-equilibrated |
 | --- | ---: | ---: | ---: |
-| Adjuster removal | 17 mk | 7.189 mk | 7.130 mk |
-| Empty minus full zones | 7 mk | 2.970 mk | 2.981 mk |
+| Adjuster removal | 17 mk | 7.122 mk | 7.064 mk |
+| Empty minus full zones | 7 mk | 3.025 mk | 3.036 mk |
 
-Each worth comes from separate eigenvalue solves. The audit also prints losses per thousand neutrons produced. Those shares omit neutron importance and flux redistribution. The full zone span differs from the half-fill contribution. Changing radial extrapolation from 2.2 m to 0.22 m alone shifts reactivity by −11.077 mk. This is a sensitivity test only. Holding local temperature and density at reference changes reactivity by +0.044 mk. Keeping only tabulated xenon changes it by +3.410 mk. These perturbations interact. Benchmark device worth and reflector leakage independently before using discharge to absorb the residual.
+Each worth comes from separate eigenvalue solves. The audit also prints losses per thousand neutrons produced. Those shares omit neutron importance and flux redistribution. The full zone span differs from the half-fill contribution. Changing radial extrapolation from 2.2 m to 0.22 m alone shifts reactivity by −11.089 mk. This is a sensitivity test only. Holding local temperature and density at reference changes reactivity by +0.044 mk. Keeping only tabulated xenon changes it by +3.410 mk. These perturbations interact. Benchmark device worth and reflector leakage independently before using discharge to absorb the residual.
+
+See the [structural absorption audit](structural-absorption.md) for the material inventory and the limits of this balance.
 
 ## Device increments and the coupled benchmark
 

@@ -205,6 +205,7 @@ namespace ReactorSim.Core
         private readonly PracticeLatticeGrid? _grid;
         private readonly CoreTopology _topology;
         private readonly SpatialStencil _stencil;
+        internal DeviceMesh? Mesh { get; }
         private readonly FullCoreDiffusionDataPack _dataPack;
         private readonly ReadOnlyCollection<SpatialEdgeConductance> _edgeConductances;
         private readonly ReadOnlyCollection<SpatialBoundaryConductance> _boundaryConductances;
@@ -257,6 +258,8 @@ namespace ReactorSim.Core
                 .ToArray();
             _nonfuelNodes = new ReadOnlyCollection<NodeKey>(orderedNonfuelNodes);
             _nonfuelNodeSet = new HashSet<NodeKey>(orderedNonfuelNodes);
+            if (dataPack.PracticePhysics.Local.RefineDevices)
+                Mesh = new DeviceMesh(stencil, dataPack, _edgeConductances, _boundaryConductances);
         }
 
         public FullCoreDiffusionDataPack DataPack
@@ -320,7 +323,7 @@ namespace ReactorSim.Core
             }
 
             ContractValidationResult<CoreTopology> topologyResult =
-                Candu6CoreTopologyFactory.TryCreate();
+                dataPack.Layout.TryCreate();
             if (!topologyResult.IsValid)
             {
                 return Invalid(topologyResult.FirstDiagnostic);
@@ -398,16 +401,22 @@ namespace ReactorSim.Core
 
             if (!string.Equals(
                     dataPack.Descriptor.TopologySchemaId,
-                    Candu6CoreTopologyFactory.TopologySchemaId,
+                    dataPack.Layout.SchemaId,
                     StringComparison.Ordinal) ||
-                stencil.ChannelCount != Candu6CoreTopologyFactory.ChannelCount ||
+                stencil.ChannelCount != dataPack.Layout.ChannelCount ||
+                topology.ChannelCount != dataPack.Layout.ChannelCount ||
+                topology.Channels.Any(c =>
+                {
+                    var p = dataPack.Layout.GetPosition(c.ChannelId.Value);
+                    return p.Column != c.CoordinateX || p.CartesianY != c.CoordinateY;
+                }) ||
                 stencil.BundlePositionCount != Candu6CoreTopologyFactory.BundlePositionCount ||
                 stencil.NodeCount != topology.SlotCount)
             {
                 return ContractValidationResult<FullCoreDiffusionModel>.Invalid(
                     "FullCoreDiffusionModel.Topology.Incompatible",
                     "topology",
-                    "The model requires the canonical CANDU-6 380 by 12 topology and stencil.");
+                    "The topology and stencil must match the data pack layout.");
             }
 
             List<SpatialEdgeConductance> edges = BuildEdgeConductances(
@@ -544,13 +553,30 @@ namespace ReactorSim.Core
                     inventoryDigest));
         }
 
+        internal ContractValidationResult<FullCoreDiffusionSolveResult> TrySolveFrom(
+            IEnumerable<BundleState> bundles, double targetPowerWatts, FullCoreDiffusionSolveResult previous,
+            StaticAbsorptionOverlay? overlay = null)
+        {
+            if (Mesh == null)
+                return overlay == null
+                    ? TrySolve(bundles, targetPowerWatts, previous.EffectiveK, previous.Group1Flux, previous.Group2Flux)
+                    : TrySolve(bundles, overlay, targetPowerWatts, previous.EffectiveK, previous.Group1Flux, previous.Group2Flux);
+            var prepared = TryPrepareSolve(bundles);
+            if (!prepared.IsValid)
+                return InvalidSolve(prepared.FirstDiagnostic.Code, prepared.FirstDiagnostic.Path, prepared.FirstDiagnostic.Message);
+            return TrySolvePrepared(prepared.Value, targetPowerWatts, previous.EffectiveK,
+                previous.Group1Flux, previous.Group2Flux, overlay, previous);
+        }
+
         internal ContractValidationResult<FullCoreDiffusionSolveResult> TrySolvePrepared(
             FullCoreDiffusionPreparedSolve prepared,
             double targetPowerWatts,
             double initialEigenvalue,
             IReadOnlyList<double>? initialGroup1Flux,
             IReadOnlyList<double>? initialGroup2Flux,
-            StaticAbsorptionOverlay? staticAbsorptionOverlay = null)
+            StaticAbsorptionOverlay? staticAbsorptionOverlay = null,
+            FullCoreDiffusionSolveResult? previous = null,
+            SpatialConvergencePolicy? trialPolicy = null)
         {
             if (prepared == null || !ReferenceEquals(prepared.Owner, this))
             {
@@ -611,7 +637,7 @@ namespace ReactorSim.Core
                 initialGroup2Flux,
                 null,
                 staticAbsorptionOverlay,
-                prepared.InventoryBindingDigest);
+                prepared.InventoryBindingDigest, previous, trialPolicy);
         }
 
         /// <summary>
@@ -1024,18 +1050,40 @@ namespace ReactorSim.Core
             IReadOnlyList<double>? initialGroup2Flux,
             XenonSpatialCouplingResult? xenonCoupling,
             StaticAbsorptionOverlay? staticAbsorptionOverlay,
-            Digest32? preparedInventoryBindingDigest)
+            Digest32? preparedInventoryBindingDigest, FullCoreDiffusionSolveResult? previous = null,
+            SpatialConvergencePolicy? trialPolicy = null)
         {
 #if RUNTIME_PROFILE
             using var profileScope = ReactorSim.Core.RuntimeProfile.Measure("diffusion");
 #endif
 
-            double[]? group1WarmStart = initialGroup1Flux?.ToArray();
-            double[]? group2WarmStart = initialGroup2Flux?.ToArray();
+            // Only take fine vectors from the explicit predecessor, never a mutable last-solve cache.
+            // This keeps speculative controller candidates isolated and reproducible.
+            if (previous != null && !ReferenceEquals(previous.DataPack, _dataPack))
+                return InvalidSolve("FullCoreDiffusionSolve.WarmStart.PackMismatch", "flux",
+                    "The predecessor must use the same physics pack.");
+            var fine = Mesh == null ? null : previous?.SpatialSolve.FinalState;
+            double[]? group1WarmStart = (fine?.Group1Flux ?? initialGroup1Flux)?.ToArray();
+            double[]? group2WarmStart = (fine?.Group2Flux ?? initialGroup2Flux)?.ToArray();
+            var solveCoefficients = coefficientSet;
+            if (Mesh != null)
+            {
+                var binding = Mesh.Bind(coefficientSet, staticAbsorptionOverlay);
+                if (!binding.IsValid)
+                    return InvalidSolve(binding.FirstDiagnostic.Code, binding.FirstDiagnostic.Path, binding.FirstDiagnostic.Message);
+                solveCoefficients = binding.Value;
+                if (fine == null && group1WarmStart != null && group2WarmStart != null)
+                {
+                    if (group1WarmStart.Length != _stencil.NodeCount || group2WarmStart.Length != _stencil.NodeCount)
+                        return InvalidSolve("FullCoreDiffusionSolve.Mesh.WarmStart", "flux", "Expected one value per bundle.");
+                    group1WarmStart = Mesh.Expand(group1WarmStart);
+                    group2WarmStart = Mesh.Expand(group2WarmStart);
+                }
+            }
             ContractValidationResult<SpatialEigenIteration> iterationResult =
                 SpatialEigenIteration.TryCreate(
-                    _stencil,
-                    coefficientSet,
+                    Mesh?.Stencil ?? _stencil,
+                    solveCoefficients,
                     _dataPack.LinearSolvePolicy,
                     targetPowerWatts,
                     initialEigenvalue,
@@ -1052,7 +1100,7 @@ namespace ReactorSim.Core
             ContractValidationResult<SpatialEigenSolve> solveWrapperResult =
                 SpatialEigenSolve.TryCreate(
                     iterationResult.Value,
-                    _dataPack.ConvergencePolicy);
+                    trialPolicy ?? _dataPack.ConvergencePolicy);
             if (!solveWrapperResult.IsValid)
             {
                 return InvalidSolve(
@@ -1089,6 +1137,8 @@ namespace ReactorSim.Core
             }
 
             SpatialEigenIterationState finalState = spatialResult.Value.FinalState;
+            IReadOnlyList<double> bundleFast = Mesh?.Average(finalState.Group1Flux) ?? finalState.Group1Flux;
+            IReadOnlyList<double> bundleThermal = Mesh?.Average(finalState.Group2Flux) ?? finalState.Group2Flux;
             var nodePowerWatts = new double[_stencil.NodeCount];
             double totalPowerWatts = 0.0;
             for (int nodeIndex = 0; nodeIndex < _stencil.NodeCount; nodeIndex++)
@@ -1099,15 +1149,15 @@ namespace ReactorSim.Core
                 {
                     power =
                         coefficients.PowerResponse.Group1WattsPerFluxDensity *
-                            finalState.Group1Flux[nodeIndex] +
+                            bundleFast[nodeIndex] +
                         coefficients.PowerResponse.Group2WattsPerFluxDensity *
-                            finalState.Group2Flux[nodeIndex];
+                            bundleThermal[nodeIndex];
                 }
                 else
                 {
                     double fissionRate =
-                        coefficients.FissionGroup1PerM * finalState.Group1Flux[nodeIndex] +
-                        coefficients.FissionGroup2PerM * finalState.Group2Flux[nodeIndex];
+                        coefficients.FissionGroup1PerM * bundleFast[nodeIndex] +
+                        coefficients.FissionGroup2PerM * bundleThermal[nodeIndex];
                     power = coefficients.VolumeM3 * coefficients.EnergyPerFissionJ * fissionRate;
                     if (!ContractValidation.IsFinite(fissionRate) || fissionRate < 0.0)
                     {
@@ -1166,8 +1216,8 @@ namespace ReactorSim.Core
                     AdjointWeightedReactivity.ComputeCoefficientBindingDigest(
                         _dataPack,
                         coefficientSet),
-                    finalState.Group1Flux,
-                    finalState.Group2Flux,
+                    bundleFast,
+                    bundleThermal,
                     nodePowerWatts,
                     totalPowerWatts,
                     effectiveK,
@@ -1189,6 +1239,8 @@ namespace ReactorSim.Core
             IqsKineticsDataPack kineticsDataPack,
             double referenceEigenvalue)
         {
+            if (Mesh != null)
+                return InvalidAdjoint("FullCoreAdjoint.Mesh.Unsupported", "mesh", "The reference adjoint requires the bundle mesh.");
             if (bundles == null)
             {
                 return InvalidAdjoint(
@@ -1585,20 +1637,26 @@ namespace ReactorSim.Core
             if (deviceField?.ReplacesAdjusters != true) ApplyDevices(_dataPack.Adjusters);
             ApplyDevices(response.Rods);
 
+            if (_dataPack.PracticePhysics.Increments is PracticeIncrements increments)
+                foreach (var entry in increments.Entries)
+                    AddIncrement(entry.Node, entry.Fast, entry.Thermal, entry.Scatter);
+
             void ApplyDevices(StaticAbsorptionOverlay? devices)
             {
                 if (devices == null || devices.IsZero) return;
                 foreach (var entry in devices.Entries)
-                {
-                    int i = _topology.GetFlatIndex(entry.Node);
-                    SpatialNodeCoefficients node = nodeCoefficients[i];
-                    nodeCoefficients[i] = new SpatialNodeCoefficients(node.Node, node.VolumeM3,
-                        node.AbsorptionGroup1PerM + entry.DeltaAbsorptionGroup1PerM,
-                        node.AbsorptionGroup2PerM + entry.DeltaAbsorptionGroup2PerM,
-                        node.DownscatterGroup1To2PerM, node.FissionGroup1PerM, node.FissionGroup2PerM,
-                        node.NuFissionGroup1PerM, node.NuFissionGroup2PerM, node.ChiGroup1, node.ChiGroup2,
-                        node.EnergyPerFissionJ, node.PowerResponse, node.HasFissionCrossSections, node.UpscatterGroup2To1PerM);
-                }
+                    AddIncrement(entry.Node, entry.DeltaAbsorptionGroup1PerM, entry.DeltaAbsorptionGroup2PerM, 0);
+            }
+
+            void AddIncrement(NodeKey key, double fast, double thermal, double scatter)
+            {
+                int i = _topology.GetFlatIndex(key);
+                SpatialNodeCoefficients node = nodeCoefficients[i];
+                nodeCoefficients[i] = new SpatialNodeCoefficients(node.Node, node.VolumeM3,
+                    node.AbsorptionGroup1PerM + fast, node.AbsorptionGroup2PerM + thermal,
+                    node.DownscatterGroup1To2PerM + scatter, node.FissionGroup1PerM, node.FissionGroup2PerM,
+                    node.NuFissionGroup1PerM, node.NuFissionGroup2PerM, node.ChiGroup1, node.ChiGroup2,
+                    node.EnergyPerFissionJ, node.PowerResponse, node.HasFissionCrossSections, node.UpscatterGroup2To1PerM);
             }
 
             SpatialCoefficientSet? template =

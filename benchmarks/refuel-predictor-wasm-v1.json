@@ -1,0 +1,117 @@
+{
+  "url": "http://127.0.0.1:4196/CRS/",
+  "pacingMode": "demo",
+  "chromium": "151.0.7922.34",
+  "buildInfo": {
+    "gitCommitSha": "1c108c3ea81d0a61ad574532d8e9971022312b0d",
+    "configuration": "Release",
+    "targetFramework": "net10.0",
+    "runtimeIdentifier": "browser-wasm",
+    "runAotCompilation": true,
+    "enableRuntimeProfiling": false,
+    "wasmEnableSIMD": "default",
+    "researchExperiments": false,
+    "wasmEnableThreads": false,
+    "cpuOperatorPartitions": 1,
+    "omitPrecompressedAssets": true
+  },
+  "customPhysics": {
+    "format": "crs-physics-profile",
+    "version": 1,
+    "model": "candu6-two-group-full-core-diffusion-v1",
+    "basePack": "candu6-two-group-diffusion-v1-xenon-v11-bundle-mass-v12",
+    "units": "SI-v1",
+    "parameters": {
+      "practice": {
+        "refine_devices": 1
+      }
+    }
+  },
+  "verifiedLegacyParity": false,
+  "targets": {
+    "completed": 3,
+    "expected": 3,
+    "allCommandsUnderFiveSeconds": false,
+    "startupRippleBelowGoal": true
+  },
+  "runs": [
+    {
+      "seed": 1002,
+      "dataPackId": "custom-practice-v1-6952a969497e33a7456e8bbff4f46feed373c09739ca536d6d483c75b2568e9d",
+      "startup": {
+        "elapsedMs": 56974.5,
+        "maximumRipple": 1.055659634299734,
+        "effectiveK": 0.9999814540546659,
+        "thermalPowerWatts": 2063999999.9999993,
+        "minimumFill": 0.49999999999999994,
+        "maximumFill": 0.6599999999999999,
+        "controllerReactivity": -1.8546289292592606e-05,
+        "resetMs": 21085.70000000298
+      },
+      "samples": [
+        {
+          "channels": [],
+          "warmup": true,
+          "elapsedMs": 5791.100000008941,
+          "workerMs": 5786.5,
+          "bytes": 941284,
+          "simulationTimeSeconds": 43200,
+          "stateDigest": "sha256:7b003dbb0a57347a77b8d514599ccbe94f7404401944ae33e2d5e9760cb4fbc6",
+          "replayDigest": "sha256:9a0103e9b6343ef615702d1ad455ecac674fb0f9855b5e6fdaee19d1ac998697",
+          "endpointK": 0.9999708639428444,
+          "endpointOuterIterations": 43,
+          "endpointResidual": 1.9369105398898536e-05,
+          "endpointCandidateSolves": 3
+        },
+        {
+          "channels": [],
+          "warmup": false,
+          "elapsedMs": 5423.9000000059605,
+          "workerMs": 5418.9000000059605,
+          "bytes": 941304,
+          "simulationTimeSeconds": 86400,
+          "stateDigest": "sha256:23d4e90b71c560d1ce5f394d9ce7fa385e648352d9af3a57c76053f18b8ddfd0",
+          "replayDigest": "sha256:ada3fb3ef684cf7b89ddb26a009e56e680b25b27de40e38c764943fb32e53668",
+          "endpointK": 0.9999807491147775,
+          "endpointOuterIterations": 37,
+          "endpointResidual": 1.8857242497258753e-05,
+          "endpointCandidateSolves": 3
+        },
+        {
+          "channels": [
+            210
+          ],
+          "warmup": false,
+          "elapsedMs": 7669.20000000298,
+          "workerMs": 7664.70000000298,
+          "bytes": 990406,
+          "simulationTimeSeconds": 129600,
+          "stateDigest": "sha256:22aeb17c39ce43a36220d87d4dec15bc07bc2f02129680ccc840209573182730",
+          "replayDigest": "sha256:42c7f9a221029103ca080d89721d457651b9fdf99f1539a948e0ae5b89dfaece",
+          "endpointK": 0.9999942995350014,
+          "endpointOuterIterations": 62,
+          "endpointResidual": 1.9652251361468306e-05,
+          "endpointCandidateSolves": 3
+        },
+        {
+          "channels": [
+            45,
+            324
+          ],
+          "warmup": false,
+          "elapsedMs": 7940.899999991059,
+          "workerMs": 7936.5999999940395,
+          "bytes": 994379,
+          "simulationTimeSeconds": 172800,
+          "stateDigest": "sha256:37fcaaa9b05352ff51895e8d4c8a2ce0f0e5aa4b98bb1ea33ae44b2690f44f36",
+          "replayDigest": "sha256:dc5ea5e7c43536f2b4bcabf546646470c1ccf87a07aaf18c6d463cf45dd9a171",
+          "endpointK": 0.9999854295595347,
+          "endpointOuterIterations": 59,
+          "endpointResidual": 1.9656940156179486e-05,
+          "endpointCandidateSolves": 3
+        }
+      ]
+    }
+  ],
+  "scope": "Local Release AOT build with pending workspace edits. Seed 1002, one block, 300 s worker timeout. Other checks ran concurrently."
+}

@@ -1,8 +1,8 @@
 import { expect, it } from "vitest";
-import { timeMapCell } from "./timeMapPresentation";
+import { renderTimeMapScale, timeMapCell, timeMapLegend } from "./timeMapPresentation";
 import { createSnapshot } from "./testSnapshot";
 import { ArcadeMap } from "./ArcadeMap";
-import type { CanduSnapshot } from "./protocol";
+import type { CanduSnapshot, DailyTurnResult } from "./protocol";
 
 const plans: CanduSnapshot["refuellingPlans"] = [
   { directionId: "toward-end-a", shiftCount: 8, incomingEnd: "B", outgoingEnd: "A", insertedPositions: [4,5,6,7,8,9,10,11],
@@ -10,6 +10,22 @@ const plans: CanduSnapshot["refuellingPlans"] = [
   { directionId: "toward-end-b", shiftCount: 8, incomingEnd: "A", outgoingEnd: "B", insertedPositions: [0,1,2,3,4,5,6,7],
     dischargedPositions: [4,5,6,7,8,9,10,11], retainedFromPositions: [0,1,2,3], retainedToPositions: [8,9,10,11] },
 ];
+
+function fuelResult(): DailyTurnResult {
+  const beforeWatts = Array(380).fill(6_000_000);
+  const afterWatts = [...beforeWatts];
+  afterWatts[0] += 520_000;
+  afterWatts[22] -= 145_500;
+  const peakBundleWatts = Array(380).fill(700_000);
+  return {
+    startSimulationTimeSeconds: 0, endSimulationTimeSeconds: 10_800,
+    requestedChannels: [0], executedChannels: [0], unexecutedChannels: [], movements: [], fuelUsed: 8, usefulBundlesDischarged: 0,
+    refuellingPower: { beforeWatts, afterWatts, endWatts: beforeWatts,
+      beforePeakBundleWatts: peakBundleWatts, afterPeakBundleWatts: peakBundleWatts, endPeakBundleWatts: peakBundleWatts },
+    scoreDelta: 0, thermalEnergyMwh: 6_000, electricalEnergyMwhEstimate: 2_000,
+    averageLzcFillFraction: .5, axialTiltFraction: 0, endReason: "",
+  };
+}
 
 it("reads ripple from the shared reference ratios independently of raw channel power", () => {
   const snapshot = createSnapshot(), channel = snapshot.core.channels[0];
@@ -97,4 +113,70 @@ it("maps the hottest published bundle rather than the channel total or average",
   expect(timeMapCell(snapshot, channel, "bundle-power").background).not.toBe(shade);
   channel.bundles = [];
   expect(timeMapCell(snapshot, channel, "bundle-power").reading).toBe("Bundle power unavailable");
+});
+
+it("shows signed immediate channel power changes on a fixed diverging scale", () => {
+  const snapshot = createSnapshot();
+  const fuelled = snapshot.core.channels[0], cooling = snapshot.core.channels[22], unchanged = snapshot.core.channels[23];
+  const unavailable = timeMapCell(snapshot, fuelled, "power-change");
+  expect(unavailable.reading).toBe("Power change unavailable");
+  expect(timeMapLegend(snapshot, "power-change")).toContain("Available after the first fuel move");
+
+  const result = fuelResult();
+  snapshot.lastDayResult = result;
+  const warm = timeMapCell(snapshot, fuelled, "power-change");
+  const cool = timeMapCell(snapshot, cooling, "power-change");
+  const neutral = timeMapCell(snapshot, unchanged, "power-change");
+  expect(warm.reading).toBe("Immediate power change +520 kW · Fuelled channel");
+  expect(cool.reading).toBe("Immediate power change -145.5 kW");
+  expect(neutral.reading).toBe("Immediate power change 0 kW");
+  expect(new Set([warm.background, cool.background, neutral.background, unavailable.background]).size).toBe(4);
+  expect(timeMapLegend(snapshot, "power-change")).toContain("◆ = fuelled");
+
+  const power = result.refuellingPower!;
+  power.afterWatts[0] = power.beforeWatts[0] + 300_000;
+  expect(timeMapCell(snapshot, fuelled, "power-change").background).toBe(warm.background);
+  power.afterWatts[22] = power.beforeWatts[22] - 300_000;
+  const minimum = timeMapCell(snapshot, cooling, "power-change");
+  power.afterWatts[22] -= 300_000;
+  expect(timeMapCell(snapshot, cooling, "power-change").background).toBe(minimum.background);
+  const scale = document.createElement("div");
+  renderTimeMapScale(scale, "power-change");
+  expect([...scale.children].map(tick => tick.textContent)).toEqual(["-300", "-150", "0", "+150", "+300"]);
+});
+
+it("refreshes the power change labels, tooltips and fuelled marker with the supplied result", () => {
+  const snapshot = createSnapshot();
+  const map = new ArcadeMap(snapshot, () => {}, () => {}, true);
+  document.body.append(map.element);
+  const fuelled = map.element.querySelector<HTMLButtonElement>('[data-channel="0"]')!;
+  const cooling = map.element.querySelector<HTMLButtonElement>('[data-channel="22"]')!;
+  map.update(snapshot, 0, [], "power-change", false);
+  expect(fuelled.getAttribute("aria-label")).toContain("Power change unavailable");
+
+  const result = fuelResult();
+  map.update(snapshot, 0, [], "power-change", false, undefined, result);
+  expect(fuelled.dataset.fuelled).toBe("true");
+  expect(cooling.hasAttribute("data-fuelled")).toBe(false);
+  expect(fuelled.getAttribute("aria-label")).toContain("Immediate power change +520 kW · Fuelled channel");
+  fuelled.focus();
+  const tooltip = document.querySelector('[role="tooltip"]')!;
+  expect(tooltip.textContent).toContain("Immediate power change +520 kW · Fuelled channel");
+  map.update(snapshot, 0, [], "xenon", false);
+  expect(fuelled.hasAttribute("data-fuelled")).toBe(false);
+  expect(fuelled.getAttribute("aria-label")).toContain("Mean xenon-135 0.00 × 10²⁰ atoms/m³");
+  expect(tooltip.textContent).toContain("Mean xenon-135 0.00 × 10²⁰ atoms/m³");
+  map.destroy(); map.element.remove();
+});
+
+it("uses the solved channel mean xenon-135 density at fixed scale stops", () => {
+  const snapshot = createSnapshot(), channel = snapshot.core.channels[0];
+  channel.xenon.maxXe135NumberDensityM3 = 5e20;
+  snapshot.xenon.meanXe135NumberDensityM3 = 3e20;
+  channel.xenon.meanXe135NumberDensityM3 = 1.10e20;
+  const low = timeMapCell(snapshot, channel, "xenon");
+  channel.xenon.meanXe135NumberDensityM3 = 1.14e20;
+  expect(low.reading).toBe("Mean xenon-135 1.10 × 10²⁰ atoms/m³");
+  expect(timeMapCell(snapshot, channel, "xenon").background).not.toBe(low.background);
+  expect(timeMapLegend(snapshot, "xenon")).toContain("Mean channel xenon-135 (× 10²⁰ atoms/m³)");
 });

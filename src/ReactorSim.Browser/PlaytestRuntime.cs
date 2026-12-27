@@ -25,7 +25,7 @@ namespace ReactorSim.Browser
         private readonly string _defaultPacing;
         public PlaytestRuntime(string defaultPacing = "daily-turn")
         {
-            if (defaultPacing != "daily-turn" && defaultPacing != "real-time" && defaultPacing != "demo") throw new ArgumentOutOfRangeException(nameof(defaultPacing));
+            if (defaultPacing != "daily-turn" && defaultPacing != "real-time" && defaultPacing != "demo" && defaultPacing != GameSession.ThreeHourMode) throw new ArgumentOutOfRangeException(nameof(defaultPacing));
             _defaultPacing = defaultPacing;
         }
 
@@ -185,13 +185,14 @@ namespace ReactorSim.Browser
                     if (!TryReadShiftId(root, ShiftProgress.PracticeId, out string shiftId))
                         return SerializeError("initialize", PlaytestProtocol.Diagnostic(
                             "Browser.Shift.Invalid", "shiftId", "Unknown shift objective."), _runtime);
-                    if (!TryReadPacing(root, _defaultPacing, out string pacing))
-                        return SerializeError("initialize", PlaytestProtocol.Diagnostic("Browser.Pacing.Invalid", "pacingMode", "Use daily-turn, demo or real-time."), _runtime);
+                    if (!TryReadPacing(root, _defaultPacing, out string pacing) ||
+                        (pacing == GameSession.ThreeHourMode && shiftId != ShiftProgress.PracticeId))
+                        return SerializeError("initialize", PlaytestProtocol.Diagnostic("Browser.Pacing.Invalid", "pacingMode", "Use daily-turn, demo, demo-3h or real-time."), _runtime);
                     FullCoreDiffusionDataPack? customPack = null;
                     string? customPhysicsJson = null;
                     if (PlaytestInput.TryGetProperty(root, out JsonElement physics, "customPhysics"))
                     {
-                        if (pacing != "demo" || shiftId != ShiftProgress.PracticeId)
+                        if ((pacing != "demo" && pacing != GameSession.ThreeHourMode) || shiftId != ShiftProgress.PracticeId)
                             return CustomPhysicsError("initialize", "Custom physics requires a time-based free practice run.");
                         if (physics.ValueKind != JsonValueKind.Object)
                             return CustomPhysicsError("initialize", "Custom physics must be a physics profile or an object of numeric overrides.");
@@ -383,11 +384,12 @@ namespace ReactorSim.Browser
                         if (!TryReadShiftId(payload, previousGame.Shift.Id, out string shiftId))
                             return SerializeError("dispatch", PlaytestProtocol.Diagnostic(
                                 "Browser.Shift.Invalid", "shiftId", "Unknown shift objective."), _runtime);
-                        if (!TryReadPacing(payload, previousGame.PacingMode, out string pacing))
-                            return SerializeError("dispatch", PlaytestProtocol.Diagnostic("Browser.Pacing.Invalid", "pacingMode", "Use daily-turn, demo or real-time."), _runtime);
+                        if (!TryReadPacing(payload, previousGame.PacingMode, out string pacing) ||
+                            (pacing == GameSession.ThreeHourMode && shiftId != ShiftProgress.PracticeId))
+                            return SerializeError("dispatch", PlaytestProtocol.Diagnostic("Browser.Pacing.Invalid", "pacingMode", "Use daily-turn, demo, demo-3h or real-time."), _runtime);
                         var customPack = _runtime.CustomPack;
                         var customPhysicsJson = _runtime.CustomPhysicsJson;
-                        if (customPack != null && (pacing != "demo" || shiftId != ShiftProgress.PracticeId))
+                        if (customPack != null && ((pacing != "demo" && pacing != GameSession.ThreeHourMode) || shiftId != ShiftProgress.PracticeId))
                             return CustomPhysicsError("dispatch", "Custom physics requires a time-based free practice run.");
                         string resetInitialization = "{\"protocol\":\"candu-playtest-v2\",\"mode\":\"play\",\"seed\":" +
                             resetSeed.ToString(CultureInfo.InvariantCulture) + ",\"shiftId\":\"" + shiftId + "\"" +
@@ -449,7 +451,7 @@ namespace ReactorSim.Browser
                             game,
                             previousScoreForResponse);
                         if (execution.Accepted && commandType == "commit-day" &&
-                            game.PacingMode == "demo" && requestedBaseSequence.HasValue &&
+                            (game.PacingMode == "demo" || game.PacingMode == GameSession.ThreeHourMode) && requestedBaseSequence.HasValue &&
                             PlaytestInput.TryGetProperty(root, out JsonElement encoding, "demoReadings") &&
                             encoding.ValueKind == JsonValueKind.True)
                         {
@@ -586,7 +588,9 @@ namespace ReactorSim.Browser
             return new BridgeRuntime(
                 mode,
                 initializationJson,
-                PracticeGameSessionFactory.CreateBrowserPlaytest(seed, shiftId, pacing == "daily-turn", pacing == "demo", customPack),
+                pacing == GameSession.ThreeHourMode
+                    ? PracticeGameSessionFactory.CreateSingleOrderPlaytest(seed, threeHour: true, customPack: customPack)
+                    : PracticeGameSessionFactory.CreateBrowserPlaytest(seed, shiftId, pacing == "daily-turn", pacing == "demo", customPack),
                 customPack, customPhysicsJson);
         }
 
@@ -603,7 +607,7 @@ namespace ReactorSim.Browser
             if (!PlaytestInput.TryGetProperty(payload, out JsonElement value, "pacingMode")) return true;
             if (value.ValueKind != JsonValueKind.String) return false;
             pacing = value.GetString()!;
-            return pacing == "daily-turn" || pacing == "real-time" || pacing == "demo";
+            return pacing == "daily-turn" || pacing == "real-time" || pacing == "demo" || pacing == GameSession.ThreeHourMode;
         }
 
         private static bool TryReadShiftId(JsonElement payload, string fallback, out string shiftId)
@@ -853,8 +857,8 @@ namespace ReactorSim.Browser
             {
                 if (!TryGetUInt32(payload, out uint day, "expectedCompletedDays") ||
                     !PlaytestInput.TryGetProperty(payload, out JsonElement channels, "channelIndices") ||
-                    channels.ValueKind != JsonValueKind.Array || channels.GetArrayLength() > 380)
-                    return InvalidCommand("Browser.Day.Invalid", "command", "Supply expectedCompletedDays and at most 380 channel indices.");
+                    channels.ValueKind != JsonValueKind.Array || channels.GetArrayLength() > runtime.PlaySession.CurrentSpatialCandidate.DataPack.Layout.ChannelCount)
+                    return InvalidCommand("Browser.Day.Invalid", "command", "Supply expectedCompletedDays and at most one order per channel.");
                 var indices = new List<uint>();
                 foreach (var entry in channels.EnumerateArray())
                 {
@@ -862,7 +866,9 @@ namespace ReactorSim.Browser
                         return InvalidCommand("Browser.Day.Channel.Invalid", "channelIndices", "Channel indices must be nonnegative integers.");
                     indices.Add(channel);
                 }
-                return ToExecution(preparedDay ?? session.CommitDay(day, indices));
+                if (!TryReadStepHours(payload, out var stepHours))
+                    return InvalidCommand("Browser.Day.Hours.Invalid", "stepHours", "Supply an integer tick length in hours.");
+                return ToExecution(preparedDay ?? session.CommitDay(day, indices, stepHours));
             }
             if (session.PacingMode == "daily-turn" && new[] { "advance", "step", "resume", "set-playback-mode", "queue-power-target", "commit-refuel" }.Contains(commandType))
                 return InvalidCommand("Browser.Day.Command.Unsupported", "type", "Choose today's channels and advance one day.");

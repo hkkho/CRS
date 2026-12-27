@@ -1,6 +1,8 @@
 # Maps and reactor readings
 
-Use the map tabs above the core. Hover, focus or select a channel to inspect its reading.
+Choose a map tab, then select a channel to see its reading above the core. The zone panel highlights both zones for that channel. Hover over another channel to preview its reading without changing your selection.
+
+Select **Peak channel** or **Peak bundle** to jump to that location on the corresponding map. Neither shortcut queues fuel.
 
 | Map | What it measures |
 | --- | --- |
@@ -9,12 +11,20 @@ Use the map tabs above the core. Hover, focus or select a channel to inspect its
 | Ripple | Channel power as a percentage of that channel's fixed time-average reference. At 100%, it matches its reference. |
 | Burnup | Average accumulated fission energy per kilogram of heavy metal for the channel's bundles, in MWd/kg. |
 | Inlet zones | Each cell shows the zone at the end where fresh fuel enters. Adjacent channels alternate flow direction. Six of the eight fresh bundles land in the inlet half. |
+| Power change | Immediate change in channel power in kW from the latest completed fuel order. Blue means a decrease and orange means an increase. A diamond marks each fuelled channel. |
+| Xenon | Mean Xe-135 number density across the channel’s twelve bundles, in units of 10²⁰ atoms/m³. It updates at each completed step. |
 
-**Fuelling history** lists each channel's latest fuelling time and net points from that move in the current run.
+Select a neighbour on **Power change** to compare its total power and hottest bundle before refuelling, immediately after refuelling and at the end of that step. The map keeps this comparison through empty steps. The regular **Power** map continues to show the current core. The colour scale saturates at ±300 kW so smaller changes in nearby channels are visible. Select a channel to read larger changes.
+
+Fresh bundles start with no xenon. The four retained bundles carry their previous inventory, and xenon builds up in the new fuel during the step. The **Xenon** map therefore shows a reduced channel average after refuelling, even when the new bundles started at zero.
+
+When a run ends, choose **Inspect core** to review the final readings. You can still select channels and switch maps. Choose **Run result** to return to the restart options.
+
+**Fuelling history** lists completed moves, newest first. Each entry shows the channel, the time it was fuelled and its net points. Fuelling the same channel again adds a new entry.
 
 Use the **Power** and **Zone fills** tabs below the liquid-zone gauges to switch between trends. The zone chart shows the core average and both ends of the selected channel. The fourteen individual zone readings can reveal limited control margin even when the average looks comfortable. The map and trend labels follow the A-to-W pressurizer-end face view; see [CANDU 6 Zone Locations, Figure 5.14](https://canteach.candu.org/Content%20Library/20043404.pdf).
 
-Open **Zone response to last fuel batch** in the fuel receipt to see each affected channel's inlet and outlet zones before refuelling, after the fuel solve and at the end of the step. A rise during refuelling can be followed by a drop as fuel burns and poison evolves over the interval.
+Open **Zone response to last fuel order** in the fuel receipt to see each affected channel's inlet and outlet zones before refuelling, after the fuel solve and at the end of the step. A rise during refuelling can be followed by a drop as fuel burns and poison evolves over the interval.
 
 ## What changes the readings
 

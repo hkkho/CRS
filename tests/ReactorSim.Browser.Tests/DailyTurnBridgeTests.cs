@@ -61,9 +61,9 @@ public sealed class DailyTurnBridgeTests
     public void FuelReceiptExtensionPreservesLegacyStateCanonicalization()
     {
         var legacy = Parse("""{"sequence":1,"lastDayResult":{"fuelUsed":8}}""");
-        var extended = Parse("""{"sequence":1,"lastDayResult":{"fuelUsed":8,"refuellingZoneFills":{"before":[0.34],"after":[0.42],"end":[0.34]}}}""");
+        var extended = Parse("""{"sequence":1,"lastDayResult":{"fuelUsed":8,"refuellingZoneFills":{"before":[0.34],"after":[0.42],"end":[0.34]},"refuellingPower":{"beforeWatts":[6000000]}}}""");
         Assert.Equal(PlaytestProtocol.CanonicalizeJson(legacy),
-            PlaytestProtocol.CanonicalizeJson(extended, omitRefuellingZoneFills: true));
+            PlaytestProtocol.CanonicalizeJson(extended, omitRefuellingObservations: true));
         Assert.NotEqual(PlaytestProtocol.CanonicalizeJson(legacy), PlaytestProtocol.CanonicalizeJson(extended));
     }
 

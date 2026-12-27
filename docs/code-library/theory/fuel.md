@@ -56,8 +56,8 @@ burnup describes the eight positions that a move would discharge. They answer
 different questions, so a high channel average does not by itself identify the
 best discharge or predict an acceptable power response.
 
-## Initial fuel and half-day exposure
+## Initial fuel and exposure
 
 The same seed and physics settings reconstruct the same starting conditions. The [aged-core model](../../physics/aged-core-starts.md) records the initial exposure, bundle mass and reference fuel cycle.
 
-For time-based play, the shared model applies the fuel batch and solves the resulting inventory. It then uses post-refuelling power and flux to integrate energy, burnup and poison over 12 hours. The next equilibrium solution uses the updated inventory. See the [shared step contract](../../gameplay/daily-turn-mode.md).
+In standard play, the shared model applies at most one order and solves the resulting inventory. It then uses post-refuelling power and flux to integrate energy, burnup and poison over 3 hours or 6 hours at 2×. The next equilibrium solution uses the updated inventory. See the [shared step contract](../../gameplay/daily-turn-mode.md).

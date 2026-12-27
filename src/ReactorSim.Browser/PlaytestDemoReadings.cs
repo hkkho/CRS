@@ -7,17 +7,27 @@ namespace ReactorSim.Browser
     // columns use channel-major order and identities are sent only when changed.
     internal sealed class PlaytestDemoReadingsDto
     {
-        private const int ChannelCount = (int)GameCorePresentationConstants.ChannelCount;
-        private const int NodeCount = ChannelCount * (int)GameCorePresentationConstants.BundlePositionCount;
+        public PlaytestDemoReadingsDto(int channelCount)
+        {
+            int nodeCount = channelCount * (int)GameCorePresentationConstants.BundlePositionCount;
+            Channels = new PlaytestDemoChannelReadingsDto[channelCount];
+            BundleBurnupMwdPerKg = new double[nodeCount];
+            BundlePowerWatts = new double[nodeCount];
+            BundleLocalPowerFractions = new double[nodeCount];
+            Group1Flux = new double[nodeCount];
+            Group2Flux = new double[nodeCount];
+            BundleStateVersions = new ulong[nodeCount];
+            BundleIsFresh = new bool[nodeCount];
+        }
 
-        public PlaytestDemoChannelReadingsDto[] Channels { get; } = new PlaytestDemoChannelReadingsDto[ChannelCount];
-        public double[] BundleBurnupMwdPerKg { get; } = new double[NodeCount];
-        public double[] BundlePowerWatts { get; } = new double[NodeCount];
-        public double[] BundleLocalPowerFractions { get; } = new double[NodeCount];
-        public double[] Group1Flux { get; } = new double[NodeCount];
-        public double[] Group2Flux { get; } = new double[NodeCount];
-        public ulong[] BundleStateVersions { get; } = new ulong[NodeCount];
-        public bool[] BundleIsFresh { get; } = new bool[NodeCount];
+        public PlaytestDemoChannelReadingsDto[] Channels { get; }
+        public double[] BundleBurnupMwdPerKg { get; }
+        public double[] BundlePowerWatts { get; }
+        public double[] BundleLocalPowerFractions { get; }
+        public double[] Group1Flux { get; }
+        public double[] Group2Flux { get; }
+        public ulong[] BundleStateVersions { get; }
+        public bool[] BundleIsFresh { get; }
         public List<PlaytestDemoBundleIdentityDto> BundleIdentities { get; } = new List<PlaytestDemoBundleIdentityDto>();
     }
 
@@ -45,7 +55,7 @@ namespace ReactorSim.Browser
             GameSessionSnapshot game,
             GameSessionSnapshot previous)
         {
-            var readings = new PlaytestDemoReadingsDto();
+            var readings = new PlaytestDemoReadingsDto(game.Core.Channels.Count);
             foreach (var channel in game.Core.Channels)
             {
                 int channelIndex = (int)channel.ChannelIndex;

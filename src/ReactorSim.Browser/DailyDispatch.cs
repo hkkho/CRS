@@ -19,6 +19,15 @@ namespace ReactorSim.Browser
         private string? _pendingDayCommand;
         private GameSessionCommandResult? _preparedDayResult;
 
+        private static bool TryReadStepHours(JsonElement payload, out uint? stepHours)
+        {
+            stepHours = null;
+            if (!PlaytestInput.TryGetProperty(payload, out var value, "stepHours")) return true;
+            if (value.ValueKind != JsonValueKind.Number || !value.TryGetUInt32(out var hours)) return false;
+            stepHours = hours;
+            return true;
+        }
+
         public string BeginDailyDispatchJson(string commandJson)
         {
             lock (Sync)
@@ -32,7 +41,8 @@ namespace ReactorSim.Browser
                     if (!PlaytestInput.TryGetProperty(root, out var protocol, "protocol") || protocol.ValueKind != JsonValueKind.String || protocol.GetString() != PlaytestProtocol.ProtocolId ||
                         !TryGetString(payload, out string type, "type") || type != "commit-day" ||
                         !TryGetUInt32(payload, out uint day, "expectedCompletedDays") ||
-                        !PlaytestInput.TryGetProperty(payload, out var channels, "channelIndices") || channels.ValueKind != JsonValueKind.Array || channels.GetArrayLength() > 380)
+                        !TryReadStepHours(payload, out var stepHours) ||
+                        !PlaytestInput.TryGetProperty(payload, out var channels, "channelIndices") || channels.ValueKind != JsonValueKind.Array || channels.GetArrayLength() > _runtime.PlaySession.CurrentSpatialCandidate.DataPack.Layout.ChannelCount)
                         return CompletedDailyResponse(Dispatch(commandJson));
                     if (PlaytestInput.TryGetProperty(root, out var sequence, "baseSequence", "base_sequence") &&
                         (sequence.ValueKind != JsonValueKind.Number || !sequence.TryGetUInt64(out ulong supplied) || supplied != _runtime.Sequence))
@@ -43,7 +53,7 @@ namespace ReactorSim.Browser
                         if (channel.ValueKind != JsonValueKind.Number || !channel.TryGetUInt32(out uint index)) return CompletedDailyResponse(Dispatch(commandJson));
                         indices.Add(index);
                     }
-                    _pendingDay = _runtime.PlaySession.BeginDay(day, indices);
+                    _pendingDay = _runtime.PlaySession.BeginDay(day, indices, stepHours);
                     _pendingDayCommand = commandJson;
                     return PlaytestProtocol.Serialize(new DailyDispatchProgressDto
                     {

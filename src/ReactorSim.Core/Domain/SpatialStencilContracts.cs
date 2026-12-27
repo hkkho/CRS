@@ -82,7 +82,7 @@ namespace ReactorSim.Core
         private readonly ReadOnlyCollection<SpatialNodeStencil> _nodes;
         private readonly CoreTopology _topology;
 
-        private SpatialStencil(
+        internal SpatialStencil(
             CoreTopology topology,
             uint channelCount,
             uint bundlePositionCount,

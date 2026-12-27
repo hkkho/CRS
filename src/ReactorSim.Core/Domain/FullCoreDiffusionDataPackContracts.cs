@@ -172,7 +172,7 @@ namespace ReactorSim.Core
             string json) => TryLoadJson(json, null);
 
         private static ContractValidationResult<FullCoreDiffusionDataPack> TryLoadJson(
-            string json, JObject? practiceOverrides)
+            string json, JObject? practiceOverrides, CoreLayout? face = null, PracticeIncrements? increments = null)
         {
             if (string.IsNullOrWhiteSpace(json))
             {
@@ -197,7 +197,7 @@ namespace ReactorSim.Core
 
             ContractDiagnostic failure;
             CustomPracticePhysics practicePhysics = practiceOverrides == null
-                ? CustomPracticePhysics.Default : new CustomPracticePhysics(practiceOverrides);
+                ? CustomPracticePhysics.Default : new CustomPracticePhysics(practiceOverrides, layout: face, increments: increments);
             if (root["xenon_kinetics"] != null)
             {
                 const string path = "xenon_kinetics";
@@ -212,7 +212,7 @@ namespace ReactorSim.Core
                     return Invalid("FullCoreDiffusionDataPack.XenonKinetics.Invalid", path,
                         "Xenon kinetics require nonnegative yields summing to at most one, thermal capture in (0, 1e-21] m², and a worth scale in (0, 1].");
                 practicePhysics = new CustomPracticePhysics(practiceOverrides ?? new JObject(), iodineYield, xenonYield,
-                    thermalCapture, thermalWorthScale);
+                    thermalCapture, thermalWorthScale, face, increments);
             }
             if (!TryReadUInt32(root, "schema_version", "schema_version", out uint schemaVersion, out failure))
             {
@@ -278,7 +278,7 @@ namespace ReactorSim.Core
                     "The pack solver identity must match the deterministic spatial-eigen-jacobi-v1 runtime.");
             }
 
-            if (channelCount != Candu6CoreTopologyFactory.ChannelCount ||
+            if (channelCount != practicePhysics.Layout.ChannelCount ||
                 bundlePositionCount != Candu6CoreTopologyFactory.BundlePositionCount)
             {
                 return Invalid(
@@ -343,13 +343,13 @@ namespace ReactorSim.Core
                     !ContractValidation.IsFinite(radius + distance) || !ContractValidation.IsFinite((radius + distance) * (radius + distance)))
                     return Invalid("FullCoreDiffusionDataPack.RadialBoundary.Invalid", "geometry.radial_boundary", "Supply a circular zero-flux boundary with finite positive SI geometry.");
                 // Enclose every physical cell corner, including staircase corners.
-                var topology = Candu6CoreTopologyFactory.TryCreate().Value;
+                var topology = practicePhysics.Layout.TryCreate().Value;
                 foreach (var channel in topology.Channels)
                 {
                     double x = (Math.Abs(channel.CoordinateX - 10.5) + .5) * pitch;
                     double y = (Math.Abs(channel.CoordinateY - 10.5) + .5) * pitch;
                     if (radius <= Math.Sqrt(x * x + y * y))
-                        return Invalid("FullCoreDiffusionDataPack.RadialBoundary.Invalid", "geometry.radial_boundary", "The physical circle must enclose the canonical lattice cells.");
+                        return Invalid("FullCoreDiffusionDataPack.RadialBoundary.Invalid", "geometry.radial_boundary", "Increase core radius or reduce pitch so the circle encloses every channel corner.");
                 }
                 radialBoundary = new CircularRadialBoundary(pitch, radius, distance);
             }
@@ -464,7 +464,7 @@ namespace ReactorSim.Core
                     (a2 == 0 && BitConverter.DoubleToInt64Bits(a2) < 0))
                     return Invalid("FullCoreDiffusionDataPack.Adjusters.Invalid", "adjusters",
                         "Adjusters require the supported layout and nonnegative SI absorption strengths.");
-                adjusters = PracticeAdjusters.CreateOverlay(a1, a2);
+                adjusters = PracticeAdjusters.CreateOverlay(a1, a2, practicePhysics.Layout);
             }
 
             PracticeXenonReference? xenonReference = null;
@@ -510,7 +510,7 @@ namespace ReactorSim.Core
                 declaredXenonBasis = XenonBasis.Included;
             }
 
-            byte[] topologyDigest = Sha256(Candu6CoreTopologyFactory.GetTopologyIdentity());
+            byte[] topologyDigest = Sha256(practicePhysics.Layout.Identity);
             byte[] contentDigest = Sha256(json);
             ContractValidationResult<DataPackDescriptor> descriptorResult =
                 DataPackDescriptor.TryCreate(

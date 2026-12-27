@@ -8,12 +8,23 @@ import { demoPowerAlert } from "./demoPresentation";
 import { timeMapCell, type TimeMapMode } from "./timeMapPresentation";
 import { channelColorMinimum, channelLimit, channelWatts, powerColor, powerBand, burnupColor } from "./studio/powerReadings";
 
+const mapLabels: Record<TimeMapMode, string> = {
+  power: "Channel power",
+  "bundle-power": "Maximum bundle power",
+  "power-change": "Power change",
+  ripple: "Ripple",
+  burnup: "Burnup",
+  "inlet-zones": "Inlet zone fill",
+  xenon: "Xenon-135",
+};
+
 /** Spatial input only. Measurements and eligibility come from the shared snapshot. */
 export class ArcadeMap {
   readonly element = document.createElement("div");
   private readonly cells = new Map<number, HTMLButtonElement>();
   private readonly readings = new Map<number, string>();
   private snapshot: CanduSnapshot;
+  private result: CanduSnapshot["lastDayResult"];
   private selected: number;
   private locked = false;
   private readonly tooltip: CoreMapTooltip;
@@ -21,9 +32,9 @@ export class ArcadeMap {
   private readonly coordinates?: DialCoordinates;
   private readonly progress: SVGCircleElement | null;
 
-  constructor(snapshot: CanduSnapshot, private readonly select: (index: number) => void, private readonly toggle: (index: number) => void = () => {}, private readonly instantFuel = false) {
+  constructor(snapshot: CanduSnapshot, private readonly select: (index: number) => void, private readonly toggle: (index: number) => void = () => {}, private readonly instantFuel = false, readingDock?: HTMLElement) {
     this.snapshot = snapshot;
-    this.tooltip = new CoreMapTooltip(this.element, instantFuel);
+    this.tooltip = new CoreMapTooltip(this.element, instantFuel, readingDock);
     this.selected = snapshot.core.channels[0]?.channelIndex ?? 0;
     this.element.className = "arcade-map";
     this.element.style.setProperty("--dial-cell-size", `${dialCellSize}%`);
@@ -48,16 +59,20 @@ export class ArcadeMap {
     this.element.addEventListener("keydown", this.onKey);
   }
   update(snapshot: CanduSnapshot, selected: number, planned: readonly number[], mode: TimeMapMode, locked: boolean,
-    waiting?: ReadonlySet<number>): void {
+    waiting?: ReadonlySet<number>, result: CanduSnapshot["lastDayResult"] = snapshot.lastDayResult): void {
     this.frame.update(snapshot, selected);
     const modeChanged = this.element.dataset.mapMode !== mode;
-    const refreshReadings = modeChanged || snapshot !== this.snapshot;
+    const refreshReadings = modeChanged || snapshot !== this.snapshot || (mode === "power-change" && result !== this.result);
     if (modeChanged) this.element.dataset.mapMode = mode;
-    if (modeChanged && this.instantFuel) this.element.setAttribute("aria-label", `${({ power: "Channel power", "bundle-power": "Maximum bundle power", ripple: "Ripple", burnup: "Burnup", "inlet-zones": "Inlet zone fill" })[mode]} map. Arrow keys inspect. Enter, Space, R or double-click queues fuel or removes a waiting order.`);
+    const lockChanged = locked !== this.locked;
+    if ((modeChanged || lockChanged) && this.instantFuel) {
+      const action = locked ? "Run ended." : "Enter, Space, R or double-click queues fuel or removes a waiting order.";
+      this.element.setAttribute("aria-label", `${mapLabels[mode]} map. Arrow keys inspect. ${action}`);
+    }
     if (this.coordinates && (this.selected !== selected || modeChanged)) {
       this.coordinates.select(snapshot.core.channels.find(channel => channel.channelIndex === selected));
     }
-    this.snapshot = snapshot; this.selected = selected; this.locked = locked;
+    this.snapshot = snapshot; this.result = result; this.selected = selected; this.locked = locked;
     for (const channel of snapshot.core.channels) {
       const cell = this.cells.get(channel.channelIndex);
       if (!cell) continue;
@@ -67,22 +82,25 @@ export class ArcadeMap {
       setAttribute(cell, "data-planned", String(queued));
       setAttribute(cell, "aria-pressed", String(active));
       setAttribute(cell, "tabindex", active ? "0" : "-1");
-      if (cell.disabled !== locked) cell.disabled = locked;
+      const disabled = locked && !this.instantFuel;
+      if (cell.disabled !== disabled) cell.disabled = disabled;
       if (this.instantFuel) {
         const waitingOrder = waiting?.has(index);
         const fuelState = waitingOrder ? "waiting" : queued ? "submitted" : "";
-        if (!refreshReadings && cell.dataset.fuelState === fuelState) continue;
+        if (!refreshReadings && !lockChanged && cell.dataset.fuelState === fuelState) continue;
         const power = channelWatts(snapshot, channel);
         // Selection and queue changes reuse the current immutable snapshot.
         if (refreshReadings) {
-          const { background, reading } = timeMapCell(snapshot, channel, mode);
+          const { background, reading, fuelled } = timeMapCell(snapshot, channel, mode, result);
           if (cell.style.background !== background) cell.style.background = background;
           this.readings.set(index, reading);
+          if (fuelled) setAttribute(cell, "data-fuelled", "true");
+          else cell.removeAttribute("data-fuelled");
           setAttribute(cell, "data-demo-alert", mode === "power" ? demoPowerAlert(power) : "normal");
         }
         setAttribute(cell, "data-fuel-state", fuelState);
         const reading = this.readings.get(index);
-        const order = waitingOrder ? "Fuel waiting. Double-click or press Enter to remove the order."
+        const order = locked ? "Run ended." : waitingOrder ? "Fuel waiting. Double-click or press Enter to remove the order."
           : queued ? "Fuel order submitted." : channel.canRefuel === false ? "Cannot refuel." : "Double-click or press Enter to queue fuel.";
         setAttribute(cell, "aria-label", `${gridCoordinateLabel(channel)} · ${reading}. ${mode === "power" && power > 7_000_000 ? "Critical power. " : mode === "power" && power > 6_500_000 ? "High power. " : ""}${order}`);
       } else {
@@ -101,7 +119,7 @@ export class ArcadeMap {
   focusSelected(): void { this.cells.get(this.selected)?.focus({ preventScroll: true }); }
   private readonly onClick = (event: MouseEvent): void => {
     const cell = (event.target as Element).closest<HTMLButtonElement>("[data-channel]");
-    if (cell && !this.locked) this.select(Number(cell.dataset.channel));
+    if (cell && !cell.disabled) this.select(Number(cell.dataset.channel));
   };
   private readonly onDoubleClick = (event: MouseEvent): void => {
     const cell = (event.target as Element).closest<HTMLButtonElement>("[data-channel]");
@@ -111,12 +129,12 @@ export class ArcadeMap {
     if (!this.locked && ["Enter", " ", "r", "R"].includes(event.key)) {
       event.preventDefault(); if (!event.repeat) this.toggle(this.selected); return;
     }
-    if (this.locked || !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
+    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
     event.preventDefault();
     this.moveSelection(event.key);
   };
   moveSelection(direction: string): void {
-    if (this.locked) return;
+    if (this.locked && !this.instantFuel) return;
     const current = this.snapshot.core.channels.find(c => c.channelIndex === this.selected);
     if (!current) return;
     const horizontal = direction === "ArrowLeft" || direction === "ArrowRight";

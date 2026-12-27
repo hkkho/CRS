@@ -83,8 +83,9 @@ namespace ReactorSim.Core
         private StaticAbsorptionOverlay(
             string sourceIdentity,
             IEnumerable<StaticAbsorptionOverlayEntry> entries,
-            Digest32 overlayDigest)
+            Digest32 overlayDigest, StaticAbsorptionOverlay? water)
         {
+            WaterComponent = water;
             SourceIdentity = sourceIdentity;
             _entries = new ReadOnlyCollection<StaticAbsorptionOverlayEntry>(entries.ToArray());
             _byNode = _entries.ToDictionary(entry => entry.Node, entry => entry);
@@ -92,6 +93,7 @@ namespace ReactorSim.Core
             OverlayDigest = overlayDigest;
         }
 
+        internal StaticAbsorptionOverlay? WaterComponent { get; }
         public string SourceIdentity { get; }
 
         public string UnitIdentity
@@ -123,7 +125,10 @@ namespace ReactorSim.Core
 
         public static ContractValidationResult<StaticAbsorptionOverlay> TryCreate(
             string sourceIdentity,
-            IEnumerable<StaticAbsorptionOverlayEntry> entries)
+            IEnumerable<StaticAbsorptionOverlayEntry> entries) => TryCreate(sourceIdentity, entries, null);
+
+        internal static ContractValidationResult<StaticAbsorptionOverlay> TryCreate(
+            string sourceIdentity, IEnumerable<StaticAbsorptionOverlayEntry> entries, StaticAbsorptionOverlay? water)
         {
             if (string.IsNullOrWhiteSpace(sourceIdentity))
             {
@@ -180,6 +185,7 @@ namespace ReactorSim.Core
                 {
                     CanonicalStateEncoding.WriteUInt32(writer, CurrentSchemaVersion);
                     CanonicalStateEncoding.WriteString(writer, sourceIdentity);
+                    if (water != null) CanonicalStateEncoding.WriteString(writer, water.OverlayDigestHex);
                     CanonicalStateEncoding.WriteString(writer, TargetUnit);
                     CanonicalStateEncoding.WriteUInt32(
                         writer,
@@ -197,7 +203,7 @@ namespace ReactorSim.Core
                 }));
 
             return ContractValidationResult<StaticAbsorptionOverlay>.Valid(
-                new StaticAbsorptionOverlay(sourceIdentity, canonical, digest));
+                new StaticAbsorptionOverlay(sourceIdentity, canonical, digest, water));
         }
 
         public static ContractValidationResult<StaticAbsorptionOverlay> TryCreateZero(

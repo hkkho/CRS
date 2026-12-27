@@ -6,6 +6,8 @@ import {
   CORE_CHANNEL_COUNT,
   DAILY_INTEGRATION_ID,
   DEMO_INTEGRATION_ID,
+  THREE_HOUR_INTEGRATION_ID,
+  isDemoPacing,
   CORE_GRID_HEIGHT,
   CORE_GRID_WIDTH,
   type BridgeStatus,
@@ -43,6 +45,8 @@ const loadingStatus: BridgeStatus = {
   isWasmAvailable: false,
   capabilities: ["bridge initialization pending"],
 };
+
+class CustomInitializationError extends Error {}
 
 export const AUTHORITATIVE_WASM_UNAVAILABLE_MESSAGE = "Authoritative WASM bridge unavailable";
 
@@ -148,7 +152,7 @@ export class WasmProtocolBridge implements CanduPlaytestBridge {
     const parseStarted = nowMs();
     try {
       const response = parseProtocolResponse(raw);
-      if (!response.accepted) throw new Error(response.message);
+      if (!response.accepted) throw customPhysics ? new CustomInitializationError(response.message) : new Error(response.message);
       recordMetric(this.metrics, {
         commandType: "initialize",
         responseKind: responseKindOf(response),
@@ -425,7 +429,7 @@ export class WorkerProtocolBridge implements CanduPlaytestBridge {
             snapshot,
           };
         }
-        if (!response.accepted) throw new Error(response.message);
+        if (!response.accepted) throw customPhysics ? new CustomInitializationError(response.message) : new Error(response.message);
       } catch (error) {
         recordMetric(this.metrics, {
           commandType: "initialize",
@@ -720,7 +724,8 @@ class AuthoritativeProtocolBridge implements CanduPlaytestBridgeLifecycle {
           return;
         }
         if ((options.initialPacingMode ?? "daily-turn") === "daily-turn" && (snapshot.pacingMode !== "daily-turn" || snapshot.physics.cadenceIdentity !== DAILY_INTEGRATION_ID)) throw new Error("This WASM host does not support daily turns. Reload the updated game.");
-        if (options.initialPacingMode === "demo" && (snapshot.pacingMode !== "demo" || snapshot.physics.cadenceIdentity !== DEMO_INTEGRATION_ID)) throw new Error("This WASM host does not support time based play. Reload the updated game.");
+        if (isDemoPacing(options.initialPacingMode) && (snapshot.pacingMode !== options.initialPacingMode ||
+          snapshot.physics.cadenceIdentity !== (options.initialPacingMode === "demo-3h" ? THREE_HOUR_INTEGRATION_ID : DEMO_INTEGRATION_ID))) throw new Error("This WASM host does not support time based play. Reload the updated game.");
         if (options.customPhysics && (!snapshot.dataPackId.startsWith(CUSTOM_PHYSICS_PACK_PREFIX) || !snapshot.provenance?.isModified))
           throw new Error("This WASM host does not support custom physics. Reload the updated game.");
         this.active = this.wasm!;
@@ -773,7 +778,8 @@ class AuthoritativeProtocolBridge implements CanduPlaytestBridgeLifecycle {
     if (this.active === this.wasm && this.wasm !== null) {
       const snapshot = await this.wasm.initialize(mode, seed, pacingMode);
       if (pacingMode === "daily-turn" && (snapshot.pacingMode !== "daily-turn" || snapshot.physics.cadenceIdentity !== DAILY_INTEGRATION_ID)) throw new Error("This WASM host does not support daily turns.");
-      if (pacingMode === "demo" && (snapshot.pacingMode !== "demo" || snapshot.physics.cadenceIdentity !== DEMO_INTEGRATION_ID)) throw new Error("This WASM host does not support time based play.");
+      if (isDemoPacing(pacingMode) && (snapshot.pacingMode !== pacingMode ||
+          snapshot.physics.cadenceIdentity !== (pacingMode === "demo-3h" ? THREE_HOUR_INTEGRATION_ID : DEMO_INTEGRATION_ID))) throw new Error("This WASM host does not support time based play.");
       this.notify(snapshot);
       return snapshot;
     }
@@ -796,7 +802,9 @@ class AuthoritativeProtocolBridge implements CanduPlaytestBridgeLifecycle {
     this.active = this.unavailable;
     this.activeStatus = {
       ...unavailableStatus,
-      detail: `${AUTHORITATIVE_WASM_UNAVAILABLE_MESSAGE}. ${reason}`,
+      detail: error instanceof CustomInitializationError
+        ? reason + " Choose Back, then reopen Custom physics to revise this design."
+        : `${AUTHORITATIVE_WASM_UNAVAILABLE_MESSAGE}. ${reason}`,
     };
     this.notify(this.active.getSnapshot());
   }

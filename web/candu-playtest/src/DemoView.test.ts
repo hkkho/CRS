@@ -11,7 +11,7 @@ afterEach(() => { view?.destroy(); document.body.replaceChildren(); vi.useRealTi
 
 it("waits through initialization and readiness until Start, then begins the clock", async () => {
   vi.useFakeTimers();
-  const snapshot: CanduSnapshot = { ...createSnapshot(), pacingMode: "demo", simulationTimeSeconds: 0, completedDays: 0 };
+  const snapshot: CanduSnapshot = { ...createSnapshot(), pacingMode: "demo-3h", simulationTimeSeconds: 0, completedDays: 0 };
   let notify: Parameters<CanduPlaytestBridgeLifecycle["subscribe"]>[0] = () => {};
   const status: BridgeStatus = { source: "loading", title: "Loading", detail: "Loading reactor", isWasmAvailable: false, capabilities: [] };
   const bridge: ReturnType<typeof createCanduPlaytestBridge> = {
@@ -22,6 +22,7 @@ it("waits through initialization and readiness until Start, then begins the cloc
   vi.mocked(createCanduPlaytestBridge).mockReturnValue(bridge);
   const leave = vi.fn();
   view = new DemoView(document.body, 1001, leave);
+  expect(createCanduPlaytestBridge).toHaveBeenCalledWith(expect.objectContaining({ initialPacingMode: "demo-3h" }));
   const dialog = view.element.querySelector<HTMLDialogElement>(".game-loading-dialog")!;
   const start = dialog.querySelector<HTMLButtonElement>("[data-game-start]")!;
   expect(dialog.open).toBe(true); expect(start.hidden).toBe(true); expect(start.disabled).toBe(true);
@@ -49,6 +50,7 @@ it("shows setup failure and lets Escape return without starting", () => {
   };
   vi.mocked(createCanduPlaytestBridge).mockReturnValue(bridge);
   const leave = vi.fn(); view = new DemoView(document.body, 1001, leave);
+  expect(createCanduPlaytestBridge).toHaveBeenCalledWith(expect.objectContaining({ initialPacingMode: "demo-3h" }));
   const dialog = view.element.querySelector<HTMLDialogElement>(".game-loading-dialog")!;
   expect(dialog.textContent).toContain("Reactor could not load");
   expect(dialog.querySelector<HTMLButtonElement>("[data-game-start]")!.hidden).toBe(true);
@@ -58,8 +60,9 @@ it("shows setup failure and lets Escape return without starting", () => {
 
 it("queues fuel without blocking the map, shows all zones and never advertises solving", async () => {
   vi.useFakeTimers();
-  const snapshot: CanduSnapshot = { ...createSnapshot(), pacingMode: "demo", completedDays: 0 };
+  const snapshot: CanduSnapshot = { ...createSnapshot(), pacingMode: "demo-3h", completedDays: 0 };
   snapshot.core.channels[210].powerWatts = 6_600_000;
+  snapshot.core.channels[210].bundles[0].powerWatts = 899_500;
   snapshot.core.channels[211].powerWatts = 7_050_000;
   snapshot.rrs.averageFillFraction = .14;
   snapshot.rrs.zones = Array.from({ length: 14 }, (_, logicalZoneId) => ({ logicalZoneId,
@@ -93,13 +96,16 @@ it("queues fuel without blocking the map, shows all zones and never advertises s
   const second = view.element.querySelector<HTMLButtonElement>('[data-channel="211"]')!;
   second.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
   expect(second.dataset.planned).toBe("true");
+  const removeSecond = view.element.querySelectorAll<HTMLButtonElement>("[data-fuel-eta] button")[1];
+  removeSecond.focus();
   expect(bridge.dispatch).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(50);
-  expect(bridge.dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "commit-day", channelIndices: [210, 211] }), { responseMode: "compact", demoReadings: true });
+  expect(document.activeElement).toBe(removeSecond);
+  expect(bridge.dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "commit-day", channelIndices: [210] }), { responseMode: "compact", demoReadings: true });
   expect(cell.disabled).toBe(false);
   expect(cell.textContent).toBe(text); // No fabricated power response while solving.
   expect(cell.dataset.planned).toBe("true");
-  expect(view.element.querySelector("[data-fuel-queue]")?.textContent).toBe("0 waiting · 2 submitted");
+  expect(view.element.querySelector("[data-fuel-queue]")?.textContent).toBe("1 waiting · 1 submitted");
   expect(view.element.querySelector(".fuel-rail")?.getAttribute("data-state")).toBe("submitted");
   expect(view.element.querySelector("dialog[open]")).toBeNull();
   expect(view.element.querySelector("[data-live]")?.textContent).toBe("Live power");
@@ -111,7 +117,7 @@ it("queues fuel without blocking the map, shows all zones and never advertises s
   expect(view.element.querySelector('[data-zone-risk]')?.textContent).toContain("4.0 percentage points");
   const average = view.element.querySelector("[data-zone-mean]")!;
   expect(average.textContent).toBe("14.0%");
-  expect(average.parentElement?.previousElementSibling?.querySelector("[data-peak]")).toBeTruthy();
+  expect(average.parentElement?.previousElementSibling?.querySelector("[data-peak-bundle]")).toBeTruthy();
   expect(average.parentElement?.nextElementSibling?.querySelector("[data-score]")).toBeTruthy();
   const other = view.element.querySelector<HTMLButtonElement>('[data-channel="211"]')!;
   other.click(); expect(other.getAttribute("aria-pressed")).toBe("true");
@@ -123,7 +129,20 @@ it("queues fuel without blocking the map, shows all zones and never advertises s
   expect(second.dataset.planned).toBe("true");
   expect(view.element.querySelector('[data-message]')?.textContent).not.toContain("Power updated");
   const tabs = [...view.element.querySelectorAll<HTMLButtonElement>(".demo-map-tabs [role=tab]")];
-  expect(tabs.map(tab => tab.textContent)).toEqual(["Power", "Max bundle power", "Ripple", "Burnup", "Inlet zones", "Fuelling history"]);
+  expect(tabs.map(tab => tab.textContent)).toEqual(["Power", "Max bundle power", "Ripple", "Burnup", "Inlet zones", "Power change", "Xenon", "Fuelling history"]);
+  expect(view.element.querySelector(".demo-clock")).toBeNull();
+  expect(view.element.querySelector("[data-peak-bundle]")?.textContent).toMatch(/\d+ kW/);
+  const selection = view.element.querySelector(".demo-selected-hud")!;
+  const count = selection.children.length;
+  view.element.querySelector<HTMLButtonElement>("[data-action=find-bundle]")!.click();
+  expect(tabs[1].getAttribute("aria-selected")).toBe("true");
+  expect(document.activeElement).toBe(cell);
+  expect(view.element.querySelector("[data-map-reading]")?.textContent).toContain("Maximum bundle 900 kW");
+  expect(selection.children.length).toBe(count);
+  view.element.querySelector<HTMLButtonElement>("[data-action=find-channel]")!.click();
+  expect(document.activeElement).toBe(second);
+  expect(tabs[0].getAttribute("aria-selected")).toBe("true");
+  expect(bridge.dispatch).toHaveBeenCalledTimes(1);
   const panel = view.element.querySelector('[role="tabpanel"]')!;
   for (const value of ["ripple", "burnup", "inlet-zones", "power"]) {
     const tab = tabs.find(tab => tab.dataset.mapTab === value)!;
@@ -138,26 +157,32 @@ it("queues fuel without blocking the map, shows all zones and never advertises s
   tabs[3].click();
   expect(cell.getAttribute("aria-label")).toContain("Burnup");
   tabs[5].click();
-  const historyRow = view.element.querySelector("[data-fuel-history] tr");
+  expect(view.element.querySelector("[data-power-response]")?.hasAttribute("hidden")).toBe(true);
+  expect(cell.getAttribute("data-fuelled")).not.toBe("true");
+  tabs[6].click();
+  expect(view.element.querySelector(".arcade-map")?.getAttribute("data-map-mode")).toBe("xenon");
+  tabs[7].click();
+  expect(view.element.querySelector("[data-history-summary]")?.textContent).toContain("No channels fuelled");
+  expect(view.element.querySelector("[data-fuel-history] li")).toBeNull();
   const writeCellAttribute = vi.spyOn(cell, "setAttribute");
   vi.advanceTimersByTime(50);
   expect(writeCellAttribute).not.toHaveBeenCalled();
-  expect(view.element.querySelector("[data-fuel-history] tr")).toBe(historyRow);
+  expect(view.element.querySelector("[data-fuel-history] li")).toBeNull();
   tabs[0].click();
   expect(cell.getAttribute("aria-label")).toContain("6600 kW");
   writeCellAttribute.mockRestore();
   tabs[0].focus();
-  for (const [key, index] of [["ArrowRight", 1], ["End", 5], ["ArrowRight", 0], ["ArrowLeft", 5], ["Home", 0]] as const) {
+  for (const [key, index] of [["ArrowRight", 1], ["End", 7], ["ArrowRight", 0], ["ArrowLeft", 7], ["Home", 0]] as const) {
     document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
     expect(document.activeElement).toBe(tabs[index]);
     expect(tabs[index].getAttribute("aria-selected")).toBe("true");
-    expect(view.element.querySelector(index === 5 ? "#demo-history-panel" : "#demo-map-panel")?.getAttribute("aria-labelledby")).toBe(tabs[index].id);
+    expect(view.element.querySelector(index === 7 ? "#demo-history-panel" : "#demo-map-panel")?.getAttribute("aria-labelledby")).toBe(tabs[index].id);
   }
 });
 
 it("shows the unknown fuelling result when the only submitted order loses its response", async () => {
   vi.useFakeTimers();
-  const snapshot: CanduSnapshot = { ...createSnapshot(), pacingMode: "demo" };
+  const snapshot: CanduSnapshot = { ...createSnapshot(), pacingMode: "demo-3h" };
   vi.mocked(createCanduPlaytestBridge).mockReturnValue({
     status: { source: "wasm", title: "", detail: "", isWasmAvailable: true, capabilities: [] },
     getSnapshot: () => snapshot, subscribe: () => () => {},
@@ -175,9 +200,9 @@ it("shows the unknown fuelling result when the only submitted order loses its re
 
 it("opens the result after Start and keeps restart choices available when a retry fails", async () => {
   const seed = 77;
-  const snapshot: CanduSnapshot = { ...createSnapshot(), pacingMode: "demo", completedDays: 0,
+  const snapshot: CanduSnapshot = { ...createSnapshot(), pacingMode: "demo-3h", completedDays: 0,
     shift: { ...createShift(), seed } };
-  const terminal: CanduSnapshot = { ...snapshot, scoreTotal: 23.4, simulationTimeSeconds: 43200, runStatus: "ended", runEndReason: "Channel power exceeds 7,100 kW" };
+  const terminal: CanduSnapshot = { ...snapshot, scoreTotal: 23.4, simulationTimeSeconds: 10800, runStatus: "ended", runEndReason: "Channel power exceeds 7,100 kW" };
   let accept = false;
   const bridge: ReturnType<typeof createCanduPlaytestBridge> = {
     status: { source: "wasm", title: "", detail: "", isWasmAvailable: true, capabilities: [] },
@@ -194,13 +219,25 @@ it("opens the result after Start and keeps restart choices available when a retr
   expect(dialog.open).toBe(true);
   expect(dialog.querySelector("#demo-end-reason")?.textContent).toBe(terminal.runEndReason);
   expect(dialog.querySelector("[data-final-score]")?.textContent).toBe("23.4");
-  expect(dialog.querySelector("[data-final-day]")?.textContent).toBe("Day 0 · 12:00");
+  expect(dialog.querySelector("[data-final-day]")?.textContent).toBe("Day 0 · 03:00");
   expect(view.element.querySelector("[data-message]")?.textContent).toBe("");
 
   const result = view.element.querySelector<HTMLButtonElement>("[data-action=result]")!;
   dialog.removeAttribute("open");
   dialog.dispatchEvent(new Event("close"));
   expect(document.activeElement).toBe(result);
+  result.click();
+  dialog.querySelector<HTMLButtonElement>("[data-action=inspect-ended]")!.click();
+  expect(dialog.open).toBe(false);
+  dialog.dispatchEvent(new Event("close"));
+  expect(document.activeElement?.hasAttribute("data-channel")).toBe(true);
+  view.element.querySelector<HTMLButtonElement>("[data-map-tab=power-change]")!.click();
+  const neighbour = view.element.querySelector<HTMLButtonElement>('[data-channel="209"]')!;
+  neighbour.click();
+  expect(neighbour.getAttribute("aria-pressed")).toBe("true");
+  expect(neighbour.getAttribute("aria-label")).toContain("Run ended");
+  neighbour.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+  expect(bridge.dispatch).not.toHaveBeenCalled();
   result.click();
   expect(dialog.open).toBe(true);
 
@@ -228,7 +265,7 @@ it("routes standard controller presses through the same map, fuel, and pause con
     { index: 0, connected: true, mapping: "standard", buttons },
   ] });
   try {
-    const snapshot: CanduSnapshot = { ...createSnapshot(), pacingMode: "demo" };
+    const snapshot: CanduSnapshot = { ...createSnapshot(), pacingMode: "demo-3h" };
     vi.mocked(createCanduPlaytestBridge).mockReturnValue({
       status: { source: "wasm", title: "", detail: "", isWasmAvailable: true, capabilities: [] },
       getSnapshot: () => snapshot, subscribe: () => () => {}, initializeMode: async () => snapshot, whenReady: async () => snapshot,

@@ -49,7 +49,7 @@ try {
   await page.locator('.game-update').getByText(`Build ${expectedCommit.slice(0, 7)}`, { exact: false }).waitFor();
   await page.waitForFunction(() => {
     const elapsed = Number(document.querySelector('.reactor-demo')?.dataset.timeSeconds);
-    return elapsed >= 43_200;
+    return elapsed === 10_800;
   }, undefined, { timeout: 180_000 });
 
   if (errors.length) throw new Error(errors.join('\n'));

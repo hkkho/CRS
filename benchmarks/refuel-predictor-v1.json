@@ -1,0 +1,101 @@
+{
+  "stock": {
+    "channels": 380,
+    "bundlePositions": 4560,
+    "seeds": [
+      1001,
+      1002,
+      1003
+    ],
+    "ticks": 30,
+    "fuelledTicks": 18,
+    "terminalOutcomesMatch": true,
+    "terminalCount": 0,
+    "medianRefuelPhase": {
+      "beforeMs": 1026.24,
+      "afterMs": 994.4,
+      "reductionPct": 3.1
+    },
+    "medianFuelledTick": {
+      "beforeMs": 1853.18,
+      "afterMs": 1804.01,
+      "reductionPct": 2.65
+    },
+    "maxImmediateChannelKw": 0.0,
+    "maxImmediateChannelPeakBundleKw": 0.0,
+    "maxImmediateZonePp": 0.0,
+    "maxEndChannelKw": 0.0,
+    "maxEndZonePp": 0.0,
+    "maxEndPeakBundleKw": 0.0,
+    "maxXeDifferencePctOfPeak": 0.0,
+    "maxIodineDifferencePctOfPeak": 0.0,
+    "maxScoreDifference": 0.0,
+    "maxLastMoveDifference": 0.0
+  },
+  "coarse": {
+    "channels": 380,
+    "bundlePositions": 4560,
+    "seeds": [
+      1001,
+      1002,
+      1003
+    ],
+    "ticks": 30,
+    "fuelledTicks": 18,
+    "terminalOutcomesMatch": true,
+    "terminalCount": 0,
+    "medianRefuelPhase": {
+      "beforeMs": 1049.87,
+      "afterMs": 324.33,
+      "reductionPct": 69.11
+    },
+    "medianFuelledTick": {
+      "beforeMs": 2026.74,
+      "afterMs": 1462.36,
+      "reductionPct": 27.85
+    },
+    "maxImmediateChannelKw": 50.914991171730684,
+    "maxImmediateChannelPeakBundleKw": 3.829996972433175,
+    "maxImmediateZonePp": 4.686882757495747,
+    "maxEndChannelKw": 34.89787281156611,
+    "maxEndZonePp": 5.8402398879559225,
+    "maxEndPeakBundleKw": 1.1088020449623,
+    "maxXeDifferencePctOfPeak": 0.6016692950332095,
+    "maxIodineDifferencePctOfPeak": 1.154622766472669,
+    "maxScoreDifference": 0.054197731233941226,
+    "maxLastMoveDifference": 0.027442413600006876
+  },
+  "refined": {
+    "channels": 380,
+    "bundlePositions": 4560,
+    "seeds": [
+      1001,
+      1002,
+      1003
+    ],
+    "ticks": 30,
+    "fuelledTicks": 18,
+    "terminalOutcomesMatch": true,
+    "terminalCount": 0,
+    "medianRefuelPhase": {
+      "beforeMs": 4294.51,
+      "afterMs": 1203.16,
+      "reductionPct": 71.98
+    },
+    "medianFuelledTick": {
+      "beforeMs": 8474.66,
+      "afterMs": 4975.5,
+      "reductionPct": 41.29
+    },
+    "maxImmediateChannelKw": 54.268919685726054,
+    "maxImmediateChannelPeakBundleKw": 4.152037020956981,
+    "maxImmediateZonePp": 5.529158808907031,
+    "maxEndChannelKw": 31.18988521671761,
+    "maxEndZonePp": 4.953168547489762,
+    "maxEndPeakBundleKw": 1.0923477488959907,
+    "maxXeDifferencePctOfPeak": 0.6034930411172094,
+    "maxIodineDifferencePctOfPeak": 1.1821632265530302,
+    "maxScoreDifference": 3.030064607951175,
+    "maxLastMoveDifference": 0.03277092074684518
+  }
+}

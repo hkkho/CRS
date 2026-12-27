@@ -26,8 +26,8 @@ try {
   await page.screenshot({ path: 'artifacts/demo/ready.png', fullPage: true });
   await page.locator('[data-game-start]').click();
   await page.locator('.reactor-demo .arcade-map [data-channel="210"]').waitFor(waitOptions);
-  const slow = page.getByRole('button', { name: '0.5× speed (10 seconds per half-day)' });
-  const fast = page.getByRole('button', { name: '1.5× speed (5 seconds per half-day)' });
+  const slow = page.getByRole('button', { name: '0.5× speed (16 seconds per 3 hours)' });
+  const fast = page.getByRole('button', { name: '2× speed (8 seconds per 6 hours)' });
   await slow.click();
   if (await slow.getAttribute('aria-pressed') !== 'true') throw new Error('Slow speed was not selected');
   await slow.click();
@@ -35,7 +35,7 @@ try {
   await fast.click();
   if (await fast.getAttribute('aria-pressed') !== 'true') throw new Error('Fast speed was not selected');
   console.log('Time based core ready.');
-  for (const mode of ['bundle-power', 'ripple', 'burnup', 'inlet-zones', 'power']) {
+  for (const mode of ['bundle-power', 'ripple', 'burnup', 'inlet-zones', 'power-change', 'xenon', 'power']) {
     const tab = page.locator(`[role=tab][data-map-tab="${mode}"]`);
     await tab.click();
     if (await tab.getAttribute('aria-selected') !== 'true' ||
@@ -56,7 +56,8 @@ try {
       }
       await channel.click();
       await page.getByRole("tablist", { name: "Live trends" }).getByRole("tab", { name: "Zone fills" }).click();
-      if (!(await page.locator('[data-selected-zone]').innerText()).includes('Inlet End B · Z14') ||
+      if (!(await page.locator('[data-map-reading]').innerText()).includes('Inlet End B · Z14') ||
+          await page.locator('[data-zone][data-linked]').count() !== 2 ||
           await page.locator('[data-trend-end-a]').innerText() !== 'End A · Z7' ||
           await page.locator('[data-trend-end-b]').innerText() !== 'End B · Z14' ||
           await page.locator('[data-chart=zones] .trend-line').count() !== 3) {
@@ -88,8 +89,8 @@ try {
     throw new Error('Channel controls and fuel orders should sit together to the left of the core');
   // Queue several channels early in playback, while its successor is solving or buffered.
   await page.waitForFunction(() => {
-    const clock = document.querySelector('.demo-clock');
-    return clock?.value > .05 && clock.value < .3;
+    const day = 1000 - Number(document.querySelector('.dial-progress')?.getAttribute('stroke-dashoffset'));
+    return day % 125 > 6 && day % 125 < 38;
   }, undefined, waitOptions);
   const initialDay = Number(await page.locator('.reactor-demo').getAttribute('data-days'));
   const start = Date.now();
@@ -98,9 +99,9 @@ try {
   if (await page.locator('.reactor-demo [data-planned=true]').count() !== 2) throw new Error('Both queued outlines must remain visible');
   const queuedStyle = await page.locator('.reactor-demo [data-channel="210"]').evaluate(cell => ({ ring: getComputedStyle(cell).boxShadow, dot: getComputedStyle(cell, '::after').display }));
   if (!queuedStyle.ring.includes('inset') || !queuedStyle.ring.includes('3px') || queuedStyle.dot !== 'none') throw new Error('Queued channel is missing its full inset outline');
-  await page.screenshot({ path: 'artifacts/demo/queued-batch.png', fullPage: true });
-  if (!(await page.locator('[data-fuel-eta]').innerText()).includes('simulated hours')) throw new Error('Queue ETA missing');
-  const fuelReadings = [];
+  await page.screenshot({ path: 'artifacts/demo/queued-orders.png', fullPage: true });
+  if (!/in [\d.]+ h/.test(await page.locator('[data-fuel-eta]').innerText())) throw new Error('Queue ETA missing');
+
   // Selection remains interactive while a shared solver operation is in flight.
   await page.locator('.reactor-demo .arcade-map [data-channel="211"]').click();
   if (await page.locator('.reactor-demo [data-channel="211"]').getAttribute('aria-pressed') !== 'true') throw new Error('Map blocked during fuel solve');
@@ -110,30 +111,33 @@ try {
   // Startup and the first shared solve may exceed a playback interval on non-AOT builds.
   await page.locator('.reactor-demo .arcade-map [data-channel="210"]').click();
   await page.waitForFunction(() => {
-    const progress = document.querySelector('.demo-clock');
-    return progress && progress.value > .05 && progress.value < .6;
+    const day = 1000 - Number(document.querySelector('.dial-progress')?.getAttribute('stroke-dashoffset'));
+    return day % 125 > 6 && day % 125 < 75;
   }, undefined, waitOptions);
   const powerFrames = new Set();
   for (let i = 0; i < 30; i++) {
     powerFrames.add(await page.locator('.demo-hud [data-power]').innerText());
-    fuelReadings.push(Number(await page.locator('.reactor-demo').getAttribute('data-fuel-consumed')));
     await page.waitForTimeout(150);
   }
   if (powerFrames.size < 3) throw new Error('Power display did not interpolate intermediate readings');
+  const deliveries = [];
+  for (const bundles of [8, 16]) {
+    const delivered = page.locator(`.reactor-demo[data-fuel-consumed="${bundles}"]`);
+    deliveries.push(Number(await delivered.getAttribute('data-time-seconds', waitOptions)));
+  }
   if (Number(await page.locator('.demo-trends').getAttribute('data-samples')) < 3) throw new Error('Live plots did not accumulate displayed history');
-  await page.waitForFunction(() => Number(document.querySelector('.reactor-demo')?.getAttribute('data-fuel-consumed')) > 0, undefined, waitOptions);
-  fuelReadings.push(Number(await page.locator('.reactor-demo').getAttribute('data-fuel-consumed')));
-  if (fuelReadings.some(value => value !== 0 && value !== 16)) throw new Error(`Fuel batch was split across displayed steps: ${fuelReadings}`);
-  if (fuelReadings.at(-1) !== 16) throw new Error('Both channels were not fuelled together');
+  if (deliveries[1] - deliveries[0] !== 21_600) throw new Error(`Expected consecutive six-hour deliveries: ${deliveries}`);
   if (!/Burnup [+-][0-9.]+ .* Zones \+[0-9.]+ pts/.test(await page.locator('[data-fuel-receipt]').innerText())) throw new Error('Fuel receipt score components missing');
   await page.locator('[data-fuel-zone-response] summary').click();
-  if (!/Z14 [\d.]+% → [\d.]+% → [\d.]+%/.test(await page.locator('[data-fuel-zone-values]').innerText())) throw new Error('Fuel receipt zone response missing');
-  if (await page.locator('.reactor-demo [data-planned=true]').count()) throw new Error('Delivered batch retained queue outlines');
+  const fills = page.locator('[data-fuel-zone-values] tr').first();
+  if (!/^Z[0-9]+$/.test(await fills.locator('th').innerText()) || await fills.locator('td').count() !== 3 ||
+      !(await fills.locator('td').allInnerTexts()).every(value => /^[\d.]+%$/.test(value))) throw new Error('Fuel receipt zone response missing');
+  if (await page.locator('.reactor-demo [data-planned=true]').count()) throw new Error('Delivered orders retained queue outlines');
   await page.getByRole('tab', { name: 'Fuelling history', exact: true }).click();
   if (!await page.locator('#demo-history-panel').isVisible() || await page.locator('#demo-map-panel').isVisible()) throw new Error('History tab did not replace map');
-  const fuelledRows = page.locator('[data-fuel-history] tr').filter({ hasText: /Day / });
+  const fuelledRows = page.locator('[data-fuel-history] li').filter({ hasText: /Day / });
   if (await fuelledRows.count() !== 2) throw new Error('History did not retain both fuelled channels');
-  if ((await fuelledRows.first().locator('td').last().innerText()) === '—') throw new Error('History score missing');
+  if (!/pts/.test(await fuelledRows.first().locator('strong').innerText())) throw new Error('History score missing');
   await page.screenshot({ path: 'artifacts/demo/fuel-history.png', fullPage: true });
   await page.locator('[data-map-tab=power]').click();
   const fuelMs = Date.now() - start;
@@ -204,7 +208,7 @@ try {
   await page.locator('.reactor-demo [data-action=leave]').click();
   if (!await page.locator('.reactor-launcher').isVisible()) throw new Error('Return to launcher failed');
   if (errors.length) throw new Error(errors.join('\n'));
-  console.log(JSON.stringify({ result: 'Demo Pages-path smoke passed', fuelMs, firstDayMs: dayMs, dayIntervalMs, distinctPowerFrames: powerFrames.size, zones: 14, batchedChannels: 2, queueOutline: true, viewports: [1440, 768, 390, 320], keyboard: true, pause: true, retry: true }));
+  console.log(JSON.stringify({ result: 'Demo Pages-path smoke passed', fuelMs, firstDayMs: dayMs, dayIntervalMs, distinctPowerFrames: powerFrames.size, zones: 14, deliveries, queueOutline: true, viewports: [1440, 768, 390, 320], keyboard: true, pause: true, retry: true }));
 } catch (error) {
   await mkdir('artifacts/demo', { recursive: true });
   await page.screenshot({ path: 'artifacts/demo/failure.png', fullPage: true });

@@ -1,3 +1,5 @@
+import { CUSTOM_PHYSICS_PACK_PREFIX } from "./customPhysics";
+
 export const DAILY_INTEGRATION_ID = "practice-daily-one-step-reference-zones-v2" as const;
 export const DEMO_INTEGRATION_ID = "practice-demo-batch-refuelling-v1" as const;
 export const PROTOCOL_VERSION = "candu-playtest-v2" as const;
@@ -12,7 +14,12 @@ export const BASE_CLOCK_WALL_SECONDS_PER_SIMULATION_HOUR = 2 as const;
 export type ProtocolSource = "wasm" | "synthetic-fixture";
 export type BridgeAvailability = ProtocolSource | "loading" | "unavailable";
 export type BridgeModeId = "play";
-export type PacingMode = "daily-turn" | "real-time" | "demo";
+export const THREE_HOUR_INTEGRATION_ID = "practice-demo-single-3h-v1" as const;
+export type DemoPacing = "demo" | "demo-3h";
+export type PacingMode = "daily-turn" | "real-time" | DemoPacing;
+export function isDemoPacing(mode: unknown): mode is DemoPacing {
+  return mode === "demo" || mode === "demo-3h";
+}
 export type PlaybackModeId = "pause" | "1x" | "10x" | "60x";
 export type RefuellingDirection = "toward-end-a" | "toward-end-b";
 export type CoreBoundaryFace = "north" | "east" | "south" | "west" | "end-a" | "end-b";
@@ -297,7 +304,7 @@ export interface CanduCoreSnapshot {
   liquidZoneTubes?: CanduLiquidZoneTubeSnapshot[];
   /** Absent in older bridges; an empty list explicitly means no inserted adjusters. */
   adjusters?: CanduAdjusterSnapshot[];
-  channelCount: typeof CORE_CHANNEL_COUNT;
+  channelCount: number;
   bundlePositionCount: typeof CORE_BUNDLE_POSITION_COUNT;
   gridWidth: typeof CORE_GRID_WIDTH;
   gridHeight: typeof CORE_GRID_HEIGHT;
@@ -360,6 +367,11 @@ export interface DailyTurnResult {
   requestedChannels: number[]; executedChannels: number[]; unexecutedChannels: number[];
   movements: FuelMovement[]; fuelUsed: number; usefulBundlesDischarged: number;
   refuellingZoneFills?: { before: number[]; after: number[]; end: number[] };
+  /** Watts in canonical channel index order at the start, after fuelling and at the endpoint. */
+  refuellingPower?: {
+    beforeWatts: number[]; afterWatts: number[]; endWatts: number[];
+    beforePeakBundleWatts: number[]; afterPeakBundleWatts: number[]; endPeakBundleWatts: number[];
+  };
   scoreDelta: number; thermalEnergyMwh: number; electricalEnergyMwhEstimate: number;
   averageLzcFillFraction: number; axialTiltFraction: number; endReason: string;
 }
@@ -485,7 +497,7 @@ export interface RefuelRequest {
 }
 
 export type CanduCommand =
-  | { type: "commit-day"; expectedCompletedDays: number; channelIndices: number[] }
+  | { type: "commit-day"; expectedCompletedDays: number; channelIndices: number[]; stepHours?: 3 | 6 }
   | { type: "advance"; wallMilliseconds: number }
   | { type: "step"; simulationSeconds: number }
   | { type: "set-playback-mode"; modeId: PlaybackModeId }
@@ -741,8 +753,8 @@ function isRefuellingShiftCount(value: unknown): value is 0 | 4 | 8 {
   return value === 0 || value === 4 || value === 8;
 }
 
-function isChannelIndex(value: unknown): value is number {
-  return isNonNegativeInteger(value) && value < CORE_CHANNEL_COUNT;
+function isChannelIndex(value: unknown, channelCount: number = CORE_CHANNEL_COUNT): value is number {
+  return isNonNegativeInteger(value) && value < channelCount;
 }
 
 function isCanduXenonChannelSnapshot(
@@ -759,7 +771,7 @@ function isCanduXenonChannelSnapshot(
     "maxDynamicAbsorptionGroup1PerM",
     "meanDynamicAbsorptionGroup2PerM",
     "maxDynamicAbsorptionGroup2PerM",
-  ]) || !isChannelIndex(value.channelIndex) ||
+  ]) || !isChannelIndex(value.channelIndex, CORE_GRID_WIDTH * CORE_GRID_HEIGHT) ||
       (expectedChannelIndex !== undefined && value.channelIndex !== expectedChannelIndex)) {
     return false;
   }
@@ -864,31 +876,32 @@ function isCanduCoreSnapshot(value: unknown): value is CanduCoreSnapshot {
     "gridWidth",
     "gridHeight",
     "channels",
-  ]) || value.channelCount !== CORE_CHANNEL_COUNT ||
+  ]) || !isNonNegativeInteger(value.channelCount) || value.channelCount < 1 || value.channelCount > CORE_GRID_WIDTH * CORE_GRID_HEIGHT ||
       value.bundlePositionCount !== CORE_BUNDLE_POSITION_COUNT ||
       value.gridWidth !== CORE_GRID_WIDTH || value.gridHeight !== CORE_GRID_HEIGHT ||
-      !Array.isArray(value.channels) || value.channels.length !== CORE_CHANNEL_COUNT) {
+      !Array.isArray(value.channels) || value.channels.length !== value.channelCount) {
     return false;
   }
 
+  const count = value.channelCount;
   return (value.liquidZoneTubes === undefined || Array.isArray(value.liquidZoneTubes) &&
     value.liquidZoneTubes.every(t => isRecord(t) && isNonNegativeInteger(t.zoneId) && t.zoneId < 14 &&
-      isCanduAdjusterSnapshot({ ...t, id: t.zoneId + 1 })) &&
+      isCanduAdjusterSnapshot({ ...t, id: t.zoneId + 1 }, count)) &&
     new Set(value.liquidZoneTubes.map(t => t.zoneId)).size === value.liquidZoneTubes.length) &&
     (value.adjusters === undefined || Array.isArray(value.adjusters) &&
-    value.adjusters.every(isCanduAdjusterSnapshot) &&
+    value.adjusters.every(a => isCanduAdjusterSnapshot(a, count)) &&
     new Set(value.adjusters.map(rod => rod.id)).size === value.adjusters.length) &&
     value.channels.every((channel, channelIndex) =>
     isCanduChannelSnapshot(channel, channelIndex));
 }
 
-function isCanduAdjusterSnapshot(value: unknown): value is CanduAdjusterSnapshot {
+function isCanduAdjusterSnapshot(value: unknown, channelCount: number): value is CanduAdjusterSnapshot {
   return isRecord(value) && isNonNegativeInteger(value.id) && value.id > 0 &&
     isFiniteNumber(value.gridColumn) && value.gridColumn >= -0.5 && value.gridColumn <= 21.5 &&
     isFiniteNumber(value.gridRowStart) && isFiniteNumber(value.gridRowEnd) &&
     value.gridRowStart >= -0.5 && value.gridRowEnd <= 21.5 && value.gridRowStart < value.gridRowEnd &&
     isFiniteNumber(value.axialPosition) && value.axialPosition >= -0.5 && value.axialPosition <= 11.5 &&
-    Array.isArray(value.affectedChannels) && value.affectedChannels.length > 0 && value.affectedChannels.every(isChannelIndex) &&
+    Array.isArray(value.affectedChannels) && value.affectedChannels.length > 0 && value.affectedChannels.every(i => isChannelIndex(i, channelCount)) &&
     new Set(value.affectedChannels).size === value.affectedChannels.length &&
     Array.isArray(value.bundlePositions) && value.bundlePositions.length > 0 &&
     value.bundlePositions.every(p => isNonNegativeInteger(p) && p < 12) &&
@@ -985,7 +998,7 @@ function isCanduPhysicsSnapshot(value: unknown): value is CanduPhysicsSnapshot {
       isFiniteNumber(value.adjointTransposeResidualRelativeInfinity));
 }
 
-function isCanduXenonSnapshot(value: unknown): value is CanduXenonSnapshot {
+function isCanduXenonSnapshot(value: unknown, channelCount: number): value is CanduXenonSnapshot {
   if (!isRecord(value)) {
     return false;
   }
@@ -1035,13 +1048,13 @@ function isCanduXenonSnapshot(value: unknown): value is CanduXenonSnapshot {
         "meanDynamicAbsorptionGroup2PerM",
         "maxDynamicAbsorptionGroup2PerM",
       ]) || !isInteger(value.selectedChannelIndex) ||
-      (value.selectedChannelIndex !== -1 && !isChannelIndex(value.selectedChannelIndex))) {
+      (value.selectedChannelIndex !== -1 && !isChannelIndex(value.selectedChannelIndex, channelCount))) {
     return false;
   }
 
   const hasInventories = value.nodeI135NumberDensityM3 !== undefined || value.nodeXe135NumberDensityM3 !== undefined;
   if (hasInventories && (![value.nodeI135NumberDensityM3, value.nodeXe135NumberDensityM3].every(inventory =>
-    Array.isArray(inventory) && inventory.length === CORE_CHANNEL_COUNT * CORE_BUNDLE_POSITION_COUNT &&
+    Array.isArray(inventory) && inventory.length === channelCount * CORE_BUNDLE_POSITION_COUNT &&
       inventory.length === value.nodeCount && inventory.every(density => isFiniteNumber(density) && density >= 0)))) return false;
   return value.selectedChannel === null ||
     isCanduXenonChannelSnapshot(value.selectedChannel, value.selectedChannelIndex);
@@ -1237,7 +1250,7 @@ const SNAPSHOT_STATE_FIELDS = [
   "lastEvent",
 ] as const;
 
-function isChannelRipple(value: unknown): boolean {
+function isChannelRipple(value: unknown, channelCount: number): boolean {
   return isRecord(value) && isString(value.referenceId) && value.referenceId.length > 0 &&
     isString(value.dataPackVersion) && /^[0-9a-f]{64}$/.test(value.coefficientBindingDigestHex as string) &&
     isFiniteNumber(value.referenceThermalPowerWatts) && value.referenceThermalPowerWatts > 0 &&
@@ -1247,9 +1260,9 @@ function isChannelRipple(value: unknown): boolean {
     [value.ripplePointsPerHour, value.tiltPointsPerHour].every(rate => rate === undefined || isFiniteNumber(rate) && rate >= 0 && rate <= 0.5) &&
     isFiniteNumber(value.rmsDeviationFraction) && value.rmsDeviationFraction >= 0 &&
     isFiniteNumber(value.pointsPerHour) && value.pointsPerHour >= 0 && value.pointsPerHour <= 1 &&
-    Array.isArray(value.referenceChannelPowerWatts) && value.referenceChannelPowerWatts.length === CORE_CHANNEL_COUNT &&
+    Array.isArray(value.referenceChannelPowerWatts) && value.referenceChannelPowerWatts.length === channelCount &&
     value.referenceChannelPowerWatts.every(p => isFiniteNumber(p) && p > 0) &&
-    Array.isArray(value.channelRippleFractions) && value.channelRippleFractions.length === CORE_CHANNEL_COUNT &&
+    Array.isArray(value.channelRippleFractions) && value.channelRippleFractions.length === channelCount &&
     value.channelRippleFractions.every(p => isFiniteNumber(p) && p >= 0);
 }
 
@@ -1266,18 +1279,26 @@ function isRefuellingPlan(value: unknown): boolean {
     ["insertedPositions", "dischargedPositions", "retainedFromPositions", "retainedToPositions"].every(key =>
       Array.isArray(value[key]) && (value[key] as unknown[]).every(p => isNonNegativeInteger(p) && (p as number) < 12));
 }
-function isFuelMovement(value: unknown): boolean {
+function isFuelMovement(value: unknown, channelCount: number): boolean {
   return isRecord(value) && isNonNegativeInteger(value.operationId) && isNonNegativeInteger(value.channelIndex) &&
-    (value.channelIndex as number) < CORE_CHANNEL_COUNT && isRefuellingPlan(value.plan) && isRefuellingScore(value.score) &&
+    (value.channelIndex as number) < channelCount && isRefuellingPlan(value.plan) && isRefuellingScore(value.score) &&
     Array.isArray(value.bundles) && value.bundles.every(b => isRecord(b) && isString(b.bundleId) &&
       isFiniteNumber(b.burnupMwdPerKg) && b.burnupMwdPerKg >= 0 &&
       ["beforePosition", "afterPosition"].every(k => b[k] == null || isNonNegativeInteger(b[k]) && (b[k] as number) < 12));
 }
 
-function isDailyTurnResult(value: unknown): boolean {
-  const indices = (v: unknown) => Array.isArray(v) && v.length <= CORE_CHANNEL_COUNT && v.every(isChannelIndex) && new Set(v).size === v.length;
+function isChannelPowerList(value: unknown, channelCount: number): boolean {
+  if (!Array.isArray(value) || value.length !== channelCount) return false;
+  for (const watts of value) {
+    if (!isFiniteNumber(watts) || watts < 0) return false;
+  }
+  return true;
+}
+
+function isDailyTurnResult(value: unknown, channelCount: number): boolean {
+  const indices = (v: unknown) => Array.isArray(v) && v.length <= channelCount && v.every(i => isChannelIndex(i, channelCount)) && new Set(v).size === v.length;
   if (!isRecord(value) || !["requestedChannels", "executedChannels", "unexecutedChannels"].every(k => indices(value[k])) ||
-      !Array.isArray(value.movements) || !value.movements.every(isFuelMovement) || !isString(value.endReason) ||
+      !Array.isArray(value.movements) || !value.movements.every(m => isFuelMovement(m, channelCount)) || !isString(value.endReason) ||
       !hasFiniteNumberFields(value, ["startSimulationTimeSeconds", "endSimulationTimeSeconds", "scoreDelta", "thermalEnergyMwh", "electricalEnergyMwhEstimate", "averageLzcFillFraction", "axialTiltFraction"]) ||
       !isNonNegativeInteger(value.fuelUsed) || !isNonNegativeInteger(value.usefulBundlesDischarged)) return false;
   const fills = value.refuellingZoneFills;
@@ -1285,6 +1306,10 @@ function isDailyTurnResult(value: unknown): boolean {
     list.every(fill => isFiniteNumber(fill) && fill >= 0 && fill <= 1);
   if (fills !== undefined && (!isRecord(fills) || value.fuelUsed === 0 ||
       ![fills.before, fills.after, fills.end].every(isZoneFillList))) return false;
+  const power = value.refuellingPower;
+  if (power !== undefined && (!isRecord(power) || value.fuelUsed === 0 ||
+      ![power.beforeWatts, power.afterWatts, power.endWatts, power.beforePeakBundleWatts,
+        power.afterPeakBundleWatts, power.endPeakBundleWatts].every(list => isChannelPowerList(list, channelCount)))) return false;
   const requested = value.requestedChannels as number[], executed = value.executedChannels as number[], skipped = value.unexecutedChannels as number[];
   return (value.startSimulationTimeSeconds as number) >= 0 && (value.endSimulationTimeSeconds as number) >= (value.startSimulationTimeSeconds as number) &&
     (value.endSimulationTimeSeconds as number) - (value.startSimulationTimeSeconds as number) <= 86400 &&
@@ -1318,12 +1343,12 @@ function isShiftProgress(value: unknown): value is ShiftProgress {
     ["in-progress", "success", "missed", "ended"].includes(value.outcome as string) && isBoolean(value.rewardEarned);
 }
 
-function hasValidSnapshotStateFields(value: Record<string, unknown>): boolean {
+function hasValidSnapshotStateFields(value: Record<string, unknown>, channelCount: number): boolean {
   return hasOwnProperties(value, SNAPSHOT_STATE_FIELDS) &&
-    (value.pacingMode === undefined || ["daily-turn", "real-time", "demo"].includes(value.pacingMode as string)) &&
+    (value.pacingMode === undefined || ["daily-turn", "real-time", "demo", "demo-3h"].includes(value.pacingMode as string)) &&
     (value.completedDays === undefined || isNonNegativeInteger(value.completedDays)) &&
-    (value.lastDayResult == null || isDailyTurnResult(value.lastDayResult)) &&
-    (!["daily-turn", "demo"].includes(value.pacingMode as string) || value.isPaused === true && isNonNegativeInteger(value.completedDays)) &&
+    (value.lastDayResult == null || isDailyTurnResult(value.lastDayResult, channelCount)) &&
+    (!["daily-turn", "demo", "demo-3h"].includes(value.pacingMode as string) || value.isPaused === true && isNonNegativeInteger(value.completedDays)) &&
     hasStringFields(value, ["scenarioId", "dataPackId"]) &&
     hasFiniteNumberFields(value, [
       "simulationTimeSeconds",
@@ -1339,9 +1364,9 @@ function hasValidSnapshotStateFields(value: Record<string, unknown>): boolean {
     (!hasOwn(value, "shift") || isShiftProgress(value.shift)) &&
     (!hasOwn(value, "provenance") || isRunProvenance(value.provenance)) &&
     (!hasOwn(value, "refuellingPlans") || Array.isArray(value.refuellingPlans) && value.refuellingPlans.every(isRefuellingPlan)) &&
-    (!hasOwn(value, "lastFuelMovement") || value.lastFuelMovement === null || isFuelMovement(value.lastFuelMovement)) &&
+    (!hasOwn(value, "lastFuelMovement") || value.lastFuelMovement === null || isFuelMovement(value.lastFuelMovement, channelCount)) &&
     (!hasOwn(value, "scorePolicyId") || isString(value.scorePolicyId) && value.scorePolicyId.length > 0) &&
-    (!hasOwn(value, "ripple") || isChannelRipple(value.ripple)) &&
+    (!hasOwn(value, "ripple") || isChannelRipple(value.ripple, channelCount)) &&
     (!hasOwn(value, "lastRefuellingScore") || value.lastRefuellingScore === null ||
       isRefuellingScore(value.lastRefuellingScore)) &&
     isBoolean(value.isPaused) && isPlaybackModeId(value.playbackModeId) &&
@@ -1352,33 +1377,34 @@ function hasValidSnapshotStateFields(value: Record<string, unknown>): boolean {
     ["lastDischargedMaximumBurnupMwdPerKg", "maximumDischargedBurnupMwdPerKg"].every(key =>
       !hasOwn(value, key) || value[key] === null || isFiniteNumber(value[key]) && value[key] >= 0) &&
     isInteger(value.lastRefuelledChannel) &&
-    value.lastRefuelledChannel >= -1 && value.lastRefuelledChannel < CORE_CHANNEL_COUNT &&
+    value.lastRefuelledChannel >= -1 && value.lastRefuelledChannel < channelCount &&
     (value.lastRefuellingDirectionId === null ||
       isRefuellingDirection(value.lastRefuellingDirectionId)) &&
     isRefuellingShiftCount(value.lastRefuellingShiftCount) &&
     (value.lastEvent === null || isCanduEvent(value.lastEvent));
 }
 
-function isRefuelRequest(value: unknown): value is RefuelRequest {
+function isRefuelRequest(value: unknown, channelCount: number): value is RefuelRequest {
   return isRecord(value) && hasOwnProperties(value, [
     "channelIndex",
     "directionId",
     "shiftCount",
     "fuelTypeId",
-  ]) && isChannelIndex(value.channelIndex) &&
+  ]) && isChannelIndex(value.channelIndex, channelCount) &&
     isRefuellingDirection(value.directionId) &&
     (value.shiftCount === 4 || value.shiftCount === 8) &&
     isString(value.fuelTypeId);
 }
 
-function isCanduCommand(value: unknown): value is CanduCommand {
+function isCanduCommand(value: unknown, channelCount: number): value is CanduCommand {
   if (!isRecord(value) || !hasOwn(value, "type") || !isString(value.type)) {
     return false;
   }
 
   switch (value.type) {
     case "commit-day":
-      return isNonNegativeInteger(value.expectedCompletedDays) && Array.isArray(value.channelIndices) && value.channelIndices.length <= CORE_CHANNEL_COUNT && value.channelIndices.every(isChannelIndex);
+      return (value.stepHours === undefined || value.stepHours === 3 || value.stepHours === 6) &&
+        isNonNegativeInteger(value.expectedCompletedDays) && Array.isArray(value.channelIndices) && value.channelIndices.length <= channelCount && value.channelIndices.every(i => isChannelIndex(i, channelCount));
     case "advance":
       return hasOwn(value, "wallMilliseconds") && isFiniteNumber(value.wallMilliseconds);
     case "step":
@@ -1391,11 +1417,11 @@ function isCanduCommand(value: unknown): value is CanduCommand {
     case "reset":
       return (value.seed === undefined || (isNonNegativeInteger(value.seed) && value.seed <= 4294967295)) &&
         (value.shiftId === undefined || isShiftId(value.shiftId)) &&
-        (value.pacingMode === undefined || ["daily-turn", "real-time", "demo"].includes(value.pacingMode as string));
+        (value.pacingMode === undefined || ["daily-turn", "real-time", "demo", "demo-3h"].includes(value.pacingMode as string));
     case "queue-power-target":
       return hasOwn(value, "targetFraction") && isFiniteNumber(value.targetFraction);
     case "commit-refuel":
-      return hasOwn(value, "request") && isRefuelRequest(value.request);
+      return hasOwn(value, "request") && isRefuelRequest(value.request, channelCount);
     case "configure-cell":
       return hasOwnProperties(value, [
         "channelIndex",
@@ -1420,7 +1446,7 @@ function isProtocolDiagnostic(value: unknown): boolean {
     isDiagnosticLevel(value.level) && isString(value.code) && isString(value.message);
 }
 
-function isProtocolResponseEnvelope(value: unknown): value is Record<string, unknown> {
+function isProtocolResponseEnvelope(value: unknown, channelCount: number): value is Record<string, unknown> {
   if (!isRecord(value) || !hasOwnProperties(value, [
     "protocol",
     "accepted",
@@ -1429,7 +1455,7 @@ function isProtocolResponseEnvelope(value: unknown): value is Record<string, unk
     "message",
     "diagnostics",
   ]) || value.protocol !== PROTOCOL_VERSION || !isBoolean(value.accepted) ||
-      !isInteger(value.sequence) || !isCanduCommand(value.command) ||
+      !isInteger(value.sequence) || !isCanduCommand(value.command, channelCount) ||
       !isString(value.message) || !Array.isArray(value.diagnostics) ||
       !value.diagnostics.every(isProtocolDiagnostic)) {
     return false;
@@ -1466,13 +1492,29 @@ function normalizeInitialSnapshot(value: unknown): unknown {
   return { ...value, lastRefuellingDirectionId: null };
 }
 
-function isCanduSnapshotPatch(value: unknown): value is CanduSnapshotPatch {
-  return isRecord(value) && hasValidSnapshotStateFields(value) &&
-    isCanduPhysicsSnapshot(value.physics) && isCanduXenonSnapshot(value.xenon) &&
+function isCanduSnapshotPatch(value: unknown, channelCount: number): value is CanduSnapshotPatch {
+  return isRecord(value) && hasValidSnapshotStateFields(value, channelCount) &&
+    isCanduPhysicsSnapshot(value.physics) && isCanduXenonSnapshot(value.xenon, channelCount) &&
     isCanduRrsSnapshot(value.rrs) && isCanduDiagnostics(value.diagnostics);
 }
 
 export function isProtocolSnapshot(value: unknown): value is CanduSnapshot {
+  if (!isRecord(value) || !isCanduCoreSnapshot(value.core)) return false;
+  const channelCount = value.core.channelCount;
+  if (channelCount !== CORE_CHANNEL_COUNT &&
+      (!isDemoPacing(value.pacingMode) || typeof value.dataPackId !== "string" ||
+       !value.dataPackId.startsWith(CUSTOM_PHYSICS_PACK_PREFIX))) return false;
+  if (typeof value.dataPackId === "string" && value.dataPackId.startsWith(CUSTOM_PHYSICS_PACK_PREFIX)) {
+    if (!isRecord(value.xenon) || !isRecord(value.rrs) ||
+        value.xenon.nodeCount !== channelCount * CORE_BUNDLE_POSITION_COUNT ||
+        value.rrs.nodeCount !== channelCount * CORE_BUNDLE_POSITION_COUNT) return false;
+    let last = -1;
+    for (const channel of value.core.channels) {
+      const index = channel.gridRow * CORE_GRID_WIDTH + channel.gridColumn;
+      if (index <= last) return false;
+      last = index;
+    }
+  }
   if (!isRecord(value) || !hasOwnProperties(value, [
     "protocol",
     "source",
@@ -1480,10 +1522,10 @@ export function isProtocolSnapshot(value: unknown): value is CanduSnapshot {
     "core",
     ...SNAPSHOT_STATE_FIELDS,
   ]) || value.protocol !== PROTOCOL_VERSION || !isProtocolSource(value.source) ||
-      !isNonNegativeInteger(value.sequence) || !hasValidSnapshotStateFields(value) ||
-      !isCanduPhysicsSnapshot(value.physics) || !isCanduXenonSnapshot(value.xenon) ||
+      !isNonNegativeInteger(value.sequence) || !hasValidSnapshotStateFields(value, channelCount) ||
+      !isCanduPhysicsSnapshot(value.physics) || !isCanduXenonSnapshot(value.xenon, channelCount) ||
       !isCanduRrsSnapshot(value.rrs) || !isCanduDiagnostics(value.diagnostics) ||
-      !isCanduCoreSnapshot(value.core) || hasOwn(value, "lab")) {
+      hasOwn(value, "lab")) {
     return false;
   }
 
@@ -1516,7 +1558,7 @@ function parseProtocolResponseWithBase(
   const value = normalizeInitializeResponse(
     unwrapPayload(parseJson(raw), "response"),
   );
-  if (!isProtocolResponseEnvelope(value)) {
+  if (!isProtocolResponseEnvelope(value, previousSnapshot?.core.channelCount ?? CORE_CHANNEL_COUNT)) {
     throw new Error("candu-playtest-v2 response envelope is malformed.");
   }
 
@@ -1542,7 +1584,7 @@ function parseProtocolResponseWithBase(
     }
 
     const patch = value.snapshotPatch;
-    if (!isCanduSnapshotPatch(patch)) {
+    if (!isCanduSnapshotPatch(patch, previousSnapshot.core.channelCount)) {
       throw new Error("candu-playtest-v2 compact response is missing snapshotPatch.");
     }
 
@@ -1577,13 +1619,13 @@ export function parseProtocolResponseWithSnapshot(
 }
 
 function applyDemoReadings(base: CanduCoreSnapshot, value: unknown): CanduCoreSnapshot {
-  const nodeCount = CORE_CHANNEL_COUNT * CORE_BUNDLE_POSITION_COUNT;
+  const nodeCount = base.channelCount * CORE_BUNDLE_POSITION_COUNT;
   const invalid = () => new Error("candu-playtest-v2 demo readings are malformed.");
   const column = <T>(input: unknown, validate: (item: unknown) => item is T): T[] => {
     if (!Array.isArray(input) || input.length !== nodeCount || !input.every(validate)) throw invalid();
     return input;
   };
-  if (!isRecord(value) || !Array.isArray(value.channels) || value.channels.length !== CORE_CHANNEL_COUNT ||
+  if (!isRecord(value) || !Array.isArray(value.channels) || value.channels.length !== base.channelCount ||
       !Array.isArray(value.bundleIdentities) || value.bundleIdentities.length > nodeCount) throw invalid();
   const burnup = column(value.bundleBurnupMwdPerKg, isFiniteNumber);
   const watts = column(value.bundlePowerWatts, isFiniteNumber);
@@ -1631,7 +1673,7 @@ export function materializeCompactSnapshot(
   response: Record<string, unknown>,
   patchValue: Record<string, unknown>,
 ): CanduSnapshot {
-  if (!isNonNegativeInteger(response.sequence) || !isCanduSnapshotPatch(patchValue)) {
+  if (!isNonNegativeInteger(response.sequence) || !isCanduSnapshotPatch(patchValue, base.core.channelCount)) {
     throw new Error("candu-playtest-v2 compact snapshot patch is malformed.");
   }
 
@@ -1639,12 +1681,12 @@ export function materializeCompactSnapshot(
   if (response.demoReadings != null) {
     if (response.accepted !== true || !isRecord(response.command) || response.command.type !== "commit-day" ||
         response.coreReplacement != null || response.coreMeasurements != null ||
-        base.pacingMode !== "demo" || patchValue.pacingMode !== "demo")
+        !isDemoPacing(base.pacingMode) || patchValue.pacingMode !== base.pacingMode)
       throw new Error("candu-playtest-v2 demo readings require an unchanged demo session.");
     core = applyDemoReadings(core, response.demoReadings);
   }
   if (hasOwn(response, "coreReplacement")) {
-    if (!isCanduCoreSnapshot(response.coreReplacement)) {
+    if (!isCanduCoreSnapshot(response.coreReplacement) || response.coreReplacement.channelCount !== base.core.channelCount) {
       if (response.coreReplacement !== null) {
         throw new Error("candu-playtest-v2 compact core replacement is malformed.");
       }
@@ -1655,12 +1697,12 @@ export function materializeCompactSnapshot(
 
   if (response.coreMeasurements !== undefined && response.coreMeasurements !== null) {
     const readings = response.coreMeasurements;
-    const count = CORE_CHANNEL_COUNT * CORE_BUNDLE_POSITION_COUNT;
+    const count = core.channelCount * CORE_BUNDLE_POSITION_COUNT;
     if (!isRecord(readings) || !Array.isArray(readings.bundleBurnupMwdPerKg) || readings.bundleBurnupMwdPerKg.length !== count ||
         !readings.bundleBurnupMwdPerKg.every(v => isFiniteNumber(v) && v >= 0) ||
         !Array.isArray(readings.bundleStateVersions) || readings.bundleStateVersions.length !== count || !readings.bundleStateVersions.every(isNonNegativeInteger) ||
         !Array.isArray(readings.bundleIsFresh) || readings.bundleIsFresh.length !== count || !readings.bundleIsFresh.every(isBoolean) ||
-        !Array.isArray(readings.channelAverageBurnupMwdPerKg) || readings.channelAverageBurnupMwdPerKg.length !== CORE_CHANNEL_COUNT || !readings.channelAverageBurnupMwdPerKg.every(v => isFiniteNumber(v) && v >= 0))
+        !Array.isArray(readings.channelAverageBurnupMwdPerKg) || readings.channelAverageBurnupMwdPerKg.length !== core.channelCount || !readings.channelAverageBurnupMwdPerKg.every(v => isFiniteNumber(v) && v >= 0))
       throw new Error("candu-playtest-v2 compact core measurements are malformed.");
     const burnup = readings.bundleBurnupMwdPerKg as number[], versions = readings.bundleStateVersions as number[];
     const fresh = readings.bundleIsFresh as boolean[], averageBurnup = readings.channelAverageBurnupMwdPerKg as number[];

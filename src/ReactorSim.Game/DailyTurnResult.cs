@@ -10,7 +10,7 @@ namespace ReactorSim.Game
         internal DailyTurnResult(double start, GameSessionSnapshot end, IReadOnlyList<uint> requested,
             IReadOnlyList<RefuellingMovement> movements, uint fuelBefore, uint usefulBefore,
             double scoreBefore, double energyBefore, IReadOnlyList<double> beforeFuel,
-            IReadOnlyList<double> afterFuel)
+            IReadOnlyList<double> afterFuel, RefuellingPower? refuellingPower)
         {
             StartSimulationTimeSeconds = start;
             EndSimulationTimeSeconds = end.SimulationTimeSeconds;
@@ -21,6 +21,7 @@ namespace ReactorSim.Game
             FuelUsed = end.Shift.FuelConsumed - fuelBefore;
             if (FuelUsed > 0)
                 RefuellingZoneFills = new RefuellingZoneFills(beforeFuel, afterFuel, end.Rrs.Zones);
+            RefuellingPower = refuellingPower;
             UsefulBundlesDischarged = end.Shift.UsefulBundlesDischarged - usefulBefore;
             ScoreDelta = end.ScoreTotal - scoreBefore;
             ThermalEnergyMwh = end.Shift.ThermalEnergyMwh - energyBefore;
@@ -37,6 +38,7 @@ namespace ReactorSim.Game
         public IReadOnlyList<RefuellingMovement> Movements { get; }
         public uint FuelUsed { get; }
         public RefuellingZoneFills? RefuellingZoneFills { get; }
+        public RefuellingPower? RefuellingPower { get; }
         public uint UsefulBundlesDischarged { get; }
         public double ScoreDelta { get; }
         public double ThermalEnergyMwh { get; }

@@ -1,0 +1,517 @@
+{
+  "notes": "Local Release AOT build with uncommitted device refinement changes. The build SHA identifies the base commit. Other tests were running concurrently. Custom sandbox, 12-hour steps. Exclude the first warmup on each seed.",
+  "fullPitch": {
+    "url": "http://127.0.0.1:4193/CRS/",
+    "pacingMode": "demo",
+    "chromium": "151.0.7922.34",
+    "buildInfo": {
+      "gitCommitSha": "1c108c3ea81d0a61ad574532d8e9971022312b0d",
+      "configuration": "Release",
+      "targetFramework": "net10.0",
+      "runtimeIdentifier": "browser-wasm",
+      "runAotCompilation": true,
+      "enableRuntimeProfiling": false,
+      "wasmEnableSIMD": "default",
+      "researchExperiments": false,
+      "wasmEnableThreads": false,
+      "cpuOperatorPartitions": 1,
+      "omitPrecompressedAssets": true
+    },
+    "customPhysics": {},
+    "verifiedLegacyParity": false,
+    "targets": {
+      "completed": 9,
+      "expected": 9,
+      "allCommandsUnderFiveSeconds": false,
+      "startupRippleBelowGoal": true
+    },
+    "runs": [
+      {
+        "seed": 1001,
+        "dataPackId": "custom-practice-v1-ecc4bc3f05db02c542e3295dddd58071ede94b8c87761458c4ab1ad230230b83",
+        "startup": {
+          "elapsedMs": 9896.80000000447,
+          "maximumRipple": 1.0595571565822235,
+          "effectiveK": 1.0000088484445815,
+          "thermalPowerWatts": 2064000000.0000033,
+          "minimumFill": 0.33999999999999997,
+          "maximumFill": 0.6599999999999999,
+          "controllerReactivity": 8.84836628720975e-06
+        },
+        "samples": [
+          {
+            "channels": [],
+            "warmup": true,
+            "elapsedMs": 1665.6000000014901,
+            "workerMs": 1661.4000000059605,
+            "bytes": 941109,
+            "simulationTimeSeconds": 43200,
+            "stateDigest": "sha256:4069b3db68dba7ddc9c672134b7c2408c861e26e68c46cc03239742c8539f015",
+            "replayDigest": "sha256:f014d6191fe52a727c1652073aa5f119ba9481ab7e626b927d7220ba43870dc9",
+            "endpointK": 1.0000028558147345,
+            "endpointOuterIterations": 77,
+            "endpointResidual": 1.9656072072608904e-05,
+            "endpointCandidateSolves": 3
+          },
+          {
+            "channels": [],
+            "warmup": false,
+            "elapsedMs": 1613.7999999970198,
+            "workerMs": 1610.4000000059605,
+            "bytes": 941428,
+            "simulationTimeSeconds": 86400,
+            "stateDigest": "sha256:f78de9a8df689ee85d489a389633cac8d8ae00cfac76667085d4e89f10ddca30",
+            "replayDigest": "sha256:8989654d02e4a36b7e4e9f8c6e9a3695dbcf26e6b58eae6295e7da399fb7d52b",
+            "endpointK": 1.0000235165124887,
+            "endpointOuterIterations": 62,
+            "endpointResidual": 1.9726924533488416e-05,
+            "endpointCandidateSolves": 3
+          },
+          {
+            "channels": [
+              210
+            ],
+            "warmup": false,
+            "elapsedMs": 3695.60000000149,
+            "workerMs": 3691.89999999851,
+            "bytes": 990212,
+            "simulationTimeSeconds": 129600,
+            "stateDigest": "sha256:caf483817cf973101dbcdb47b5d7b2eb5a6f00101c37cc54cf40686ba6b39d0e",
+            "replayDigest": "sha256:bbfe5c65fe78a1a20425c07d977e32c81b14a24f0dc1e369c0850721cc115e1d",
+            "endpointK": 1.0000070164622636,
+            "endpointOuterIterations": 98,
+            "endpointResidual": 1.9663762768769145e-05,
+            "endpointCandidateSolves": 3
+          },
+          {
+            "channels": [
+              45,
+              324
+            ],
+            "warmup": false,
+            "elapsedMs": 4310.19999999553,
+            "workerMs": 4306.19999999553,
+            "bytes": 994443,
+            "simulationTimeSeconds": 172800,
+            "stateDigest": "sha256:4cd48977e930787ecc5943d8c2425aacf5075daaedb8ee03505b12e880fd4522",
+            "replayDigest": "sha256:d64ba893d652772173f7122cecac6d2471c466d4bf110a185a0c397d02c4f324",
+            "endpointK": 1.0000049986314477,
+            "endpointOuterIterations": 88,
+            "endpointResidual": 1.9828847309740756e-05,
+            "endpointCandidateSolves": 4
+          }
+        ]
+      },
+      {
+        "seed": 1002,
+        "dataPackId": "custom-practice-v1-ecc4bc3f05db02c542e3295dddd58071ede94b8c87761458c4ab1ad230230b83",
+        "startup": {
+          "elapsedMs": 11087.5,
+          "maximumRipple": 1.0458095750568648,
+          "effectiveK": 1.0000429572569427,
+          "thermalPowerWatts": 2064000000.000006,
+          "minimumFill": 0.33999999999999997,
+          "maximumFill": 0.6514063430528201,
+          "controllerReactivity": 4.2955411696042164e-05
+        },
+        "samples": [
+          {
+            "channels": [],
+            "warmup": true,
+            "elapsedMs": 1908,
+            "workerMs": 1904.5,
+            "bytes": 941397,
+            "simulationTimeSeconds": 43200,
+            "stateDigest": "sha256:22a83a98b78d0aee33d9151f7149023eccde758e839a73ac99af77785fefe955",
+            "replayDigest": "sha256:c48828815bf129b9619d093bf6410696b870a9331fb931d96916ab466a89226c",
+            "endpointK": 1.0000040839219226,
+            "endpointOuterIterations": 54,
+            "endpointResidual": 1.9777352189987484e-05,
+            "endpointCandidateSolves": 3
+          },
+          {
+            "channels": [],
+            "warmup": false,
+            "elapsedMs": 2015.1999999955297,
+            "workerMs": 2012,
+            "bytes": 941218,
+            "simulationTimeSeconds": 86400,
+            "stateDigest": "sha256:8eb58830fd50f769cd6ec9bf8a2fb3816478e6aa30bcad70f62f403b8f556327",
+            "replayDigest": "sha256:8414bb7358945bab126cda6df00cba8a482f01a030a11408db796e3f5328d870",
+            "endpointK": 0.9999949363691785,
+            "endpointOuterIterations": 78,
+            "endpointResidual": 1.9906568435941765e-05,
+            "endpointCandidateSolves": 3
+          },
+          {
+            "channels": [
+              210
+            ],
+            "warmup": false,
+            "elapsedMs": 4118.89999999851,
+            "workerMs": 4114.79999999702,
+            "bytes": 990425,
+            "simulationTimeSeconds": 129600,
+            "stateDigest": "sha256:af5d27cac3783e1edb0fae833be10dbdfafae65aed0e50d20a34d4c82727bbae",
+            "replayDigest": "sha256:d9505f4cc0e7c7b10a55591b5c8c7354b0eb6b4c9d6088f56f79eb217615fd38",
+            "endpointK": 1.000020772493633,
+            "endpointOuterIterations": 107,
+            "endpointResidual": 1.976829303731157e-05,
+            "endpointCandidateSolves": 3
+          },
+          {
+            "channels": [
+              45,
+              324
+            ],
+            "warmup": false,
+            "elapsedMs": 4063.8000000044703,
+            "workerMs": 4060.10000000149,
+            "bytes": 994536,
+            "simulationTimeSeconds": 172800,
+            "stateDigest": "sha256:99f4c597117f3cde1995d86ec789b2474a5298e95630b22515790ad7ff13da4b",
+            "replayDigest": "sha256:74d83175f91033dd78d59b48c1220060676471b541a7a4cb918cfe03ad7440cc",
+            "endpointK": 1.0000089495543414,
+            "endpointOuterIterations": 86,
+            "endpointResidual": 1.9735584319895116e-05,
+            "endpointCandidateSolves": 3
+          }
+        ]
+      },
+      {
+        "seed": 1003,
+        "dataPackId": "custom-practice-v1-ecc4bc3f05db02c542e3295dddd58071ede94b8c87761458c4ab1ad230230b83",
+        "startup": {
+          "elapsedMs": 8458.30000000447,
+          "maximumRipple": 1.0643924496923953,
+          "effectiveK": 1.0000230254185827,
+          "thermalPowerWatts": 2063999999.9999912,
+          "minimumFill": 0.33999999999999997,
+          "maximumFill": 0.6599999999999999,
+          "controllerReactivity": 2.3024888424984566e-05
+        },
+        "samples": [
+          {
+            "channels": [],
+            "warmup": true,
+            "elapsedMs": 1659.3999999985099,
+            "workerMs": 1656.0999999940395,
+            "bytes": 941298,
+            "simulationTimeSeconds": 43200,
+            "stateDigest": "sha256:79ffa46af2610d512de149e6787056e799ed88e11a240f3bd1266f48ebdc0a5f",
+            "replayDigest": "sha256:81e0241af51bc1828921346c1b68aad18192de2db2bb7155543fa0c48f2d4685",
+            "endpointK": 1.0000219949089497,
+            "endpointOuterIterations": 69,
+            "endpointResidual": 1.9477312730541933e-05,
+            "endpointCandidateSolves": 3
+          },
+          {
+            "channels": [],
+            "warmup": false,
+            "elapsedMs": 1674.5,
+            "workerMs": 1671.5,
+            "bytes": 941361,
+            "simulationTimeSeconds": 86400,
+            "stateDigest": "sha256:06373a91d612e5c12ccd198b90323da686a6e9fec275ce583d8b496602df0210",
+            "replayDigest": "sha256:cbd04c17388fac3a9096b2b8a250bc37be3a7659dc777b9d2400b8898569a404",
+            "endpointK": 1.000002379989925,
+            "endpointOuterIterations": 83,
+            "endpointResidual": 1.976857526040128e-05,
+            "endpointCandidateSolves": 3
+          },
+          {
+            "channels": [
+              210
+            ],
+            "warmup": false,
+            "elapsedMs": 3652.7999999970198,
+            "workerMs": 3648.60000000149,
+            "bytes": 990324,
+            "simulationTimeSeconds": 129600,
+            "stateDigest": "sha256:f20b6a7458f1bc058b428b47c618c8334a0e1ba8bc2607cfd997e8f00ff6222c",
+            "replayDigest": "sha256:ab11735f519075542cb4125cefa5b79144d0d06f0d986fdcf0459540208e00a4",
+            "endpointK": 0.999984296821851,
+            "endpointOuterIterations": 77,
+            "endpointResidual": 1.9640630294051802e-05,
+            "endpointCandidateSolves": 3
+          },
+          {
+            "channels": [
+              45,
+              324
+            ],
+            "warmup": false,
+            "elapsedMs": 5253.60000000149,
+            "workerMs": 5247.30000000447,
+            "bytes": 994155,
+            "simulationTimeSeconds": 172800,
+            "stateDigest": "sha256:fd88d3d9fe4afbaaaec5d32bf7b895ad4a9757dc2764d4b2350129346114b5ff",
+            "replayDigest": "sha256:aae59def70d6374d9d189c916351ea9f25bec3b85c8a87474fb563ae05f1db92",
+            "endpointK": 1.0000107923298884,
+            "endpointOuterIterations": 93,
+            "endpointResidual": 1.9770437140655073e-05,
+            "endpointCandidateSolves": 4
+          }
+        ]
+      }
+    ]
+  },
+  "localHalfPitch": {
+    "url": "http://127.0.0.1:4193/CRS/",
+    "pacingMode": "demo",
+    "chromium": "151.0.7922.34",
+    "buildInfo": {
+      "gitCommitSha": "1c108c3ea81d0a61ad574532d8e9971022312b0d",
+      "configuration": "Release",
+      "targetFramework": "net10.0",
+      "runtimeIdentifier": "browser-wasm",
+      "runAotCompilation": true,
+      "enableRuntimeProfiling": false,
+      "wasmEnableSIMD": "default",
+      "researchExperiments": false,
+      "wasmEnableThreads": false,
+      "cpuOperatorPartitions": 1,
+      "omitPrecompressedAssets": true
+    },
+    "customPhysics": {
+      "practice.refine_devices": 1
+    },
+    "verifiedLegacyParity": false,
+    "targets": {
+      "completed": 9,
+      "expected": 9,
+      "allCommandsUnderFiveSeconds": false,
+      "startupRippleBelowGoal": true
+    },
+    "runs": [
+      {
+        "seed": 1001,
+        "dataPackId": "custom-practice-v1-598b51bd5ff9b0cbff69cb41e1ba95a3ddee41ce874c49975bbbffa86ec33ac3",
+        "startup": {
+          "elapsedMs": 36940.5,
+          "maximumRipple": 1.059123311496246,
+          "effectiveK": 1.0000256182690974,
+          "thermalPowerWatts": 2063999999.9999902,
+          "minimumFill": 0.4522479379675642,
+          "maximumFill": 0.6599999999999999,
+          "controllerReactivity": 2.5617612818517227e-05
+        },
+        "samples": [
+          {
+            "channels": [],
+            "warmup": true,
+            "elapsedMs": 5158.5,
+            "workerMs": 5153.29999999702,
+            "bytes": 941291,
+            "simulationTimeSeconds": 43200,
+            "stateDigest": "sha256:a004e510300a1ad8fae0487d48c398c82d54daa7c3ec40d3e38aa17a25c8beb9",
+            "replayDigest": "sha256:27f6c8e0f17a4e549500f08bae60e87f8a7bca3aee9f22cfcbefdbc36e539e52",
+            "endpointK": 0.99998682869822,
+            "endpointOuterIterations": 72,
+            "endpointResidual": 1.9611050397959114e-05,
+            "endpointCandidateSolves": 3
+          },
+          {
+            "channels": [],
+            "warmup": false,
+            "elapsedMs": 5511.89999999851,
+            "workerMs": 5508.10000000149,
+            "bytes": 941498,
+            "simulationTimeSeconds": 86400,
+            "stateDigest": "sha256:d8f6e1555961bbaac4cf666bd139db1e7febfaa892f2d087989d9e1be0a88198",
+            "replayDigest": "sha256:6108525cb5c6d5387eda9cd6e38afd1d87643fa96a1c922a77c353376c009348",
+            "endpointK": 1.0000004791977843,
+            "endpointOuterIterations": 99,
+            "endpointResidual": 1.9652848358516877e-05,
+            "endpointCandidateSolves": 3
+          },
+          {
+            "channels": [
+              210
+            ],
+            "warmup": false,
+            "elapsedMs": 11875.80000000447,
+            "workerMs": 11871.70000000298,
+            "bytes": 990411,
+            "simulationTimeSeconds": 129600,
+            "stateDigest": "sha256:101d5f70e3e0b61755de78ebc6fbc9e8ca6380ca80cd6aa50844f1ae363a2eb7",
+            "replayDigest": "sha256:01fd6707bf13209a77cdfbdd596cffead70071f2bcd1d4ce5e17275abfdde1ae",
+            "endpointK": 0.9999879555186504,
+            "endpointOuterIterations": 101,
+            "endpointResidual": 1.9668908927036526e-05,
+            "endpointCandidateSolves": 3
+          },
+          {
+            "channels": [
+              45,
+              324
+            ],
+            "warmup": false,
+            "elapsedMs": 13016.59999999404,
+            "workerMs": 13012.39999999851,
+            "bytes": 994476,
+            "simulationTimeSeconds": 172800,
+            "stateDigest": "sha256:5c68818d64f74459107c43128b27afc6cfcc2310093a6c3737ffd32a84e25298",
+            "replayDigest": "sha256:ac7e3c705dedd9657dcb024d634a54abb4a8ed012139f3898d118491c4befcac",
+            "endpointK": 1.0000108594452515,
+            "endpointOuterIterations": 66,
+            "endpointResidual": 1.9822268155469646e-05,
+            "endpointCandidateSolves": 4
+          }
+        ]
+      },
+      {
+        "seed": 1002,
+        "dataPackId": "custom-practice-v1-598b51bd5ff9b0cbff69cb41e1ba95a3ddee41ce874c49975bbbffa86ec33ac3",
+        "startup": {
+          "elapsedMs": 26131.19999999553,
+          "maximumRipple": 1.0503736280239275,
+          "effectiveK": 1.0000391023819346,
+          "thermalPowerWatts": 2063999999.9999967,
+          "minimumFill": 0.49999999999999994,
+          "maximumFill": 0.6599999999999999,
+          "controllerReactivity": 3.910085299812023e-05
+        },
+        "samples": [
+          {
+            "channels": [],
+            "warmup": true,
+            "elapsedMs": 5739.70000000298,
+            "workerMs": 5736.5,
+            "bytes": 941264,
+            "simulationTimeSeconds": 43200,
+            "stateDigest": "sha256:78af04097cb403ce4a91ac12bfa6a464246362988fd6253b785c375f30a10db9",
+            "replayDigest": "sha256:ada6acab3acbcf9237e7189fe141f1fa38fd99759f544a0aefb69b5ef03568e2",
+            "endpointK": 0.9999970300599091,
+            "endpointOuterIterations": 56,
+            "endpointResidual": 1.940778794894559e-05,
+            "endpointCandidateSolves": 3
+          },
+          {
+            "channels": [],
+            "warmup": false,
+            "elapsedMs": 6045.60000000149,
+            "workerMs": 6042.39999999851,
+            "bytes": 941245,
+            "simulationTimeSeconds": 86400,
+            "stateDigest": "sha256:695d3afecab55fd0449667128fd85129bca1ddf6e2394ac3a3ec18c23216762e",
+            "replayDigest": "sha256:5539d8251690253ea767606c30780d63fc1abaa1769d50dd8a51fadb90984fc9",
+            "endpointK": 1.0000025292994974,
+            "endpointOuterIterations": 83,
+            "endpointResidual": 1.9715872067969002e-05,
+            "endpointCandidateSolves": 3
+          },
+          {
+            "channels": [
+              210
+            ],
+            "warmup": false,
+            "elapsedMs": 12986.69999999553,
+            "workerMs": 12982.79999999702,
+            "bytes": 990363,
+            "simulationTimeSeconds": 129600,
+            "stateDigest": "sha256:bc63f78d088068e9ca2493c72c2f0fc3c66352fa6a3d67c6810073f740653131",
+            "replayDigest": "sha256:f5d3173ac9ef29c7bcf64f16d4ca370ded1b52af3f1ce66d1e6948bdb7b050d3",
+            "endpointK": 0.9999950743760143,
+            "endpointOuterIterations": 98,
+            "endpointResidual": 1.964495885195095e-05,
+            "endpointCandidateSolves": 3
+          },
+          {
+            "channels": [
+              45,
+              324
+            ],
+            "warmup": false,
+            "elapsedMs": 12773.80000000447,
+            "workerMs": 12769.90000000596,
+            "bytes": 994461,
+            "simulationTimeSeconds": 172800,
+            "stateDigest": "sha256:683ee796ce83b8ddaeab5065cb70cb26c09f6265683eb666dc7ea6dc5a67d02d",
+            "replayDigest": "sha256:0bd26efb3398cdb00560454f8e20fee83b1512b564a399cabfd8d47d64ed48c0",
+            "endpointK": 1.0000309110100287,
+            "endpointOuterIterations": 71,
+            "endpointResidual": 1.9564986893397215e-05,
+            "endpointCandidateSolves": 3
+          }
+        ]
+      },
+      {
+        "seed": 1003,
+        "dataPackId": "custom-practice-v1-598b51bd5ff9b0cbff69cb41e1ba95a3ddee41ce874c49975bbbffa86ec33ac3",
+        "startup": {
+          "elapsedMs": 25639.79999999702,
+          "maximumRipple": 1.0732557806235692,
+          "effectiveK": 1.0000322075999455,
+          "thermalPowerWatts": 2063999999.9999998,
+          "minimumFill": 0.44083605271138354,
+          "maximumFill": 0.6499854139687827,
+          "controllerReactivity": 3.2206562649403064e-05
+        },
+        "samples": [
+          {
+            "channels": [],
+            "warmup": true,
+            "elapsedMs": 5358.20000000298,
+            "workerMs": 5354.89999999851,
+            "bytes": 941167,
+            "simulationTimeSeconds": 43200,
+            "stateDigest": "sha256:e57b1df441d9b02734f26dd90fb4dbdd5097c61b5c4e4622fcf4eedf9b985fbe",
+            "replayDigest": "sha256:f421cc6b8cd599ceaba68d2520e5da088991b745fcf91703e46b78844d21f929",
+            "endpointK": 1.0000115395840785,
+            "endpointOuterIterations": 58,
+            "endpointResidual": 1.988835949746716e-05,
+            "endpointCandidateSolves": 3
+          },
+          {
+            "channels": [],
+            "warmup": false,
+            "elapsedMs": 5388.20000000298,
+            "workerMs": 5383.0999999940395,
+            "bytes": 941257,
+            "simulationTimeSeconds": 86400,
+            "stateDigest": "sha256:97227918258fb645c8c541964ba45ce1f6f838740ab248b365f7cbfaf0163cd6",
+            "replayDigest": "sha256:2312c3f442977b038ba8737dca6411d4d28a3f8f0aeda4812e1a24f9e943cddd",
+            "endpointK": 0.999999352196382,
+            "endpointOuterIterations": 75,
+            "endpointResidual": 1.9760328001881275e-05,
+            "endpointCandidateSolves": 3
+          },
+          {
+            "channels": [
+              210
+            ],
+            "warmup": false,
+            "elapsedMs": 11150.79999999702,
+            "workerMs": 11146.60000000149,
+            "bytes": 990403,
+            "simulationTimeSeconds": 129600,
+            "stateDigest": "sha256:3e5e8aef47cd18a4c83edff6e45462fa538af77ae493ce1aa16b60da1c906fef",
+            "replayDigest": "sha256:78b528215556e9e728258a7f82d0710ef949cf554c97471476037f23f913137d",
+            "endpointK": 0.9999928687114253,
+            "endpointOuterIterations": 71,
+            "endpointResidual": 1.986303409865748e-05,
+            "endpointCandidateSolves": 3
+          },
+          {
+            "channels": [
+              45,
+              324
+            ],
+            "warmup": false,
+            "elapsedMs": 13137.80000000447,
+            "workerMs": 13133.80000000447,
+            "bytes": 994206,
+            "simulationTimeSeconds": 172800,
+            "stateDigest": "sha256:8fa24740d62729bfedfcbe9b6c280e825346c27dbcd1c39139d953a23dd6209e",
+            "replayDigest": "sha256:662ee5a8b809e23b3d3653cb1688cde662326c2570972ce9ce04ad0dbf419dc1",
+            "endpointK": 1.0000075123606202,
+            "endpointOuterIterations": 72,
+            "endpointResidual": 1.974325163748304e-05,
+            "endpointCandidateSolves": 4
+          }
+        ]
+      }
+    ]
+  }
+}

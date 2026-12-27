@@ -98,7 +98,7 @@ namespace ReactorSim.Browser
             Interlocked.Increment(ref _coreSnapshotMaterializationCount);
             return new PlaytestCoreDto
             {
-                ChannelCount = GameCorePresentationConstants.ChannelCount,
+                ChannelCount = core.ChannelCount,
                 BundlePositionCount = GameCorePresentationConstants.BundlePositionCount,
                 GridWidth = GameCorePresentationConstants.GridWidth,
                 GridHeight = GameCorePresentationConstants.GridHeight,
@@ -403,7 +403,7 @@ namespace ReactorSim.Browser
                     new PlaytestCheckDto
                     {
                         Label = "Topology",
-                        Value = "380 × 12",
+                        Value = game.Core.ChannelCount.ToString(System.Globalization.CultureInfo.InvariantCulture) + " × 12",
                         Status = "pass"
                     },
                     new PlaytestCheckDto

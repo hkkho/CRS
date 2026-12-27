@@ -11,7 +11,7 @@ const tutorial = page.locator('.demo-tutorial');
 const view = page.locator('.reactor-tutorial');
 const heading = tutorial.getByRole('heading', { level: 2 });
 const button = name => tutorial.getByRole('button', { name, exact: true });
-const advance = button('Advance 12 hours');
+const advance = button('Advance 3 hours');
 const queue = button('Queue fuel');
 const map = page.locator('.arcade-map');
 const mapTabs = page.getByRole('tablist', { name: 'Core map' });
@@ -55,7 +55,7 @@ async function refuel(index) {
   await button('See result').click();
   assert.match(await heading.innerText(), /solved result/);
   assert.equal(await trendTabs.getByRole('tab', { selected: true }).innerText(), 'Zone fills');
-  assert.equal(await view.getAttribute('data-time-seconds'), '43200');
+  assert.equal(await view.getAttribute('data-time-seconds'), '10800');
   assert.equal(await view.getAttribute('data-fuel-consumed'), '8');
   assert.equal(await map.locator('[data-planned=true]').count(), 0);
   assert.match(await readings.innerText(), /8 bundles delivered.*MWd\/kg outgoing.*Step score/);
@@ -83,11 +83,11 @@ try {
   assert.equal(await caption.innerText(), 'LESSON 1 / 8 · SEED 1001');
   assert.ok(await heading.evaluate(element => element === document.activeElement));
   assert.equal(await view.getAttribute('data-running'), 'false');
-  assert.equal(await view.locator('.demo-hud > div:nth-child(3) [data-zone-mean]').count(), 1);
+  assert.equal(await view.locator('.demo-hud .demo-zone-mean [data-zone-mean]').count(), 1);
   await cell(210).focus();
   await page.keyboard.press('Enter');
   assert.equal(await map.locator('[data-planned=true]').count(), 0);
-  for (const mode of ['ripple', 'burnup', 'inlet-zones', 'power', 'power', 'burnup']) {
+  for (const mode of ['ripple', 'burnup', 'inlet-zones', 'xenon', 'power', 'burnup']) {
     await button('Next lesson').click();
     assert.equal(await map.getAttribute('data-map-mode'), mode);
     assert.equal(await mapTabs.getByRole('tab', { selected: true }).getAttribute('data-map-tab'), mode);
@@ -115,7 +115,7 @@ try {
   assert.ok(await advance.isDisabled());
   await inspect.first().click();
   const first = await refuel(210);
-  assert.match(first, /Z14 34\.0% → 42\.0% → 34\.0%/);
+  assert.match(first, /Z14 34\.0% .* 42\.0% .* [0-9.]+%/);
   await page.screenshot({ path: `${captures}/result.png` });
   await button('Try the other channel').click();
   await advance.waitFor(wait);

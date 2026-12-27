@@ -4,12 +4,12 @@ A Stylized Simulator demo made by ChatGPT and Gemini.
 
 [Play CRS](https://hkkho.github.io/CRS/), a CANDU on-power refuelling game. Keep a seeded reactor within its operating limits while replacing fuel and building score.
 
-- Choose **Start game**, then **Start**. Each simulated half-day takes 7.5 seconds when the next solve is ready. Choose **0.5×** for 10 seconds or **1.5×** for 5 seconds. Press the selected speed again to return to normal.
+- Choose **Start game**, then **Start**. Normal advances 3 simulated hours in 8 seconds. **0.5×** takes 16 seconds for 3 hours. **2×** advances 6 hours in 8 seconds, allowing four orders per simulated day. These timings assume the next result is ready. Changing speed leaves submitted intervals intact. Press the selected speed again to return to normal.
 - Choose **Tutorial** for a guided tour of the readings and limits, then compare two fuel channels on seed 1001.
-- Double-click a channel, select it and press **Enter** or **R**, or use **Queue fuel**. Each order moves eight bundles. Repeat the action or choose **Remove order** to cancel a waiting order, including while paused.
+- Double-click a channel, select it and press **Enter** or **R**, or use **Queue fuel**. Queue up to eight orders. Each tick processes the oldest waiting order, moving eight bundles. Leave the queue empty to wait. Repeat the action or choose **Remove order** to cancel a waiting order, including while paused.
 - Compare **Max bundle power** across channels, or open **Fuelling history** for the latest in-game fuelling time and net fuel-move score per channel. Fuel orders show their estimated wait in simulated hours; results appear at the step endpoint.
 - Use **Inlet zone fill** and the liquid-zone trends to decide where to refuel. **Pause** freezes playback. **Retry seed** recreates the starting core and **New core** draws another seed.
-- Choose **Custom physics** to build a sandbox with edited power, absorption, poison, geometry, fuel coefficients or solver settings. Load or save a JSON physics profile from the editor. The settings follow the run through retries and local update checkpoints.
+- Choose **Custom physics** to build a sandbox with edited power, absorption, poison, geometry, fuel coefficients or solver settings. Open **Core layout** to edit and run a connected channel outline, or import [Extended 384](data/designs/extended-384.crs.json) using **Load profile**. **My designs** saves the layout, seed and settings together. You can also load and save JSON physics profiles. The settings follow the run through retries and local update checkpoints.
 
 See the [player manual](docs/code-library/manual/index.md) for controls, scoring, maps and recovery. Report bugs and request features in [GitHub Issues](https://github.com/hkkho/CRS/issues).
 
@@ -30,7 +30,7 @@ Run `./tools/Test-DotNet.ps1 -Configuration Release` and `./tools/Test-Browser.p
 
 The [xenon calibration](docs/physics/xenon-calibration.md) and [geometry fit](data/calibration/diffusion-v10/README.md) record the active model. The physics are authored gameplay approximations. Shutdown, scram, accidents, operator training and full plant operations are outside the game’s scope.
 
-The neutron diffusion paper derives the discrete solver, explains its verification, and measures half-day command latency against the five-second playback interval. [Read on GitHub](docs/physics/neutron-diffusion-paper.md) · [LaTeX source](docs/physics/neutron-diffusion-paper.tex)
+The neutron diffusion paper derives the discrete solver, explains its verification, and measures the original half-day command latency against the five-second playback interval. [Read on GitHub](docs/physics/neutron-diffusion-paper.md) · [LaTeX source](docs/physics/neutron-diffusion-paper.tex)
 
 The [offline lattice generator](docs/physics/lattice-generator.md) turns radial few-group material data into a two-group **Custom physics** profile. Its worked example uses synthetic game data.
 

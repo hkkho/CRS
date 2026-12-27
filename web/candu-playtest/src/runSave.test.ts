@@ -27,11 +27,11 @@ function bridge(digest = 'digest'): CanduPlaytestBridgeLifecycle & { dispose: Re
 }
 
 describe('run saves', () => {
-  it('captures a custom run only for a local time-based checkpoint', () => {
+  it.each(['demo', 'demo-3h'] as const)('captures a custom %s run only for a local checkpoint', pacingMode => {
     const journal = new RunJournal();
     journal.record({ type: 'pause' }, response({ type: 'pause' }), 'compact');
     const custom = {
-      ...snapshot(), pacingMode: 'demo' as const, dataPackId: CUSTOM_PHYSICS_PACK_PREFIX + 'test',
+      ...snapshot(), pacingMode, dataPackId: CUSTOM_PHYSICS_PACK_PREFIX + 'test',
       provenance: { kind: 'modified-sandbox' as const, label: 'Modified sandbox', isModified: true,
         eligibleForStandardChallenge: false, reasons: ['Custom physics'] },
     };
@@ -39,6 +39,15 @@ describe('run saves', () => {
     expect(journal.capture(custom, [4], true).draftChannels).toEqual([4]);
     expect(() => journal.capture({ ...custom, provenance: { ...custom.provenance,
       reasons: ['Custom physics', 'Fuel edited'] } }, [], true)).toThrow('modified run');
+  });
+  it('preserves six-hour commands only on the single-order clock', () => {
+    const run = saved();
+    run.pacingMode = 'demo-3h';
+    const command = { type: 'commit-day', stepHours: 6, expectedCompletedDays: 0, channelIndices: [210] } as const;
+    run.commands = [{ command: { ...command, channelIndices: [210] }, accepted: true, responseMode: 'compact' }];
+    expect(parseRunSave(JSON.parse(JSON.stringify(run))).commands[0].command).toEqual(command);
+    expect(() => parseRunSave({ ...run, pacingMode: 'demo' })).toThrow();
+    expect(() => parseRunSave({ ...run, commands: [{ ...run.commands[0], command: { ...command, stepHours: 12 } }] })).toThrow();
   });
   it.each(['three-day-rhythm-v1', 'seven-day-stewardship-v1'])('accepts %s in the save and replay journal', shiftId => {
     const run = saved(); run.shiftId = shiftId;

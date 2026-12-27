@@ -18,9 +18,9 @@ namespace ReactorSim.Game
             double targetFraction, ulong version, PracticeXenonState poison, Func<uint, string> ineligibility, string? cadenceIdentity = null)
         {
             var channelStates = new IReadOnlyList<BundleState>[
-                (int)GameCorePresentationConstants.ChannelCount];
+                (int)projection.DataPack.Layout.ChannelCount];
             for (uint channelIndex = 0;
-                 channelIndex < GameCorePresentationConstants.ChannelCount;
+                 channelIndex < projection.DataPack.Layout.ChannelCount;
                  channelIndex++)
             {
                 IReadOnlyList<BundleState> bundles = state.GetChannel(channelIndex);
@@ -34,25 +34,17 @@ namespace ReactorSim.Game
                 projection.DataPack.PracticeThermalPowerMultiplier;
             double actualPowerFraction = totalPowerWatts / referencePowerWatts;
             double meanChannelPowerWatts = totalPowerWatts /
-                                           GameCorePresentationConstants.ChannelCount;
-            var channelPowerWatts = new double[
-                (int)GameCorePresentationConstants.ChannelCount];
-            for (int index = 0; index < projection.ShapeNodePowerWatts.Count; index++)
-            {
-                uint channelIndex = (uint)(index /
-                    (int)GameCorePresentationConstants.BundlePositionCount);
-                channelPowerWatts[(int)channelIndex] +=
-                    projection.ShapeNodePowerWatts[index] * physicalShapeScale;
-            }
+                                           projection.DataPack.Layout.ChannelCount;
+            double[] channelPowerWatts = ReadChannelPowerWatts(projection, physicalShapeScale);
 
             var channels = new List<GameChannelPresentationSnapshot>(
-                (int)GameCorePresentationConstants.ChannelCount);
+                (int)projection.DataPack.Layout.ChannelCount);
             int nodeIndex = 0;
             for (uint channelIndex = 0;
-                 channelIndex < GameCorePresentationConstants.ChannelCount;
+                 channelIndex < projection.DataPack.Layout.ChannelCount;
                  channelIndex++)
             {
-                PracticeCoreGridPosition grid = PracticeCoreLayout.GetPosition(channelIndex);
+                var grid = projection.DataPack.Layout.GetPosition(channelIndex);
                 IReadOnlyList<BundleState> bundles = channelStates[(int)channelIndex];
                 var bundleSnapshots = new List<GameBundlePresentationSnapshot>(
                     (int)GameCorePresentationConstants.BundlePositionCount);
@@ -94,12 +86,12 @@ namespace ReactorSim.Game
                     new GameChannelPresentationSnapshot(
                         channelIndex,
                         grid.Column,
-                        grid.Row,
+                        grid.DisplayRow,
                         burnupTotal / GameCorePresentationConstants.BundlePositionCount,
                         channelPower,
                         localPower,
                         localTilt,
-                        PracticeCoreLayout.GetFlowDirection(grid),
+                        Candu6CoreTopologyFactory.GetFlowDirection(grid),
                         bundleSnapshots,
                         xenon.GetChannel(channelIndex), ineligibility(channelIndex)));
             }
@@ -125,7 +117,7 @@ namespace ReactorSim.Game
                 totalPowerWatts,
                 meanChannelPowerWatts,
                 totalPowerWatts /
-                    (GameCorePresentationConstants.ChannelCount *
+                    (projection.DataPack.Layout.ChannelCount *
                      GameCorePresentationConstants.BundlePositionCount),
                 spatial.EffectiveK,
                 spatial.Reactivity,
@@ -158,19 +150,37 @@ namespace ReactorSim.Game
                 new GameRrsPresentationSnapshot(rrs, poison),
                 ComputeSignedAxialTiltFraction(projection.SpatialSolve.Group2Flux),
                 projection.SpatialSolve.DataPack.Adjusters != null && !projection.SpatialSolve.DataPack.Adjusters.IsZero
-                    ? GameAdjusterPresentationSnapshot.Nominal : Array.Empty<GameAdjusterPresentationSnapshot>(),
+                    ? GameAdjusterPresentationSnapshot.For(projection.DataPack.Layout) : Array.Empty<GameAdjusterPresentationSnapshot>(),
                 GameLiquidZoneTubePresentationSnapshot.For(rrs.Mapping));
         }
+
+        internal static double[] ReadChannelPowerWatts(EquilibriumCoreProjection projection,
+            double amplitude, double[]? peakBundleWatts = null)
+        {
+            var channelPowerWatts = new double[(int)projection.DataPack.Layout.ChannelCount];
+            var nodePowerWatts = projection.ShapeNodePowerWatts;
+            for (int index = 0; index < nodePowerWatts.Count; index++)
+            {
+                int channelIndex = index / (int)GameCorePresentationConstants.BundlePositionCount;
+                double bundleWatts = nodePowerWatts[index] * amplitude;
+                channelPowerWatts[channelIndex] += bundleWatts;
+                if (peakBundleWatts != null)
+                    peakBundleWatts[channelIndex] = Math.Max(peakBundleWatts[channelIndex], bundleWatts);
+            }
+
+            return channelPowerWatts;
+        }
+
         internal static GameXenonPresentationSnapshot Poison(
             int selectedChannelIndex,
             double simulationTimeSeconds, PracticeXenonState xenon, PracticeXenonState coupled,
             EquilibriumCoreSolver solver, IReadOnlyList<NodeKey> nonfuel)
         {
             var channelDiagnostics = new List<GameXenonChannelPresentationSnapshot>(
-                (int)GameCorePresentationConstants.ChannelCount);
+                (int)solver.CurrentProjection.DataPack.Layout.ChannelCount);
 
             for (uint channelIndex = 0;
-                 channelIndex < GameCorePresentationConstants.ChannelCount;
+                 channelIndex < solver.CurrentProjection.DataPack.Layout.ChannelCount;
                  channelIndex++)
             {
                 double meanI = 0, maxI = 0, meanXe = 0, maxXe = 0;
@@ -197,7 +207,7 @@ namespace ReactorSim.Game
                 DigestHex(xenon.StateDigest),
                 xenon.StateVersion,
                 simulationTimeSeconds,
-                checked((int)(GameCorePresentationConstants.ChannelCount *
+                checked((int)(solver.CurrentProjection.DataPack.Layout.ChannelCount *
                     GameCorePresentationConstants.BundlePositionCount)),
                 "practice-xenon-fixed-reference-spatial-coupling-v1",
                 true,
