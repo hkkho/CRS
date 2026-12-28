@@ -168,7 +168,7 @@ export class CustomPhysicsView {
     ].forEach((name, id) => branch.add(new Option(name, String(id))));
     this.fields.set(branch.name, { input: branch, baseline: 0, section: "geometry", name: "Fuel library" });
     const note = document.createElement("p");
-    note.textContent = "DRAGON replaces the fuel and xenon tables. Start at 0.9× thermal power under Power and poisons to leave room for bundle peaks. Reset manual edits, illustrative feedback, uniform poison and the sensitivity grid first. Only Reference uses the four power settings below.";
+    note.textContent = "DRAGON replaces the fuel and xenon tables. Reset manual edits, illustrative feedback, uniform poison and the sensitivity grid first. Only Reference uses the four power settings below.";
     const example = document.createElement("button");
     example.type = "button";
     example.dataset.bundleExample = "";
