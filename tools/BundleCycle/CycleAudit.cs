@@ -43,7 +43,20 @@ internal static class CycleAudit
             throw new InvalidDataException("Core neutron balance does not close.");
         Console.WriteLine(FormattableString.Invariant($"Raw k={raw.EffectiveK:F8}, balance k={reconstructed:F8}, corrected k={corrected.EffectiveK:F8}"));
         Console.WriteLine(FormattableString.Invariant($"Per 1000 produced: axial {1000 * leakage.Axial:F3}, radial {1000 * leakage.Radial:F3}, Xe change {1000 * xe / production:F3}, surplus {1000 * raw.Reactivity:F3}"));
-        if (!pack.UsesTransportCycle)
+        if (pack.UsesTransportCycle)
+        {
+            var actual = new PracticeChannelPowerReference(raw);
+            var target = PracticeChannelPowerReference.CreateDesignTarget(pack, power);
+            var errors = actual.ChannelPowerWatts.Zip(target.ChannelPowerWatts, (a, t) => a / t - 1).ToArray();
+            Console.WriteLine(FormattableString.Invariant($"Relative channel error: RMS {100 * Math.Sqrt(errors.Average(e => e * e)):F3}%, maximum {100 * errors.Max(Math.Abs):F3}%"));
+            if (pack.PracticePhysics.Local.Reflector != null)
+            {
+                var reflector = raw.Coefficients.ReflectorBalance(raw.Group1Flux, raw.Group2Flux);
+                Console.WriteLine(FormattableString.Invariant($"Radial reflector per 1000 produced: escape {1000 * (reflector.FastEscape + reflector.ThermalEscape) / production:F3}, capture {1000 * (reflector.FastCapture + reflector.ThermalCapture) / production:F3}"));
+            }
+            AuditXenon(model, raw, cycle);
+        }
+        else
             Console.WriteLine(FormattableString.Invariant($"Synthetic overlay captures per 1000 produced: adjusters {1000 * adjusters / production:F3}, zones {1000 * zones / production:F3}"));
 
         var (adjusterWorth, zoneWorth) = pack.UsesTransportCycle
@@ -94,8 +107,40 @@ internal static class CycleAudit
         });
         Compare("Tabulated Xe only", new Dictionary<string, double>(edits)
         {
+            ["practice.xenon_fast_absorption_m2"] = 0,
             ["practice.xenon_thermal_absorption_multiplier"] = 0
         });
+    }
+
+    private static void AuditXenon(FullCoreDiffusionModel model, FullCoreDiffusionSolveResult raw,
+        PracticeExposureCycle cycle)
+    {
+        const double joulesPerMwDay = 8.64e10;
+        var pack = model.DataPack;
+        var physics = pack.PracticePhysics;
+        var entries = new List<StaticAbsorptionOverlayEntry>();
+        double volume = 0, referenceAtoms = 0, liveAtoms = 0, maximumDrift = 0;
+        foreach (var node in model.Stencil.Nodes)
+        {
+            int i = node.FlatIndex;
+            var c = raw.Coefficients.Nodes[i];
+            double fast = raw.Group1Flux[i], thermal = raw.Group2Flux[i];
+            double fission = PracticeXenonData.FissionRateDensity(c, fast, thermal, raw.NodePowerWatts[i]);
+            double iodine = physics.GammaI * fission / physics.LambdaI;
+            double live = (physics.GammaI + physics.GammaXe) * fission /
+                (physics.LambdaXe + physics.SigmaFast * fast + physics.SigmaThermalCapture * thermal);
+            double reference = pack.XenonReference!.Average(cycle.Start[i] * joulesPerMwDay, cycle.End[i] * joulesPerMwDay);
+            var advanced = PracticeXenonData.Advance(iodine, live, fission, fast, thermal, 3 * 3600, physics);
+            maximumDrift = Math.Max(maximumDrift, Math.Abs(advanced.Xenon - live) / live);
+            volume += c.VolumeM3;
+            referenceAtoms += reference * c.VolumeM3;
+            liveAtoms += live * c.VolumeM3;
+            entries.Add(new StaticAbsorptionOverlayEntry(node.Node, -physics.SigmaFast * live, -physics.SigmaThermal * live));
+        }
+        var remove = Require(StaticAbsorptionOverlay.TryCreate("xenon-audit", entries.ToArray()));
+        double worth = raw.Reactivity - FrozenReactivity(model, raw, remove);
+        Console.WriteLine(FormattableString.Invariant($"Mean Xe-135 density (atoms/m^3): DRAGON {referenceAtoms / volume:E5}, live {liveAtoms / volume:E5}; maximum relative 3 h equilibrium drift {maximumDrift:E2}"));
+        Console.WriteLine(FormattableString.Invariant($"Frozen equilibrium Xe-135 worth {1000 * worth:F3} mk"));
     }
 
     internal static (double Axial, double Radial, double Fast, double Thermal) Leakage(
@@ -126,28 +171,34 @@ internal static class CycleAudit
 
     internal static (double Adjusters, double Zones) Worth(FullCoreDiffusionModel model, FullCoreDiffusionSolveResult raw)
     {
-        const double power = PracticeBurnupCalibration.NominalPowerWatts;
         var pack = model.DataPack;
         var half = Require(pack.CreatePracticeZoneMapping().TryBuildOverlay(Enumerable.Repeat(0.5, 14).ToArray()));
         // Change only the device overlay. Keep the converged xenon and feedback fields frozen.
-        double FrozenReactivity(StaticAbsorptionOverlay remove, StaticAbsorptionOverlay? add = null)
+        double ChangeDevice(StaticAbsorptionOverlay remove, StaticAbsorptionOverlay? add = null)
         {
             var delta = Require(StaticAbsorptionOverlay.TryCreate("device-audit", raw.Coefficients.Nodes.Select(c =>
                 new StaticAbsorptionOverlayEntry(c.Node,
                     (add?.GetDeltaAbsorptionGroup1PerM(c.Node) ?? 0) - remove.GetDeltaAbsorptionGroup1PerM(c.Node),
                     (add?.GetDeltaAbsorptionGroup2PerM(c.Node) ?? 0) - remove.GetDeltaAbsorptionGroup2PerM(c.Node))).ToArray()));
-            var coefficients = Require(FullCoreDiffusionModel.ApplyStaticAbsorptionOverlay(raw.Coefficients, delta));
-            var iteration = Require(SpatialEigenIteration.TryCreate(model.Stencil, coefficients,
-                pack.LinearSolvePolicy, power, raw.EffectiveK, raw.Group1Flux.ToArray(), raw.Group2Flux.ToArray()));
-            var result = Require(Require(SpatialEigenSolve.TryCreate(iteration, pack.ConvergencePolicy)).TrySolve());
-            if (!result.IsConverged || result.FinalState == null)
-                throw new InvalidDataException("Frozen device solve did not converge.");
-            return 1 - 1 / result.FinalState.Eigenvalue;
+            return FrozenReactivity(model, raw, delta);
         }
         var allWater = Require(pack.CreatePracticeZoneMapping().TryBuildOverlay(Enumerable.Repeat(1.0, 14).ToArray()));
-        double adjusterWorth = FrozenReactivity(pack.Adjusters!) - raw.Reactivity;
-        double zoneWorth = FrozenReactivity(half) - FrozenReactivity(half, allWater);
+        double adjusterWorth = ChangeDevice(pack.Adjusters!) - raw.Reactivity;
+        double zoneWorth = ChangeDevice(half) - ChangeDevice(half, allWater);
         return (adjusterWorth, zoneWorth);
+    }
+
+    private static double FrozenReactivity(FullCoreDiffusionModel model, FullCoreDiffusionSolveResult raw,
+        StaticAbsorptionOverlay delta)
+    {
+        var pack = model.DataPack;
+        var coefficients = Require(FullCoreDiffusionModel.ApplyStaticAbsorptionOverlay(raw.Coefficients, delta));
+        var iteration = Require(SpatialEigenIteration.TryCreate(model.Stencil, coefficients, pack.LinearSolvePolicy,
+            PracticeBurnupCalibration.NominalPowerWatts, raw.EffectiveK, raw.Group1Flux.ToArray(), raw.Group2Flux.ToArray()));
+        var result = Require(Require(SpatialEigenSolve.TryCreate(iteration, pack.ConvergencePolicy)).TrySolve());
+        if (!result.IsConverged || result.FinalState == null)
+            throw new InvalidDataException("Frozen absorption solve did not converge.");
+        return 1 - 1 / result.FinalState.Eigenvalue;
     }
 
     internal static T Require<T>(ContractValidationResult<T> value) =>
