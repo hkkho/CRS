@@ -264,7 +264,8 @@ jobs:
 
   deploy-pages:
     needs: release-validation
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    # Reused validation skips the shared-test matrix. Gate on the release result.
+    if: ${{ !cancelled() && needs.release-validation.result == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
