@@ -41,6 +41,8 @@ try {
 
   await page.goto(new URL('docs/manual/', gameUrl).href);
   await page.getByRole('heading', { name: 'Player manual', level: 1 }).waitFor();
+  await page.goto(new URL('docs/theory/calibration-targets/', gameUrl).href);
+  await page.getByRole('heading', { name: 'Physics & calibration targets', level: 1 }).waitFor();
   await page.goto(gameUrl.href);
   await page.locator('.launcher-setup details > summary').click();
   await page.locator('[data-field=seed]').fill('1001');
@@ -58,7 +60,7 @@ try {
   await page.locator('.atlas-build', { hasText: buildLabel }).waitFor();
 
   if (errors.length) throw new Error(errors.join('\n'));
-  console.log(`Verified Pages release ${expectedCommit}, player manual, and the first gameplay step.`);
+  console.log(`Verified Pages release ${expectedCommit}, player manual, calibration targets, and the first gameplay step.`);
 } finally {
   await browser.close();
 }

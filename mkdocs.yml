@@ -48,6 +48,7 @@ nav:
       - Solver and power: theory/numerical-model.md
       - Fuel and burnup: theory/fuel.md
       - Poison and regulation: theory/regulation.md
+  - Physics & calibration targets: theory/calibration-targets.md
   - Code walkthrough:
       - 1. Entry points and startup: 01-startup.md
       - 2. Browser commands and transport: 02-browser-transport.md

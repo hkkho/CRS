@@ -133,3 +133,5 @@ Update checkpoints store the latest solved endpoint as replayable inputs plus wa
 ## Verification
 
 Use `tools/Test-DotNet.ps1` and `tools/Test-Browser.ps1` in Release. Follow the [Pages verification guide](maintenance/hosting.md) for gameplay, custom physics, update restore, documentation and direct WASM reproduction.
+
+The [published calibration targets](code-library/theory/calibration-targets.md) summarize the active equilibrium cycle, device and reflector audit, xenon benchmarks and gameplay limits. Rerun `dotnet run --project tools/BundleCycle -c Release -- --audit` when updating the active-cycle figures.
