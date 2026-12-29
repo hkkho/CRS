@@ -20,4 +20,4 @@ The simulation checks limits after applying a fuel order and at the end of each 
 
 The fuel receipt separates the latest order's net burnup points from its zone bonuses. The score display shows the ripple and tilt rates. When the run ends, **Retry seed** recreates the starting core and **New core** draws another.
 
-The published code library links to the scoring reference and step contract for formulas and transaction details.
+See the [calibration targets](../theory/calibration-targets.md#gameplay-limits-and-score) for how the time-average reference relates to the limits and ripple score.

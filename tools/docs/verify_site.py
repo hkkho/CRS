@@ -24,7 +24,7 @@ class Page(HTMLParser):
 def verify(site):
     site = site.resolve()
     required = ("index.html", "manual/index.html", "manual/start/index.html",
-                "theory/index.html", "theory/numerical-model/index.html",
+                "theory/index.html", "theory/numerical-model/index.html", "theory/calibration-targets/index.html",
                 "01-startup/index.html", "search/search_index.json", "build-info.json")
     for route in required:
         if not (site / route).is_file():

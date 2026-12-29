@@ -2,6 +2,8 @@
 
 This library explains how to play CRS and how the shared simulation produces the readings shown in the browser. Start with the [player manual](manual/index.md) for time-based play and Custom physics. The [reactor theory](theory/index.md) explains the readings and numerical model.
 
+The [physics and calibration targets](theory/calibration-targets.md) list the equilibrium fit, neutron balance, xenon benchmarks and in-game power limits.
+
 ## Code walkthrough
 
 | Chapter | What to trace |

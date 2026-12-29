@@ -15,14 +15,16 @@ try {
   if (process.env.PLAYTEST_EXPECTED_COMMIT_SHA && info.sourceRevision !== process.env.PLAYTEST_EXPECTED_COMMIT_SHA)
     throw new Error('Documentation and game do not describe the same source commit.');
 
-  for (const [route, heading] of [
+  const routes = [
     ['', 'CRS documentation'],
     ['manual/', 'Player manual'],
     ['manual/start/', 'Start a time-based run'],
     ['theory/', 'Reactor theory'],
     ['theory/numerical-model/', 'The spatial solver and exposure approximation'],
+    ['theory/calibration-targets/', 'Physics & calibration targets'],
     ['01-startup/', '1. Entry points and startup'],
-  ]) {
+  ];
+  for (const [route, heading] of routes) {
     await page.goto(new URL(route, docsUrl).href);
     await page.getByRole('heading', { name: heading, exact: false, level: 1 }).waitFor();
     const localAssets = await page.locator('link[rel="stylesheet"]').evaluateAll(links => links.map(link => link.href));
@@ -67,6 +69,23 @@ try {
   }
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(docsUrl);
+  await page.locator('main').getByRole('link', { name: 'physics and calibration targets', exact: true }).click();
+  await page.waitForURL(new URL('theory/calibration-targets/', docsUrl).href);
+  for (const heading of ['Equilibrium fuel cycle', 'Devices and neutron balance', 'Xenon calibration', 'Gameplay limits and score']) {
+    await page.getByRole('heading', { name: heading, exact: false, level: 2 }).waitFor();
+  }
+  await page.getByRole('cell', { name: 'Maximum absolute relative channel-power error', exact: true }).waitFor();
+  await page.getByRole('cell', { name: 'Mean live Bateman equilibrium Xe-135 density', exact: true }).waitFor();
+  await page.setViewportSize({ width: 320, height: 900 });
+  const calibrationOverflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
+  if (calibrationOverflow) throw new Error('Calibration tables overflow the page at 320px.');
+  if (process.env.PLAYTEST_CAPTURE_DIR) {
+    await page.locator('#equilibrium-fuel-cycle').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${process.env.PLAYTEST_CAPTURE_DIR}/calibration-targets-320.png` });
+  }
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(docsUrl);
   const search = page.getByRole('textbox', { name: 'Search', exact: true });
   await search.fill('refuelling');
   await page.locator('.md-search-result__list a').first().waitFor();
@@ -79,7 +98,7 @@ try {
   if (new URL(await gameLink.getAttribute('href')).pathname !== gamePath)
     throw new Error('The player manual does not link back to the deployed game path.');
   if (errors.length) throw new Error(errors.join(' | '));
-  const result = { status: 'passed', gameUrl, docsUrl, buildInfo: info, routes: 6, annotatedPassages, explainedGroups, annotationWidths: [1280, 640, 320], search: 'passed', manual: 'published-route', errors };
+  const result = { status: 'passed', gameUrl, docsUrl, buildInfo: info, routes: routes.length, annotatedPassages, explainedGroups, annotationWidths: [1280, 640, 320], search: 'passed', manual: 'published-route', calibration: 'published-route', errors };
   if (process.env.PLAYTEST_CAPTURE_DIR) {
     await mkdir(process.env.PLAYTEST_CAPTURE_DIR, { recursive: true });
     await writeFile(`${process.env.PLAYTEST_CAPTURE_DIR}/documentation.json`, JSON.stringify(result, null, 2));
