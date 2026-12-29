@@ -4,7 +4,7 @@
 
 Iodine-135 decays into xenon-135. Xenon is removed by radioactive decay and neutron absorption, so its concentration depends on both past exposure and current flux. Core analytically evolves each bundle's isotopes over an interval at the accepted power and flux. Fresh bundles enter with zero iodine and xenon. Retained bundles carry their own isotopes into their new positions.
 
-At a solve, Core replaces the DRAGON library's burnup-dependent xenon absorption contribution with the bundle's live xenon absorption. The default profile derives both group capture coefficients from paired DRAGON calculations with and without xenon-135. [Xenon calibration and benchmarks](calibration-targets.md#xenon-calibration)
+At a solve, Core replaces the DRAGON library's burnup-dependent xenon absorption contribution with the bundle's live xenon absorption. The default profile derives fast capture from paired DRAGON calculations with and without xenon-135, and derives thermal capture from DRAGON's reference equilibrium balance at 3.064 MWd/kg so live Bateman xenon reproduces DRAGON's homogenized inventory without a core-wide bias. [Xenon calibration and benchmarks](calibration-targets.md#xenon-calibration)
 
 ## Fixed adjusters and liquid zones
 

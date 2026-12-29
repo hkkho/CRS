@@ -298,7 +298,7 @@ namespace ReactorSim.Core
                     }
                 }
                 rms = Math.Sqrt(errors.Average(x => x * x));
-                bool shapeReady = rms <= 0.005 && errors.Max(Math.Abs) <= 0.035;
+                bool shapeReady = rms <= 0.004 && errors.Max(Math.Abs) <= 0.032;
                 double rate = Rate(powers, discharge);
                 bool converged = change < 1e-5 && shapeReady && (measureResidual || Math.Abs(residual) <= 1e-5) &&
                     (freeRate || Math.Abs(rate / targetRate - 1) < 1e-6);

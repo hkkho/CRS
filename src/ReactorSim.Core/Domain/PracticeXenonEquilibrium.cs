@@ -36,7 +36,7 @@ namespace ReactorSim.Core
                 double error = next.Xenon.Select((x, n) => Math.Abs(x - poison.Xenon[n]) / Math.Max(1, x)).Max();
                 if (error <= Math.Max(1e-7, 4 * candidate.Value.DataPack.ConvergencePolicy.SourceShapeTolerance))
                     return ContractValidationResult<PracticeXenonEquilibrium>.Valid(
-                        new PracticeXenonEquilibrium(candidate.Value, poison));
+                        new PracticeXenonEquilibrium(candidate.Value, next));
             }
             return ContractValidationResult<PracticeXenonEquilibrium>.Invalid(
                 "PracticeXenonEquilibrium.NotConverged", "xenon", "Fixed-zone poison equilibrium did not settle.");
