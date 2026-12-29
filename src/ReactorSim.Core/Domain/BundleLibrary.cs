@@ -67,6 +67,7 @@ namespace ReactorSim.Core
         internal static Cell FreshReferenceFuel => new Cell(Data.Value["branches"]!["reference"]!["rows"]![0]!.ToObject<double[]>()!);
         internal bool IsReference => _branch == 1;
         internal bool HasFeedback => _t0 != _t2 || _d0 != _d2;
+        internal double Buckling(int rowIndex) => _rows[rowIndex][2];
 
         internal BundleLibrary(JObject values)
         {
@@ -170,12 +171,14 @@ namespace ReactorSim.Core
                 (Data.Value["reference"]!.Value<double?>("powerMWPerT") ?? 31.9713);
             double fissionRateRef = refPowerWPerKg * SyntheticGameCoreState.DefaultHeavyMetalMassKg /
                 (nodeVolume * energy);
+            double b2Ref = (double)withXe[refIdx][2]!;
+            double d2Ref = (double)withXe[refIdx][4]!;
             double a2Ref = (double)withXe[refIdx][6]!;
             double f1Ref = (double)withXe[refIdx][7]!;
             double f2Ref = (double)withXe[refIdx][8]!;
             double s12Ref = (double)withXe[refIdx][11]!;
             double s21Ref = (double)withXe[refIdx][12]!;
-            double fluxRatio = s12Ref / (a2Ref + s21Ref);
+            double fluxRatio = s12Ref / (a2Ref + s21Ref + d2Ref * b2Ref);
             double phi1Ref = fissionRateRef / (f1Ref + f2Ref * fluxRatio);
             double phi2Ref = phi1Ref * fluxRatio;
             double gammaI = (double)root["xenon_kinetics"]!["iodine_yield"]!;

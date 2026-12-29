@@ -50,12 +50,13 @@ public sealed class BundleLibraryTests
             .OrderBy(k => System.Math.Abs(table.Rows[k].BurnupJPerKgHm - 3000 * 8.64e7)).First();
         var row = table.Rows[idx];
         var v = row.Coefficients;
-        double up = pack.PracticePhysics.Local.Library!.Lookup(idx, idx, 0, 1).Up;
+        var lib = pack.PracticePhysics.Local.Library!;
+        var cell = lib.Lookup(idx, idx, 0, 1);
         double refXe = pack.XenonReference!.At(row.BurnupJPerKgHm);
         double fissionRate = pack.XenonReference.ReferenceSpecificPowerWPerKgHm *
             SyntheticGameCoreState.DefaultHeavyMetalMassKg /
             (pack.NodeVolumeM3 * v.EnergyPerFissionJ);
-        double ratio = v.DownscatterGroup1To2PerM / (v.AbsorptionGroup2PerM + up);
+        double ratio = v.DownscatterGroup1To2PerM / (v.AbsorptionGroup2PerM + cell.Up + cell.D2 * lib.Buckling(idx));
         double phi1 = fissionRate / (v.FissionGroup1PerM + v.FissionGroup2PerM * ratio);
         double phi2 = phi1 * ratio;
         double batemanXe = (physics.GammaI + physics.GammaXe) * fissionRate /
