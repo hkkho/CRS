@@ -7,6 +7,8 @@
   "parameters": {
     "practice": {
       "bundle37_branch": 1,
+      "device_supercells": 1,
+      "radial_reflector_m": 0.68,
       "bundle37_fuel_zero_k": 800,
       "bundle37_fuel_double_k": 1120.3,
       "bundle37_density_zero": 1087,

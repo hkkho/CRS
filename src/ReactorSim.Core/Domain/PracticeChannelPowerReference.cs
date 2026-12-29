@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
 using System.Linq;
 
 namespace ReactorSim.Core
@@ -12,7 +14,7 @@ namespace ReactorSim.Core
         public const string ModelId = "cycle190-time-average-21-adjusters-diffusion-half-zones-v8";
         internal PracticeChannelPowerReference(FullCoreDiffusionSolveResult solve, bool designTarget = true)
             : this(solve.NodePowerWatts.ToArray(), solve.DataPack.Descriptor.DataPackVersion,
-                solve.CoefficientBindingDigest, designTarget && solve.DataPack.UsesBundleLibrary) { }
+                solve.CoefficientBindingDigest, designTarget && solve.DataPack.UsesBundleLibrary && !solve.DataPack.UsesTransportCycle) { }
 
         internal PracticeChannelPowerReference(double[] nodes, string version, Digest32 digest, bool flatten = false)
         {
@@ -72,8 +74,34 @@ namespace ReactorSim.Core
         {
             var model = FullCoreDiffusionModel.TryCreateCandu6(pack);
             if (!model.IsValid) throw new InvalidOperationException(model.FirstDiagnostic.ToString());
-            return SolveTarget(model.Value, powerWatts);
+            var target = SolveTarget(model.Value, powerWatts);
+            if (!pack.UsesTransportCycle) return target;
+
+            double[] powers = PublishedChannelPowers.Value;
+            double scale = powerWatts / powers.Sum();
+            return new PracticeChannelPowerReference(target.NodePowerWatts.Select((watts, i) =>
+                watts / target.ChannelPowerWatts[i / 12] * powers[i / 12] * scale).ToArray(),
+                target.DataPackVersion, target.CoefficientBindingDigest);
         }
+
+        private static readonly Lazy<double[]> PublishedChannelPowers = new Lazy<double[]>(() =>
+        {
+            using var stream = typeof(PracticeChannelPowerReference).Assembly.GetManifestResourceStream(
+                "ReactorSim.Core.RoubenChannelPowers") ?? throw new InvalidDataException("Missing published channel-power map.");
+            using var reader = new StreamReader(stream);
+            var rows = reader.ReadToEnd().Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                    .Select(value => double.Parse(value, CultureInfo.InvariantCulture)).ToArray()).ToArray();
+            var positions = Enumerable.Range(0, (int)Candu6CoreTopologyFactory.ChannelCount)
+                .Select(i => Candu6CoreTopologyFactory.GetPosition((uint)i)).ToArray();
+            if (rows.Length != 22 || positions.GroupBy(p => p.DisplayRow).Any(g => g.Count() != 2 * rows[g.Key].Length))
+                throw new InvalidDataException("Published channel-power map does not match the standard lattice.");
+            var mw = positions.Select(p => rows[p.DisplayRow][Math.Max(p.Column, 21 - p.Column) - 11]).ToArray();
+            if (mw.Any(value => !ContractValidation.IsFinite(value) || value <= 0) ||
+                Math.Abs(mw.Sum() * 1e6 / PracticeBurnupCalibration.NominalPowerWatts - 1) > .01)
+                throw new InvalidDataException("Published channel-power values or units are invalid.");
+            return mw;
+        });
 
         private static PracticeChannelPowerReference SolveTarget(FullCoreDiffusionModel model, double powerWatts)
         {
@@ -123,14 +151,16 @@ namespace ReactorSim.Core
             if ((circular != null && (!_dataPack.UsesReferenceLattice || _dataPack.PracticePhysics.Local.Reflector != null)) ||
                 (frozen != null && frozen.Coefficients.Circular != circular))
                 return InvalidSolve("PracticeReference.Reflector.Invalid", "reflector", "Expected a single matching reflector on the reference lattice.");
+            var activeDevices = devices ?? _dataPack.PracticePhysics.Local.DeviceSupercells;
             if (!ContractValidation.IsFinite(zoneFill) || zoneFill < 0 || zoneFill > 1 ||
                 (devices != null && !_dataPack.UsesReferenceLattice) ||
-                (devices == null && (!adjustersInserted || frozen != null)))
+                (activeDevices == null && (!adjustersInserted || frozen != null)))
                 return InvalidSolve("PracticeReference.Device.Invalid", "devices", "Expected valid fill and reference lattice device inputs.");
             if (frozen != null && (frozen.DataPack != _dataPack ||
-                frozen.StaticAbsorptionOverlay?.SourceIdentity != devices!.Identity))
+                frozen.StaticAbsorptionOverlay?.SourceIdentity != activeDevices!.Identity))
                 return InvalidSolve("PracticeReference.Device.Mismatch", "frozen", "Expected a converged solve with the same pack and device file.");
-            var deviceField = devices?.Map(_stencil, zoneFill, adjustersInserted);
+            var deviceField = activeDevices?.Map(_stencil,
+                _dataPack.Layout, Enumerable.Repeat(zoneFill, 14).ToArray(), adjustersInserted);
             // Inventory supplies identities and material labels. The solve uses interval averages.
             var state = exposure == null ? SyntheticGameCoreState.CreateAgedPractice(layout: _dataPack.Layout) :
                 SyntheticGameCoreState.CreateAgedPractice(Enumerable.Repeat(0.5, (int)_dataPack.Layout.ChannelCount).ToArray(), exposure, layout: _dataPack.Layout);
@@ -168,7 +198,7 @@ namespace ReactorSim.Core
             // Supercell liquid water is already in the group constants. The static
             // overlay then contains only the live-minus-tabulated xenon correction.
             var overlay = frozen != null ? ContractValidationResult<StaticAbsorptionOverlay>.Valid(frozen.StaticAbsorptionOverlay!)
-                : _dataPack.CreatePracticeZoneMapping().TryBuildOverlay(Enumerable.Repeat(devices == null ? zoneFill : 0.0, 14).ToArray());
+                : _dataPack.CreatePracticeZoneMapping().TryBuildOverlay(Enumerable.Repeat(deviceField == null ? zoneFill : 0.0, 14).ToArray());
             if (!overlay.IsValid) return InvalidSolve(overlay.FirstDiagnostic.Code, overlay.FirstDiagnostic.Path, overlay.FirstDiagnostic.Message);
             var effective = ApplyStaticAbsorptionOverlay(coefficients.Value, overlay.Value);
             if (!effective.IsValid) return InvalidSolve(effective.FirstDiagnostic.Code, effective.FirstDiagnostic.Path, effective.FirstDiagnostic.Message);
@@ -187,8 +217,8 @@ namespace ReactorSim.Core
                 {
                     int n = node.FlatIndex;
                     var c = coefficients.Value.Nodes[n];
-                    double f = c.FissionGroup1PerM * solved.Value.Group1Flux[n] +
-                        c.FissionGroup2PerM * solved.Value.Group2Flux[n];
+                    double f = PracticeXenonData.FissionRateDensity(c, solved.Value.Group1Flux[n],
+                        solved.Value.Group2Flux[n], solved.Value.NodePowerWatts[n]);
                     double xe = (physics.GammaI + physics.GammaXe) * f /
                         (physics.LambdaXe + physics.SigmaFast * solved.Value.Group1Flux[n] +
                          physics.SigmaThermalCapture * solved.Value.Group2Flux[n]);
@@ -208,7 +238,7 @@ namespace ReactorSim.Core
                         <= 4 * _dataPack.ConvergencePolicy.SourceShapeTolerance * powerWatts / _stencil.NodeCount);
                 if (pass > 0 && error <= tolerance && shapeSettled) return solved;
                 previousPower = solved.Value.NodePowerWatts;
-                var combined = StaticAbsorptionOverlay.TryCreate(devices?.Identity ?? "time-average-equilibrium-xenon-replacement", entries,
+                var combined = StaticAbsorptionOverlay.TryCreate(activeDevices?.Identity ?? "time-average-equilibrium-xenon-replacement", entries,
                     Mesh != null ? overlay.Value : null);
                 if (!combined.IsValid) return InvalidSolve(combined.FirstDiagnostic.Code, combined.FirstDiagnostic.Path, combined.FirstDiagnostic.Message);
                 if (_dataPack.PracticePhysics.Local.HasFeedback)

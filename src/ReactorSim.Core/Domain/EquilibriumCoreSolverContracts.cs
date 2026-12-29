@@ -481,7 +481,8 @@ namespace ReactorSim.Core
                     }
                     var combined = StaticAbsorptionOverlay.TryCreate(
                         prepared.BackgroundOverlay.SourceIdentity + "+" + staticAbsorptionOverlay.SourceIdentity, entries.Values,
-                        _spatialModel.Mesh != null && staticAbsorptionOverlay.SourceIdentity == PracticeLiquidZoneRrsIdentity.OverlayIdentity
+                        (_spatialModel.Mesh != null || staticAbsorptionOverlay.TransportZoneFills != null) &&
+                        staticAbsorptionOverlay.SourceIdentity == PracticeLiquidZoneRrsIdentity.OverlayIdentity
                             ? staticAbsorptionOverlay : null);
                     if (!combined.IsValid) return InvalidCandidate(combined.FirstDiagnostic.Code,
                         combined.FirstDiagnostic.Path, combined.FirstDiagnostic.Message);

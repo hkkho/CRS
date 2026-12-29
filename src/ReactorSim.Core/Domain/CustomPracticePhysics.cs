@@ -15,7 +15,8 @@ namespace ReactorSim.Core
 
         public CustomPracticePhysics(JObject values, double iodineYield = PracticeXenonData.GammaI,
             double xenonYield = PracticeXenonData.GammaXe, double thermalCaptureM2 = PracticeXenonData.SigmaGroup2M2,
-            double thermalWorthScale = 1, CoreLayout? layout = null, PracticeIncrements? increments = null)
+            double thermalWorthScale = 1, CoreLayout? layout = null, PracticeIncrements? increments = null,
+            double fastCaptureM2 = PracticeXenonData.SigmaGroup1M2)
         {
             double Scale(string name) => values.Value<double?>(name) ?? 1;
             Increments = increments;
@@ -28,9 +29,9 @@ namespace ReactorSim.Core
             GammaXe = xenonYield * Scale("xenon_yield_multiplier");
             LambdaI = PracticeXenonData.LambdaI / Scale("iodine_half_life_multiplier");
             LambdaXe = PracticeXenonData.LambdaXe / Scale("xenon_half_life_multiplier");
-            SigmaFast = values.Value<double?>("xenon_fast_absorption_m2") ?? PracticeXenonData.SigmaGroup1M2;
+            SigmaFast = values.Value<double?>("xenon_fast_absorption_m2") ?? fastCaptureM2;
             SigmaThermalCapture = thermalCaptureM2 * Scale("xenon_thermal_absorption_multiplier");
-            // The compact diffusion group's reaction worth is an independently fitted surrogate.
+            // Legacy synthetic packs can fit the compact group's worth separately.
             SigmaThermal = SigmaThermalCapture * thermalWorthScale;
         }
 
@@ -60,12 +61,16 @@ namespace ReactorSim.Core
         public CoreLayout Layout => PracticePhysics.Layout;
         public bool UsesReferenceLattice => PracticePhysics.Local.Library?.IsReference == true;
         public bool UsesBundleLibrary => PracticePhysics.Local.Library != null;
+        internal bool UsesDeviceSupercells => PracticePhysics.Local.DeviceSupercells != null;
+        public bool UsesTransportCycle => UsesReferenceLattice && UsesDeviceSupercells && PracticePhysics.Local.Reflector != null;
         public double PracticeThermalPowerMultiplier => PracticePhysics.ThermalPowerMultiplier;
 
         public PracticeLiquidZoneRrsMapping CreatePracticeZoneMapping()
         {
-            var result = PracticeLiquidZoneRrsMapping.TryCreateCandu6(
-                PracticePhysics.ZoneFastAbsorption, PracticePhysics.ZoneThermalAbsorption, Layout);
+            var result = UsesDeviceSupercells
+                ? PracticeLiquidZoneRrsMapping.TryCreateCandu6(0, 0, Layout, transport: true)
+                : PracticeLiquidZoneRrsMapping.TryCreateCandu6(
+                    PracticePhysics.ZoneFastAbsorption, PracticePhysics.ZoneThermalAbsorption, Layout);
             if (!result.IsValid) throw new InvalidOperationException(result.FirstDiagnostic.ToString());
             return result.Value;
         }
@@ -192,7 +197,7 @@ namespace ReactorSim.Core
                     if (value < minimum || value > maximum)
                         return Invalid("CustomPhysics.PracticeRange.Invalid", path, "The value is outside the supported practice range.");
                 }
-                field.Replace(new JValue(value));
+                field.Value = value;
             }
 
             if (practice.Properties().Any(p => p.Name.StartsWith("grid_", StringComparison.Ordinal)) &&
@@ -218,6 +223,18 @@ namespace ReactorSim.Core
             if (practice["radial_reflector_m"] != null && branch == 0)
                 return Invalid("CustomPhysics.Reflector.Lattice", "practice.radial_reflector_m",
                     "The explicit reflector requires bundle diffusion coefficients.");
+            if (practice["device_supercells"] != null)
+            {
+                if (practice.Value<double>("device_supercells") != 1 || branch == 0)
+                    return Invalid("CustomPhysics.Devices.Lattice", "practice.device_supercells",
+                        "Transport device supercells require a DRAGON bundle branch and a setting of 1.");
+                if (practice.Value<double>("lzc_fast_absorption_multiplier") != 1 ||
+                    practice.Value<double>("lzc_thermal_absorption_multiplier") != 1 ||
+                    overrides.Keys.Any(k => k.StartsWith("adjusters.", StringComparison.Ordinal)))
+                    return Invalid("CustomPhysics.Devices.Conflict", "practice.device_supercells",
+                        "Reset synthetic adjuster and liquid-zone absorption settings to use transport device supercells.");
+                root["device_supercell_identity"] = DeviceSupercell.Embedded.Identity;
+            }
             if (branch > 0)
             {
                 if (practice.Properties().Any(p => p.Name.StartsWith("grid_", StringComparison.Ordinal)) ||
@@ -228,6 +245,9 @@ namespace ReactorSim.Core
                     return Invalid("CustomPhysics.Bundle.Conflict", "practice",
                         "Reset fuel and xenon rows, illustrative feedback, uniform poison and the sensitivity grid before selecting DRAGON.");
                 new BundleLibrary(practice).Bind(root);
+                if (root["xenon_kinetics"]?["fast_capture_m2"] != null &&
+                    !overrides.ContainsKey("practice.xenon_fast_absorption_m2"))
+                    practice.Remove("xenon_fast_absorption_m2");
                 if (practice["radial_reflector_m"] != null)
                 {
                     // Bind the condensed material and mesh to the opt-in pack identity.
@@ -236,8 +256,8 @@ namespace ReactorSim.Core
                         RadialReflector.S12, RadialReflector.S21);
                 }
             }
-            // Warm starts change the floating-point convergence path for refined replays only.
-            if (practice["refine_devices"] != null) root["mesh_solver_revision"] = 3;
+            // Refined transverse conductances use each subcell's boundary distance.
+            if (practice["refine_devices"] != null) root["mesh_solver_revision"] = 4;
             string version = CustomPracticeVersionPrefix + BitConverter.ToString(Sha256(root.ToString(Formatting.None)))
                 .Replace("-", string.Empty).ToLowerInvariant();
             var table = root["coefficient_tables"]![0]!;

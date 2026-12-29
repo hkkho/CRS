@@ -30,6 +30,8 @@ if (profilePath !== undefined && (!profilePath || profile)) {
 }
 const customPhysics = profilePath ? JSON.parse(readFileSync(profilePath, "utf8")) : profile && Object.fromEntries(
   Object.entries(profile.parameters.practice).map(([key, value]) => [`practice.${key}`, value]));
+const referencePhysics = process.argv.includes("--reference");
+if (referencePhysics && (!threeHour || customPhysics)) throw new Error("Use --reference with --three-hour or --fast and no custom profile.");
 const browser = await chromium.launch({ headless: true });
 try {
   const page = await browser.newPage();
@@ -48,7 +50,7 @@ try {
     });
     await page.addScriptTag({ content: parser.outputFiles[0].text });
   }
-  const runs = await page.evaluate(async ({ seeds, batches, verifyLegacy, measureReset, customPhysics, reportTerminal, pacingMode, fast }) => {
+  const runs = await page.evaluate(async ({ seeds, batches, verifyLegacy, measureReset, customPhysics, referencePhysics, reportTerminal, pacingMode, fast }) => {
     const entry = document.querySelector('script[type="module"][src]').src;
     const source = await (await fetch(entry)).text();
     const workerAsset = source.match(/wasmWorker-[A-Za-z0-9_-]+\.js/)?.[0];
@@ -101,7 +103,8 @@ try {
       try {
         await exchange();
         const initializationStart = performance.now();
-        const initial = await exchange({ type: "initialize", mode: "play", seed, pacingMode, customPhysics });
+        const initial = await exchange({ type: "initialize", mode: "play", seed, pacingMode, customPhysics,
+          ...(referencePhysics ? { referencePhysics } : {}) });
         const initialResult = JSON.parse(initial.resultJson);
         if (!initialResult.accepted || initialResult.snapshot.pacingMode !== pacingMode ||
             initialResult.snapshot.core.channelCount !== 380 ||
@@ -195,7 +198,7 @@ try {
         worker.terminate();
       }
     }
-  }, { seeds, batches, verifyLegacy, measureReset, customPhysics, reportTerminal, pacingMode, fast });
+  }, { seeds, batches, verifyLegacy, measureReset, customPhysics, referencePhysics, reportTerminal, pacingMode, fast });
   if (errors.length) throw new Error(errors.join(" | "));
   const measured = runs.flatMap(run => run.samples.filter(sample => !sample.warmup));
   const expected = seeds.length * (batches.length - 1);
@@ -208,7 +211,8 @@ try {
     allCommandsUnderFiveSeconds: measured.length === expected && measured.every(sample => sample.elapsedMs < 5000),
     startupRippleBelowGoal: runs.every(run => run.startup.maximumRipple < 1.08),
   };
-  console.log(JSON.stringify({ url, pacingMode, stepHours: fast ? 6 : threeHour ? 3 : 12, chromium: browser.version(), buildInfo, customPhysics, verifiedLegacyParity: verifyLegacy, targets, runs }, null, 2));
+  console.log(JSON.stringify({ url, pacingMode, stepHours: fast ? 6 : threeHour ? 3 : 12, chromium: browser.version(), buildInfo,
+    customPhysics, ...(referencePhysics ? { referencePhysics } : {}), verifiedLegacyParity: verifyLegacy, targets, runs }, null, 2));
 } finally {
   await browser.close();
 }

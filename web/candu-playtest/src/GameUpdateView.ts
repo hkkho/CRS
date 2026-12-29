@@ -91,7 +91,8 @@ export class GameUpdateView {
   private render(): void {
     const snapshot = this.session.snapshot;
     const pack = snapshot?.dataPackId ?? "";
-    const physics = pack.startsWith(CUSTOM_PHYSICS_PACK_PREFIX) ? "Custom physics" : pack.includes("xenon-v11")
+    const physics = pack.startsWith(CUSTOM_PHYSICS_PACK_PREFIX)
+      ? (snapshot?.provenance?.isModified === false ? "DRAGON reference" : "Custom physics") : pack.includes("xenon-v11")
       ? "Iodine–xenon calibration" : pack.includes("diffusion-v10")
       ? "Reduced diffusion · Axial extrapolation"
       : pack.includes("radial-circle-v9")

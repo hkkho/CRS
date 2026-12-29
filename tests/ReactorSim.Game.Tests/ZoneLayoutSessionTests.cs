@@ -26,7 +26,7 @@ public sealed class ZoneLayoutSessionTests
         var edits = profile.RootElement.GetProperty("parameters").GetProperty("practice")
             .EnumerateObject().ToDictionary(property => "practice." + property.Name, property => property.Value.GetDouble());
         var pack = FullCoreDiffusionDataPack.TryLoadPracticeOverrides(edits).Value;
-        Assert.True(pack.UsesReferenceLattice);
+        Assert.True(pack.UsesTransportCycle);
         Assert.Equal(1, pack.PracticeThermalPowerMultiplier);
         return pack;
     }
@@ -74,10 +74,10 @@ public sealed class ZoneLayoutSessionTests
         Assert.InRange(System.Math.Abs(shipped.Reactivity), 0, 1e-5);
         Assert.InRange(System.Math.Abs(fresh.Reactivity - shipped.Reactivity), 0, 1e-8);
         Assert.True(shipped.ChannelRmsFraction <= 0.005);
-        Assert.InRange(shipped.BundlesPerDay, 14.9999, 15.0001);
+        Assert.InRange(shipped.BundlesPerDay, 14.5, 15.5);
         Assert.InRange(shipped.MeanDischarge, 7.5 * 0.95, 7.5 * 1.05);
-        Assert.Equal(fresh.LossPerM, shipped.LossPerM, 7);
-        Assert.InRange(shipped.LossPerM, 0, 0.02);
+        Assert.Equal(0, fresh.LossPerM);
+        Assert.Equal(0, shipped.LossPerM);
         Assert.True(shipped.Reference.NodePowerWatts.Max() <= 800000);
         Assert.True(shipped.Reference.ChannelPowerWatts.Max() <= 6600000);
         Assert.All(fresh.DischargeMwDayPerKg.Zip(shipped.DischargeMwDayPerKg), pair =>
@@ -95,12 +95,12 @@ public sealed class ZoneLayoutSessionTests
     [InlineData(1001)]
     [InlineData(1002)]
     [InlineData(1003)]
-    public void TransportProfileTracksFullPowerReferenceAcrossDailyAdvance(int seed)
+    public void TransportProfileTracksFullPowerReferenceAcrossThreeHourAdvance(int seed)
     {
         var pack = ReferenceProfile();
         const double power = PracticeGameSessionFactory.PracticeReferencePowerWatts;
         var reference = PracticeChannelPowerReference.Create(pack, power);
-        var session = PracticeGameSessionFactory.CreateBrowserPlaytest((ulong)seed, ShiftProgress.PracticeId, false, true, pack);
+        var session = PracticeGameSessionFactory.CreateSingleOrderPlaytest((ulong)seed, threeHour: true, customPack: pack);
         Assert.Equal(power, reference.ThermalPowerWatts, 3);
         Assert.Equal(power, session.CurrentSpatialCandidate.NodePowerWatts.Sum(), 3);
         Assert.True(session.CurrentSpatialCandidate.NodePowerWatts.Max() < 900000);
@@ -119,10 +119,9 @@ public sealed class ZoneLayoutSessionTests
         Assert.True(session.CommitDay(0, System.Array.Empty<uint>()).Accepted);
         Assert.True(session.CurrentLiquidZoneRrs.VerificationCandidateSolveCount > 0);
         AssertReferenceTarget(session, reference);
-        Assert.True(session.CommitDay(0, System.Array.Empty<uint>()).Accepted);
-        Assert.True(session.CommitDay(1, new uint[] { 210 }).Accepted);
-        Assert.True(session.CommitDay(1, new uint[] { 45, 324 }).Accepted);
-        Assert.False(session.Snapshot.IsGameOver);
+        Assert.True(session.CommitDay(0, new uint[] { 210 }).Accepted);
+        Assert.True(session.CommitDay(0, new uint[] { 45 }).Accepted);
+        Assert.False(session.Snapshot.IsGameOver, session.Snapshot.GameOverReason);
         Assert.All(session.CoreState.EnumerateBundles(), b =>
             Assert.Equal(PracticeBurnupCalibration.BundleMassKg, b.HeavyMetalMassKg));
         AssertReferenceTarget(session, reference);

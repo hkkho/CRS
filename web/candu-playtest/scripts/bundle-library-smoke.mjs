@@ -17,6 +17,9 @@ try {
     throw new Error("Reference branch did not load.");
   if (Number(await dialog.locator('[name="practice.thermal_power_multiplier"]').inputValue()) !== 1)
     throw new Error("The DRAGON example must start at full thermal power.");
+  if (await dialog.locator('[name="practice.device_supercells"]').inputValue() !== "1" ||
+      await dialog.locator('[name="practice.radial_reflector_m"]').inputValue() !== "0.68")
+    throw new Error("The DRAGON example lost its transport devices or heavy-water reflector.");
   await dialog.locator("button[type=submit]").click();
   await page.locator("[data-game-start]").waitFor({ timeout: 120000 });
   await page.locator("[data-game-start]").click();

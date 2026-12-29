@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
 using Newtonsoft.Json;
@@ -12,6 +13,18 @@ namespace ReactorSim.Core
     {
         public const string PracticeProfileFormat = "crs-physics-profile";
         public const int MaximumPracticeProfileBytes = 64 * 1024;
+
+        private static readonly Lazy<ContractValidationResult<FullCoreDiffusionDataPack>> ShippedReferenceProfile =
+            new Lazy<ContractValidationResult<FullCoreDiffusionDataPack>>(() =>
+            {
+                using var stream = typeof(FullCoreDiffusionDataPack).Assembly.GetManifestResourceStream("ReactorSim.Core.Bundle37Profile");
+                if (stream == null) return Invalid("FullCoreDiffusionDataPack.EmbeddedResource.Missing", "resource",
+                    "The embedded DRAGON practice profile could not be found.");
+                using var reader = new StreamReader(stream, Encoding.UTF8);
+                return TryLoadPracticeProfile(reader.ReadToEnd());
+            });
+
+        public static ContractValidationResult<FullCoreDiffusionDataPack> TryLoadReferencePractice() => ShippedReferenceProfile.Value;
 
         public static ContractValidationResult<FullCoreDiffusionDataPack> TryLoadPracticeProfile(string json)
         {

@@ -126,9 +126,13 @@ try {
   assert.match(await map.locator("[data-atlas-pin]").getAttribute("aria-label"), /^M21 /);
   const difference = metric => channels.locator(`[data-metric="${metric}"] td:last-child`);
   assert.equal(await fuel.innerText(), "Queue M22");
-  assert.equal(await difference("ripple").innerText(), "−5.0 pp");
+  const [selectedRipple, pinnedRipple] = await channels.locator('[data-metric="ripple"] td').allTextContents();
+  const deltaTenths = Math.round(Number.parseFloat(selectedRipple) * 10) - Math.round(Number.parseFloat(pinnedRipple) * 10);
+  assert.ok(deltaTenths < 0);
+  const magnitude = (Math.abs(deltaTenths) / 10).toFixed(1);
+  assert.equal(await difference("ripple").innerText(), `−${magnitude} pp`);
   await channels.getByRole("button", { name: /Swap · Select M21/ }).tap();
-  assert.equal(await difference("ripple").innerText(), "+5.0 pp");
+  assert.equal(await difference("ripple").innerText(), `+${magnitude} pp`);
   assert.equal(await fuel.innerText(), "Queue M21");
   assert.equal(await game.locator("[data-fuel-queue]").textContent(), "Queue empty");
   assert.equal(await selected.textContent(), "M21");
@@ -165,9 +169,15 @@ try {
     assert.equal(await sortPower.locator("..").getAttribute("aria-sort"), "ascending");
   }
   await sortPower.tap();
+  assert.equal(await sortPower.locator("..").getAttribute("aria-sort"), "descending");
+  const listedPowers = (await channels.locator("#atlas-list tbody td:first-of-type").allTextContents()).map(Number);
+  assert.equal(listedPowers.length, 5);
+  assert.deepEqual(listedPowers, listedPowers.slice().sort((a, b) => b - a));
   await page.screenshot({ path: "artifacts/mobile/channels.png" });
-  await channels.locator("[data-pick]").first().tap();
-  assert.equal(await selected.textContent(), "E14");
+  const firstChannel = channels.locator("[data-pick]").first();
+  const firstLabel = await firstChannel.textContent();
+  await firstChannel.tap();
+  assert.equal(await selected.textContent(), firstLabel);
   assert.equal(await game.locator("[data-fuel-queue]").textContent(), "Queue empty");
   await channels.getByRole("button", { name: "Unpin M22" }).press("Escape");
   await settle();

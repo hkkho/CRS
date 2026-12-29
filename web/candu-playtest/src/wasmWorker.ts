@@ -8,7 +8,7 @@ import {
 import type { CustomPhysics } from "./customPhysics";
 
 type WorkerRequest =
-  | { id: number; type: "initialize"; mode: BridgeModeId; seed: number; pacingMode?: PacingMode; customPhysics?: CustomPhysics }
+  | { id: number; type: "initialize"; mode: BridgeModeId; seed: number; pacingMode?: PacingMode; customPhysics?: CustomPhysics; referencePhysics?: boolean }
   | { id: number; type: "get-snapshot" }
   | { id: number; type: "dispatch"; commandJson: string; profile?: boolean };
 
@@ -88,7 +88,7 @@ async function dispatchRequest(api: CanduPlaytestWasmExports, request: WorkerReq
       }
       return normalizeJson(await api.initialize(JSON.stringify({
         protocol: PROTOCOL_VERSION, mode: request.mode, seed: request.seed,
-        pacingMode: request.pacingMode, customPhysics: request.customPhysics,
+        pacingMode: request.pacingMode, customPhysics: request.customPhysics, referencePhysics: request.referencePhysics,
       })));
     case "get-snapshot":
       return normalizeJson(await api.getSnapshotJson());

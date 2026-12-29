@@ -62,7 +62,8 @@ export class DemoView {
   private gamepadButtons: readonly boolean[] = [];
 
   constructor(parent: HTMLElement, seed: number, private readonly leave: () => void, restore?: Promise<RunSave>,
-    onStart?: () => void, private readonly customPhysics?: CustomPhysics, readonly isTutorial = false, readonly threeHour = true) {
+    onStart?: () => void, private readonly customPhysics?: CustomPhysics, readonly isTutorial = false, readonly threeHour = true,
+    readonly referencePhysics = false) {
     this.element.className = "reactor-arcade reactor-demo";
     this.element.innerHTML = `<header><i class="station-symbol" aria-hidden="true"></i><div class="station-name"><p class="arcade-kicker">CRS / TIME BASED</p><h1>Candu Refuelling Simulator</h1></div><div class="station-status"><span data-live>Preparing core…</span><span data-core-id></span></div><nav aria-label="Run controls">
       <div class="demo-playback" role="group" aria-label="Playback">
@@ -196,7 +197,8 @@ export class DemoView {
         button.setAttribute("aria-label", speed);
       }
     }
-    const createBridge = (coreSeed: number) => createCanduPlaytestBridge({ initialPacingMode: threeHour ? "demo-3h" : "demo", initialSeed: coreSeed, customPhysics });
+    const createBridge = (coreSeed: number) => createCanduPlaytestBridge({ initialPacingMode: threeHour ? "demo-3h" : "demo",
+      initialSeed: coreSeed, customPhysics, referencePhysics });
     this.loop = new DemoLoop(createBridge(seed), undefined, true, createBridge, restore, isTutorial);
     if (isTutorial) {
       this.element.classList.add("reactor-tutorial");

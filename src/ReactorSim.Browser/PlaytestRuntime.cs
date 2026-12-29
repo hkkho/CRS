@@ -190,8 +190,19 @@ namespace ReactorSim.Browser
                         return SerializeError("initialize", PlaytestProtocol.Diagnostic("Browser.Pacing.Invalid", "pacingMode", "Use daily-turn, demo, demo-3h or real-time."), _runtime);
                     FullCoreDiffusionDataPack? customPack = null;
                     string? customPhysicsJson = null;
+                    bool referencePhysics = false;
+                    if (PlaytestInput.TryGetProperty(root, out JsonElement reference, "referencePhysics"))
+                    {
+                        if (reference.ValueKind != JsonValueKind.True && reference.ValueKind != JsonValueKind.False)
+                            return CustomPhysicsError("initialize", "referencePhysics must be a boolean.");
+                        referencePhysics = reference.GetBoolean();
+                        if (referencePhysics && pacing != GameSession.ThreeHourMode)
+                            return CustomPhysicsError("initialize", "The reference profile requires three-hour free practice.");
+                    }
                     if (PlaytestInput.TryGetProperty(root, out JsonElement physics, "customPhysics"))
                     {
+                        if (referencePhysics)
+                            return CustomPhysicsError("initialize", "Choose either the reference profile or custom physics.");
                         if ((pacing != "demo" && pacing != GameSession.ThreeHourMode) || shiftId != ShiftProgress.PracticeId)
                             return CustomPhysicsError("initialize", "Custom physics requires a time-based free practice run.");
                         if (physics.ValueKind != JsonValueKind.Object)
@@ -226,8 +237,8 @@ namespace ReactorSim.Browser
                         }
                     }
                     BridgeRuntime candidate;
-                    try { candidate = CreateRuntime(mode, requestJson ?? "{}", seed, shiftId, pacing, customPack, customPhysicsJson); }
-                    catch (Exception error) when (customPack != null && IsCustomStartupFailure(error))
+                    try { candidate = CreateRuntime(mode, requestJson ?? "{}", seed, shiftId, pacing, customPack, customPhysicsJson, referencePhysics); }
+                    catch (Exception error) when ((customPack != null || referencePhysics) && IsCustomStartupFailure(error))
                     {
                         return CustomPhysicsError("initialize", "Custom core could not initialize. " + error.Message);
                     }
@@ -389,15 +400,19 @@ namespace ReactorSim.Browser
                             return SerializeError("dispatch", PlaytestProtocol.Diagnostic("Browser.Pacing.Invalid", "pacingMode", "Use daily-turn, demo, demo-3h or real-time."), _runtime);
                         var customPack = _runtime.CustomPack;
                         var customPhysicsJson = _runtime.CustomPhysicsJson;
+                        bool referencePhysics = _runtime.ReferencePhysics;
                         if (customPack != null && ((pacing != "demo" && pacing != GameSession.ThreeHourMode) || shiftId != ShiftProgress.PracticeId))
                             return CustomPhysicsError("dispatch", "Custom physics requires a time-based free practice run.");
+                        if (referencePhysics && pacing != GameSession.ThreeHourMode)
+                            return CustomPhysicsError("dispatch", "The reference profile requires three-hour free practice.");
                         string resetInitialization = "{\"protocol\":\"candu-playtest-v2\",\"mode\":\"play\",\"seed\":" +
                             resetSeed.ToString(CultureInfo.InvariantCulture) + ",\"shiftId\":\"" + shiftId + "\"" +
                             (pacing != "real-time" ? ",\"pacingMode\":\"" + pacing + "\"" : "") +
+                            (referencePhysics ? ",\"referencePhysics\":true" : "") +
                             (customPhysicsJson != null ? ",\"customPhysics\":" + customPhysicsJson : "") + "}";
                         BridgeRuntime candidate;
-                        try { candidate = CreateRuntime(_runtime.Mode, resetInitialization, resetSeed, shiftId, pacing, customPack, customPhysicsJson); }
-                        catch (Exception error) when (customPack != null && IsCustomStartupFailure(error))
+                        try { candidate = CreateRuntime(_runtime.Mode, resetInitialization, resetSeed, shiftId, pacing, customPack, customPhysicsJson, referencePhysics); }
+                        catch (Exception error) when ((customPack != null || referencePhysics) && IsCustomStartupFailure(error))
                         {
                             return CustomPhysicsError("dispatch", "Custom core could not reset. " + error.Message);
                         }
@@ -414,7 +429,7 @@ namespace ReactorSim.Browser
                     }
                     else if (IsEngineeringCommand(commandType))
                     {
-                        if (_runtime.CustomPack != null)
+                        if (_runtime.CustomPack != null || _runtime.ReferencePhysics)
                             return CustomPhysicsError("dispatch", "Edit custom physics from the main screen before starting a run.");
                         execution = DispatchEngineering(_runtime, commandType, payload);
                     }
@@ -583,15 +598,15 @@ namespace ReactorSim.Browser
             string initializationJson,
             ulong seed = PlaytestProtocol.PracticeSeed,
             string shiftId = ShiftProgress.PracticeId, string pacing = "daily-turn",
-            FullCoreDiffusionDataPack? customPack = null, string? customPhysicsJson = null)
+            FullCoreDiffusionDataPack? customPack = null, string? customPhysicsJson = null, bool referencePhysics = false)
         {
             return new BridgeRuntime(
                 mode,
                 initializationJson,
                 pacing == GameSession.ThreeHourMode
-                    ? PracticeGameSessionFactory.CreateSingleOrderPlaytest(seed, threeHour: true, customPack: customPack)
+                    ? PracticeGameSessionFactory.CreateSingleOrderPlaytest(seed, threeHour: true, customPack, referencePhysics)
                     : PracticeGameSessionFactory.CreateBrowserPlaytest(seed, shiftId, pacing == "daily-turn", pacing == "demo", customPack),
-                customPack, customPhysicsJson);
+                customPack, customPhysicsJson, referencePhysics);
         }
 
         private static bool IsCustomStartupFailure(Exception error) =>
@@ -1206,7 +1221,7 @@ namespace ReactorSim.Browser
                 string mode,
                 string initializationJson,
                 GameSession playSession,
-                FullCoreDiffusionDataPack? customPack, string? customPhysicsJson)
+                FullCoreDiffusionDataPack? customPack, string? customPhysicsJson, bool referencePhysics)
             {
                 Mode = mode;
                 InitializationJson = initializationJson;
@@ -1214,13 +1229,16 @@ namespace ReactorSim.Browser
                 PlaySession = playSession;
                 CustomPack = customPack;
                 CustomPhysicsJson = customPhysicsJson;
+                ReferencePhysics = referencePhysics;
                 LastDetailedProjection = playSession.CurrentSpatialCandidate;
             }
 
             public string Mode { get; }
             public FullCoreDiffusionDataPack? CustomPack { get; }
             public string? CustomPhysicsJson { get; }
-            public string DataPackId => CustomPack?.Descriptor.DataPackVersion ?? DefaultDataPackId;
+            public bool ReferencePhysics { get; }
+            public string DataPackId => ReferencePhysics ? PlaySession.CurrentSpatialCandidate.DataPack.Descriptor.DataPackVersion :
+                CustomPack?.Descriptor.DataPackVersion ?? DefaultDataPackId;
 
             public string InitializationJson { get; }
 

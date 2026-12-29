@@ -207,12 +207,17 @@ namespace ReactorSim.Core
                     !TryReadDouble(kinetics, "thermal_capture_m2", path + ".thermal_capture_m2", out double thermalCapture, out failure) ||
                     !TryReadDouble(kinetics, "thermal_worth_scale", path + ".thermal_worth_scale", out double thermalWorthScale, out failure))
                     return Invalid(failure);
+                double fastCapture = PracticeXenonData.SigmaGroup1M2;
+                if (kinetics["fast_capture_m2"] != null &&
+                    !TryReadDouble(kinetics, "fast_capture_m2", path + ".fast_capture_m2", out fastCapture, out failure))
+                    return Invalid(failure);
                 if (iodineYield < 0 || xenonYield < 0 || iodineYield + xenonYield > 1 ||
-                    thermalCapture <= 0 || thermalCapture > 1e-21 || thermalWorthScale <= 0 || thermalWorthScale > 1)
+                    fastCapture < 0 || fastCapture > 1e-21 || thermalCapture <= 0 || thermalCapture > 1e-21 ||
+                    thermalWorthScale <= 0 || thermalWorthScale > 1)
                     return Invalid("FullCoreDiffusionDataPack.XenonKinetics.Invalid", path,
-                        "Xenon kinetics require nonnegative yields summing to at most one, thermal capture in (0, 1e-21] m², and a worth scale in (0, 1].");
+                        "Xenon kinetics require nonnegative yields summing to at most one, fast capture in [0, 1e-21] m², thermal capture in (0, 1e-21] m², and a worth scale in (0, 1].");
                 practicePhysics = new CustomPracticePhysics(practiceOverrides ?? new JObject(), iodineYield, xenonYield,
-                    thermalCapture, thermalWorthScale, face, increments);
+                    thermalCapture, thermalWorthScale, face, increments, fastCapture);
             }
             if (!TryReadUInt32(root, "schema_version", "schema_version", out uint schemaVersion, out failure))
             {

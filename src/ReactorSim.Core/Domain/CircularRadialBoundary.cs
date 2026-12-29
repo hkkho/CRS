@@ -19,11 +19,12 @@ namespace ReactorSim.Core
         public double ExtrapolationDistanceM { get; }
         public double ExtrapolatedRadiusM => CoreRadiusM + ExtrapolationDistanceM;
 
-        internal double DistanceM(ChannelTopology channel, TopologyFace face)
+        internal double DistanceM(ChannelTopology channel, TopologyFace face,
+            double offsetXPitch = 0, double offsetYPitch = 0)
         {
             // Canonical 22 x 22 lattice is centred between coordinates 10 and 11.
-            double x = (channel.CoordinateX - 10.5) * PitchM;
-            double y = (channel.CoordinateY - 10.5) * PitchM;
+            double x = (channel.CoordinateX - 10.5 + offsetXPitch) * PitchM;
+            double y = (channel.CoordinateY - 10.5 + offsetYPitch) * PitchM;
             double r = ExtrapolatedRadiusM;
             switch (face)
             {

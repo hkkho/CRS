@@ -107,6 +107,30 @@ namespace ReactorSim.Browser.Tests
         }
 
         [Fact]
+        public void ReferenceThreeHourRunsKeepTheirPackAcrossRetryAndLeaveLegacyInitializationsAvailable()
+        {
+            var runtime = new PlaytestRuntime();
+            const string request = "{\"protocol\":\"candu-playtest-v2\",\"pacingMode\":\"demo-3h\",\"seed\":1001";
+            var reference = Parse(runtime.Initialize(request + ",\"referencePhysics\":true}"));
+            AssertAccepted(reference);
+            var snapshot = reference.GetProperty("snapshot");
+            string? pack = snapshot.GetProperty("dataPackId").GetString();
+            Assert.Equal(FullCoreDiffusionDataPack.TryLoadReferencePractice().Value.Descriptor.DataPackVersion, pack);
+            Assert.False(snapshot.GetProperty("provenance").GetProperty("isModified").GetBoolean());
+
+            var reset = Parse(runtime.Dispatch("{\"protocol\":\"candu-playtest-v2\",\"type\":\"reset\",\"seed\":1001}"));
+            AssertAccepted(reset);
+            Assert.Equal(pack, reset.GetProperty("snapshot").GetProperty("dataPackId").GetString());
+            Assert.Equal(snapshot.GetProperty("xenon").GetProperty("stateDigestHex").GetString(),
+                reset.GetProperty("snapshot").GetProperty("xenon").GetProperty("stateDigestHex").GetString());
+
+            var legacy = Parse(runtime.Initialize(request + "}"));
+            AssertAccepted(legacy);
+            Assert.Equal(PracticeGameSessionFactory.DiffusionDataPackVersion,
+                legacy.GetProperty("snapshot").GetProperty("dataPackId").GetString());
+        }
+
+        [Fact]
         public void InvalidProtocolModeTypeAndNumberInputsFailClosedWithoutChangingAuthority()
         {
             JsonElement baseline = Parse(PlaytestBridge.Initialize(PlayRequest));

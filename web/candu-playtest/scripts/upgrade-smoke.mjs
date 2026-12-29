@@ -149,6 +149,8 @@ try {
     await game.getByText('CRS / 3 HOUR CYCLE', { exact: true }).waitFor({ state: 'attached', timeout });
     check(await page.evaluate(() => JSON.parse(sessionStorage.getItem('candu-update-checkpoint')).threeHour === true),
       'The restored run lost its three-hour setting.');
+    check(await page.evaluate(() => JSON.parse(sessionStorage.getItem('candu-update-checkpoint')).referencePhysics === true),
+      'The restored run lost its reference physics selection.');
     await page.locator('[data-game-start]').click();
     await game.getByRole('button', { name: 'More', exact: true }).click();
     await game.getByRole('button', { name: 'Power change', exact: true }).click();

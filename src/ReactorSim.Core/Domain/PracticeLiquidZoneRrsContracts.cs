@@ -127,11 +127,12 @@ namespace ReactorSim.Core
         private readonly ReadOnlyCollection<IReadOnlyList<int>> _nodeIndicesByZone;
         private readonly string _mappingIdentity;
         private readonly string _provenance;
+        private readonly bool _transport;
 
         private PracticeLiquidZoneRrsMapping(
             IEnumerable<PracticeLiquidZoneRrsNodeBinding> nodes,
             IEnumerable<IReadOnlyList<int>> nodeIndicesByZone,
-            Digest32 mappingDigest, string mappingIdentity)
+            Digest32 mappingDigest, string mappingIdentity, bool transport = false)
         {
             _nodes = new ReadOnlyCollection<PracticeLiquidZoneRrsNodeBinding>(nodes.ToArray());
             _byNode = _nodes.ToDictionary(node => node.Node, node => node);
@@ -141,6 +142,7 @@ namespace ReactorSim.Core
                     .ToArray());
             _mappingIdentity = mappingIdentity;
             _provenance = PracticeLiquidZoneRrsIdentity.Provenance;
+            _transport = transport;
             MappingDigest = mappingDigest;
         }
 
@@ -174,6 +176,10 @@ namespace ReactorSim.Core
         public static ContractValidationResult<PracticeLiquidZoneRrsMapping> TryCreateCandu6(
             double group1Strength = PracticeLiquidZoneRrsIdentity.Group1AbsorptionPerMPerFillFraction,
             double group2Strength = PracticeLiquidZoneRrsIdentity.Group2AbsorptionPerMPerFillFraction, CoreLayout? layout = null)
+            => TryCreateCandu6(group1Strength, group2Strength, layout, transport: false);
+
+        internal static ContractValidationResult<PracticeLiquidZoneRrsMapping> TryCreateCandu6(
+            double group1Strength, double group2Strength, CoreLayout? layout, bool transport)
         {
             layout ??= Candu6CoreTopologyFactory.Standard;
             if (!ContractValidation.IsFinite(group1Strength) || !ContractValidation.IsFinite(group2Strength) ||
@@ -216,11 +222,15 @@ namespace ReactorSim.Core
                 }
             }
 
-            return TryCreate(nodes, layout);
+            return TryCreate(nodes, layout, transport);
         }
 
         public static ContractValidationResult<PracticeLiquidZoneRrsMapping> TryCreate(
             IEnumerable<PracticeLiquidZoneRrsNodeBinding> nodes, CoreLayout? layout = null)
+            => TryCreate(nodes, layout, transport: false);
+
+        private static ContractValidationResult<PracticeLiquidZoneRrsMapping> TryCreate(
+            IEnumerable<PracticeLiquidZoneRrsNodeBinding> nodes, CoreLayout? layout, bool transport)
         {
             layout ??= Candu6CoreTopologyFactory.Standard;
             if (nodes == null)
@@ -302,6 +312,7 @@ namespace ReactorSim.Core
 
             string mappingIdentity = layout == Candu6CoreTopologyFactory.Standard
                 ? PracticeLiquidZoneRrsIdentity.MappingIdentity : "custom-regions-v1:" + layout.Identity;
+            if (transport) mappingIdentity += ":device-supercells-v1";
             Digest32 digest = new Digest32(CanonicalStateEncoding.HashBody(
                 "CANDU-PRACTICE-LIQUID-ZONE-MAP-V1",
                 writer =>
@@ -345,7 +356,7 @@ namespace ReactorSim.Core
                 }));
 
             return ContractValidationResult<PracticeLiquidZoneRrsMapping>.Valid(
-                new PracticeLiquidZoneRrsMapping(canonical, indicesByZone, digest, mappingIdentity));
+                new PracticeLiquidZoneRrsMapping(canonical, indicesByZone, digest, mappingIdentity, transport));
         }
 
         public uint GetLogicalZoneId(NodeKey node)
@@ -416,7 +427,7 @@ namespace ReactorSim.Core
 
             return StaticAbsorptionOverlay.TryCreate(
                 PracticeLiquidZoneRrsIdentity.OverlayIdentity,
-                entries);
+                entries, null, _transport ? zoneFills : null);
         }
 
         private static bool IsCanonicalFinite(double value)

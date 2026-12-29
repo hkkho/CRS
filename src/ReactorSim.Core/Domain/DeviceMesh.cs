@@ -129,16 +129,41 @@ namespace ReactorSim.Core
                     int pieces = !split[i] ? 1 : side < 4 ? 2 : 4;
                     for (int k = 0; k < pieces; k++)
                     {
-                        int child = a + (split[i] ? Child(side, k) : 0);
+                        int quadrant = split[i] ? Child(side, k) : 0;
+                        int child = a + quadrant;
                         faces[child].Add(face);
+                        double fast = bound.Group1M2 / pieces;
+                        double thermal = bound.Group2M2 / pieces;
+                        if (pieces == 2 && face.Classification != BoundaryClassification.Reflective)
+                        {
+                            if (pack.RadialBoundary is { } circle)
+                            {
+                                var channel = coarse.Topology.GetChannel(node.Node.ChannelId);
+                                double offsetX = (quadrant & 1) == 0 ? -.25 : .25;
+                                double offsetY = quadrant < 2 ? .25 : -.25;
+                                double distance = circle.DistanceM(channel, face.Face, offsetX, offsetY);
+                                double scale = .5 * circle.PitchM / distance;
+                                fast = transverse.Group1M2 * scale;
+                                thermal = transverse.Group2M2 * scale;
+                            }
+                            else
+                            {
+                                // The parent conductance implies an extrapolation distance in pitches.
+                                fast = RefinePlanarBoundary(bound.Group1M2, transverse.Group1M2);
+                                thermal = RefinePlanarBoundary(bound.Group2M2, transverse.Group2M2);
+                            }
+                        }
                         _boundaries.Add(new SpatialBoundaryConductance(keys[child], face.Face,
-                            bound.Group1M2 / pieces, bound.Group2M2 / pieces));
+                            fast, thermal));
                     }
                 }
             }
             Stencil = new SpatialStencil(coarse.Topology, coarse.ChannelCount, coarse.BundlePositionCount,
                 keys.Select((key, j) => new SpatialNodeStencil(key, j, links[j], faces[j])).ToArray());
         }
+
+        private static double RefinePlanarBoundary(double boundary, double interior) =>
+            .5 * boundary / (1 - .25 * boundary / interior);
 
         private static int Child(int side, int k) => side switch
         {

@@ -39,4 +39,4 @@ The neutron diffusion paper derives the discrete solver, explains its verificati
 
 The [offline lattice generator](docs/physics/lattice-generator.md) turns radial few-group material data into a two-group **Custom physics** profile. Its worked example uses synthetic game data.
 
-Load the [37-element DRAGON profile](data/profiles/bundle37.json) in **Custom physics** to play with transport-derived fuel coefficients. The [library guide](docs/physics/bundle-library.md) covers local feedback, branch selection, validation and limitations.
+New **Start game** runs use the [37-element DRAGON reference profile](data/profiles/bundle37.json). Load the same profile in **Custom physics** to edit it. The [library guide](docs/physics/bundle-library.md) covers local feedback, branch selection, validation and limitations.

@@ -6,6 +6,18 @@ namespace ReactorSim.Core.Tests;
 
 public sealed class PracticeXenonTests
 {
+    [Fact]
+    public void DirectPowerResponseProducesFissionsForPoisonKinetics()
+    {
+        var response = SpatialFluxPowerResponse.TryCreate(0, 2e-13).Value;
+        var row = new SpatialNodeCoefficients(default, .04, .1, .2, .1, 0, 0, .03, .3, 1, 0, 0, response);
+        const double thermalFlux = 2e18;
+        double power = response.Group2WattsPerFluxDensity * thermalFlux;
+        double rate = PracticeXenonData.FissionRateDensity(row, 1e18, thermalFlux, power);
+        Assert.Equal(power / (.04 * 3.204353268e-11), rate);
+        Assert.True(PracticeXenonData.Advance(0, 0, rate, 1e18, thermalFlux, 1800).Xenon > 0);
+    }
+
     [Theory]
     [InlineData(1e-6)]
     [InlineData(180)]

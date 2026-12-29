@@ -12,6 +12,7 @@ namespace ReactorSim.Core
         internal readonly AxialEndReflector? Ends;
         private readonly int[] _indices;
         private readonly double[][] _returns;
+        private readonly double[] _returnRatePerUnitFlux;
         private readonly int[] _edgeIndex = Enumerable.Repeat(-1, 380).ToArray();
         private readonly int[] _faces = new int[380];
         private const int Slots = 12;
@@ -23,6 +24,7 @@ namespace ReactorSim.Core
             int n = moderator.Channels.Length;
             _indices = new int[2 * n];
             _returns = new double[2 * n][];
+            _returnRatePerUnitFlux = new double[2 * n];
             double area = PracticeAdjusters.LatticePitchM * PracticeAdjusters.LatticePitchM;
             var occupied = new HashSet<(int, int)>();
             for (uint c = 0; c < 380; c++)
@@ -41,7 +43,12 @@ namespace ReactorSim.Core
                 if (_faces[channel] == 0) throw new ArgumentException("Expected an exposed fuel channel.");
                 var row = _returns[i] = new double[2 * n];
                 for (int j = 0; j < row.Length; j++)
-                    if (i != j) row[j] = -moderator.Response[i, j] / area;
+                {
+                    if (i == j) continue;
+                    double response = -moderator.Response[i, j];
+                    row[j] = response / area;
+                    _returnRatePerUnitFlux[j] += response * PracticeAdjusters.BundleLengthM;
+                }
             }
         }
 
@@ -56,6 +63,19 @@ namespace ReactorSim.Core
         }
 
         internal double[] Scratch() => new double[_indices.Length * Slots];
+
+        internal double TotalReturnRate(IReadOnlyList<double> fast, IReadOnlyList<double> thermal)
+        {
+            double rate = 0;
+            for (int i = 0; i < _indices.Length; i++)
+            {
+                var flux = i < Moderator.Channels.Length ? fast : thermal;
+                double sum = 0;
+                for (int k = 0; k < Slots; k++) sum += flux[_indices[i] + k];
+                rate += _returnRatePerUnitFlux[i] * sum;
+            }
+            return rate;
+        }
 
         // Off-diagonal currents become positive sources. The iteration lags
         // them, while the residual always evaluates both groups at one state.

@@ -33,7 +33,7 @@ internal static class CycleAudit
                 (f * overlay.GetDeltaAbsorptionGroup1PerM(node.Node) + t * overlay.GetDeltaAbsorptionGroup2PerM(node.Node));
             production += c.VolumeM3 * (f * c.NuFissionGroup1PerM + t * c.NuFissionGroup2PerM);
             absorption += c.VolumeM3 * (f * c.AbsorptionGroup1PerM + t * c.AbsorptionGroup2PerM);
-            adjusters += Loss(pack.Adjusters!);
+            if (!pack.UsesTransportCycle) adjusters += Loss(pack.Adjusters!);
             zones += Loss(half);
             xe += Loss(raw.StaticAbsorptionOverlay!) - Loss(half);
         }
@@ -42,10 +42,15 @@ internal static class CycleAudit
         if (Math.Abs(reconstructed - raw.EffectiveK) > 1e-5)
             throw new InvalidDataException("Core neutron balance does not close.");
         Console.WriteLine(FormattableString.Invariant($"Raw k={raw.EffectiveK:F8}, balance k={reconstructed:F8}, corrected k={corrected.EffectiveK:F8}"));
-        Console.WriteLine(FormattableString.Invariant($"Per 1000 produced: axial {1000 * leakage.Axial:F3}, radial {1000 * leakage.Radial:F3}, adjusters {1000 * adjusters / production:F3}, zones {1000 * zones / production:F3}, Xe change {1000 * xe / production:F3}, surplus {1000 * raw.Reactivity:F3}"));
-        Console.WriteLine(FormattableString.Invariant($"Fuel production / absorption at raw flux: {production / (absorption - adjusters - zones - xe):F7}"));
+        Console.WriteLine(FormattableString.Invariant($"Per 1000 produced: axial {1000 * leakage.Axial:F3}, radial {1000 * leakage.Radial:F3}, Xe change {1000 * xe / production:F3}, surplus {1000 * raw.Reactivity:F3}"));
+        if (!pack.UsesTransportCycle)
+            Console.WriteLine(FormattableString.Invariant($"Synthetic overlay captures per 1000 produced: adjusters {1000 * adjusters / production:F3}, zones {1000 * zones / production:F3}"));
 
-        var (adjusterWorth, zoneWorth) = Worth(model, raw);
+        var (adjusterWorth, zoneWorth) = pack.UsesTransportCycle
+            ? (Frozen(0.5, false) - raw.Reactivity, Frozen(0) - Frozen(1))
+            : Worth(model, raw);
+        double Frozen(double fill, bool inserted = true) => Require(model.TrySolvePracticeTimeAverage(power,
+            cycle, fill, 64, DeviceSupercell.Embedded, inserted, raw)).Reactivity;
         Console.WriteLine(FormattableString.Invariant($"Frozen adjuster worth {1000 * adjusterWorth:F3} mk, zone span {1000 * zoneWorth:F3} mk"));
 
         var legacy = Require(FullCoreDiffusionModel.TryCreateCandu6(Require(FullCoreDiffusionDataPack.TryLoadEmbeddedCandu6())));
@@ -65,8 +70,11 @@ internal static class CycleAudit
             var currents = Leakage(candidate, solve);
             Console.WriteLine(FormattableString.Invariant($"{name}: k={solve.EffectiveK:F8}, change {1000 * (solve.Reactivity - raw.Reactivity):F3} mk, leakage per thousand {1000 * (currents.Fast + currents.Thermal):F3}"));
         }
-        Compare("No feedback", new Dictionary<string, double> { ["practice.bundle37_branch"] = 1 });
-        Compare("No adjusters", new Dictionary<string, double>(edits)
+        var noFeedback = new Dictionary<string, double>(edits);
+        foreach (string setting in edits.Keys.Where(key => key.StartsWith("practice.bundle37_", StringComparison.Ordinal) &&
+            key != "practice.bundle37_branch")) noFeedback.Remove(setting);
+        Compare("No feedback", noFeedback);
+        if (!pack.UsesTransportCycle) Compare("No adjusters", new Dictionary<string, double>(edits)
         {
             ["adjusters.inner_absorption_group1_per_m"] = 0,
             ["adjusters.inner_absorption_group2_per_m"] = 0
@@ -76,10 +84,12 @@ internal static class CycleAudit
         Console.WriteLine(FormattableString.Invariant($"Zone span {1000 * (empty.Reactivity - full.Reactivity):F3} mk, empty vs half {1000 * (empty.Reactivity - raw.Reactivity):F3} mk"));
         Compare("Radial extrapolation sensitivity (0.90 m)", new Dictionary<string, double>(edits)
         {
+            ["practice.radial_reflector_m"] = 0,
             ["geometry.radial_boundary.extrapolation_distance_m"] = 0.90
         });
         Compare("Radial extrapolation sensitivity (0.22 m)", new Dictionary<string, double>(edits)
         {
+            ["practice.radial_reflector_m"] = 0,
             ["geometry.radial_boundary.extrapolation_distance_m"] = 0.22
         });
         Compare("Tabulated Xe only", new Dictionary<string, double>(edits)

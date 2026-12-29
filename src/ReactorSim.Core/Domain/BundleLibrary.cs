@@ -64,6 +64,7 @@ namespace ReactorSim.Core
         private readonly Cell[][] _grid;
         private readonly double[][] _rows;
         private readonly int _branch;
+        internal static Cell FreshReferenceFuel => new Cell(Data.Value["branches"]!["reference"]!["rows"]![0]!.ToObject<double[]>()!);
         internal bool IsReference => _branch == 1;
         internal bool HasFeedback => _t0 != _t2 || _d0 != _d2;
 
@@ -146,6 +147,27 @@ namespace ReactorSim.Core
             reference["source_provenance"] = "DRAGON homogenized Xe-135 inventory, " + Branches[_branch - 1];
             reference["reference_specific_power_w_per_kg_hm"] = 1000 *
                 (Data.Value["branches"]![Branches[_branch - 1]]!["changes"]!.Value<double?>("powerMWPerT") ?? 31.9713);
+
+            // Use the paired transport calculation nearest 3 MWd/kg as a fixed
+            // homogenized coefficient for both capture and diffusion absorption.
+            // Some offline exports have no paired xenon branch.
+            var branches = Data.Value["branches"]!;
+            if (branches["withoutXe135"]?["rows"] is JArray withoutXe)
+            {
+                var withXe = (JArray)branches["reference"]!["rows"]!;
+                int i = Enumerable.Range(1, withXe.Count - 1)
+                    .OrderBy(k => Math.Abs((double)withXe[k][0]! - 3000)).First();
+                double density = (double)withXe[i][15]! - (double)withoutXe[i][15]!;
+                root["xenon_kinetics"] = new JObject
+                {
+                    ["iodine_yield"] = root["xenon_kinetics"]!["iodine_yield"]!.DeepClone(),
+                    ["xenon_yield"] = root["xenon_kinetics"]!["xenon_yield"]!.DeepClone(),
+                    ["fast_capture_m2"] = ((double)withXe[i][5]! - (double)withoutXe[i][5]!) / density,
+                    ["thermal_capture_m2"] = ((double)withXe[i][6]! - (double)withoutXe[i][6]!) / density,
+                    ["thermal_worth_scale"] = 1.0
+                };
+            }
+
             string library = Data.Value["iaea69Sha256"] == null ? "E6MLIB" : "IAEA69";
             root["source_provenance"] = "DRAGON CFC-CELL " + library + " " + Branches[_branch - 1] + " SHA256 " + Data.Value["digest"];
         }

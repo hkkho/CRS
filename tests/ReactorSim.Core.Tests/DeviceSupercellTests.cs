@@ -111,6 +111,53 @@ public sealed class DeviceSupercellTests
     }
 
     [Fact]
+    public void PreparedLiveSolveUsesIndividualFillsAndPreservesPoisonOverlay()
+    {
+        var pack = Require(FullCoreDiffusionDataPack.TryLoadPracticeOverrides(new Dictionary<string, double>
+        {
+            ["practice.bundle37_branch"] = 1,
+            ["practice.device_supercells"] = 1
+        }));
+        var model = Require(FullCoreDiffusionModel.TryCreateCandu6(pack));
+        var bundles = SyntheticGameCoreState.CreatePractice().EnumerateBundles().ToArray();
+        var solver = Require(EquilibriumCoreSolver.TryCreate(model, bundles, 1e9));
+        var initial = solver.CurrentProjection.SpatialSolve;
+        var node = model.Stencil.Nodes.First(n => PracticeLiquidZoneTubes.Binding(n.Node).Tube?.ZoneId == 0);
+        var background = Require(StaticAbsorptionOverlay.TryCreate("test-poison", new[]
+        {
+            new StaticAbsorptionOverlayEntry(node.Node, .001, .002)
+        }));
+        var candidates = Require(solver.TryPrepareCandidates(bundles, background));
+        var mapping = pack.CreatePracticeZoneMapping();
+        var fills = new double[14];
+        var dry = Require(mapping.TryBuildOverlay(fills));
+        fills[0] = 1;
+        var wet = Require(mapping.TryBuildOverlay(fills));
+        Assert.NotEqual(dry.OverlayDigestHex, wet.OverlayDigestHex);
+        Assert.Equal(0, dry.TransportZoneFills![0]);
+        var before = Require(solver.TrySolveCandidate(candidates, initial, dry)).SpatialSolve;
+        var after = Require(solver.TrySolveCandidate(candidates, initial, wet)).SpatialSolve;
+        var dryField = DeviceSupercell.Embedded.Map(model.Stencil, 0, true);
+        var wetField = DeviceSupercell.Embedded.Map(model.Stencil, pack.Layout, fills);
+        for (int i = 0; i < after.Coefficients.NodeCount; i++)
+        {
+            var a = before.Coefficients.Nodes[i];
+            var b = after.Coefficients.Nodes[i];
+            var delta = wetField.Apply(i, default).Plus(dryField.Apply(i, default), -1);
+            Assert.Equal(delta.A2, b.AbsorptionGroup2PerM - a.AbsorptionGroup2PerM, 13);
+            Assert.Equal(delta.Down, b.DownscatterGroup1To2PerM - a.DownscatterGroup1To2PerM, 13);
+            Assert.Equal(delta.N2, b.NuFissionGroup2PerM - a.NuFissionGroup2PerM, 13);
+        }
+        Assert.Equal(.002, before.Coefficients.Nodes[node.FlatIndex].AbsorptionGroup2PerM -
+            initial.Coefficients.Nodes[node.FlatIndex].AbsorptionGroup2PerM, 13);
+        var edge = new SpatialEdgeKey(node.Node, node.NeighborTerms[0].TargetNode);
+        Assert.True(before.Coefficients.TryGetEdge(edge, out var beforeEdge));
+        Assert.True(after.Coefficients.TryGetEdge(edge, out var afterEdge));
+        Assert.NotEqual(beforeEdge.Group1, afterEdge.Group1);
+        Assert.True(after.EffectiveK < before.EffectiveK);
+    }
+
+    [Fact]
     public void ExportedSupercellWithReflectorProducesIndependentDeviceWorths()
     {
         string path = TestDataLocator.RequireRepositoryFile("data/comparisons/device-supercell.json");

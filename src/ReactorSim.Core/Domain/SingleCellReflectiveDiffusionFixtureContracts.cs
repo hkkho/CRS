@@ -5,7 +5,7 @@ using System.Linq;
 namespace ReactorSim.Core
 {
     /// <summary>
-    /// One fresh NAT-U-SYNTHETIC material node with six reflective faces.
+    /// One fresh material node with six reflective faces.
     /// This is a small composition fixture for exercising the real spatial
     /// two-group eigen solver; its coefficients and node volume come from the
     /// embedded full-core data pack rather than from fixture constants.
@@ -136,6 +136,7 @@ namespace ReactorSim.Core
 
             NodeKey node = new NodeKey(new ChannelId(0), new BundlePosition(0));
             BurnupCoefficientValues values = lookupResult.Value.Coefficients;
+            double upscatter = dataPack.PracticePhysics.Local.Library?.Lookup(0, 0, 0, 1).Up ?? 0;
             var nodeCoefficients = new SpatialNodeCoefficients(
                 node,
                 dataPack.NodeVolumeM3,
@@ -148,7 +149,8 @@ namespace ReactorSim.Core
                 values.NuFissionGroup2PerM,
                 values.ChiGroup1,
                 values.ChiGroup2,
-                values.EnergyPerFissionJ);
+                values.EnergyPerFissionJ, powerResponse: null, hasFissionCrossSections: true,
+                upscatterGroup2To1PerM: upscatter);
 
             SpatialBoundaryConductance[] boundaryConductances = stencilResult.Value.Nodes[0]
                 .BoundaryTerms

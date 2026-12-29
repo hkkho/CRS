@@ -121,21 +121,23 @@ try {
   if ((await page.locator('.reactor-demo [data-live]').innerText()) !== 'Live power') throw new Error('Solver status leaked into live play');
   // Startup and the first shared solve may exceed a playback interval on non-AOT builds.
   await page.locator('.reactor-demo .arcade-map [data-channel="210"]').click();
-  await page.waitForFunction(() => {
-    const day = 1000 - Number(document.querySelector('.dial-progress')?.getAttribute('stroke-dashoffset'));
-    return day % 125 > 6 && day % 125 < 75;
-  }, undefined, waitOptions);
-  const powerFrames = new Set();
-  for (let i = 0; i < 30; i++) {
-    powerFrames.add(await page.locator('.demo-hud [data-power]').innerText());
-    await page.waitForTimeout(150);
-  }
-  if (powerFrames.size < 3) throw new Error('Power display did not interpolate intermediate readings');
-  const deliveries = [];
-  for (const bundles of [8, 16]) {
-    const delivered = page.locator(`.reactor-demo[data-fuel-consumed="${bundles}"]`);
-    deliveries.push(Number(await delivered.getAttribute('data-time-seconds', waitOptions)));
-  }
+  // Idle intervals can round to an identical selected-channel reading. Sample
+  // through the first actual delivery before testing interpolated fuel power.
+  const first = await page.evaluate(async timeout => {
+    const game = document.querySelector('.reactor-demo');
+    const power = game.querySelector('.demo-hud [data-power]');
+    const frames = new Set();
+    const deadline = performance.now() + timeout;
+    while (performance.now() < deadline) {
+      if (game.dataset.fuelConsumed === '8') return { time: Number(game.dataset.timeSeconds), frames: frames.size };
+      frames.add(power.textContent);
+      await new Promise(resolve => requestAnimationFrame(resolve));
+    }
+    throw new Error('The first queued fuel order did not reach the display.');
+  }, waitOptions.timeout);
+  if (first.frames < 3) throw new Error('Power display did not interpolate intermediate readings');
+  const second = page.locator('.reactor-demo[data-fuel-consumed="16"]');
+  const deliveries = [first.time, Number(await second.getAttribute('data-time-seconds', waitOptions))];
   if (Number(await page.locator('.demo-trends').getAttribute('data-samples')) < 3) throw new Error('Live plots did not accumulate displayed history');
   if (deliveries[1] - deliveries[0] !== 21_600) throw new Error(`Expected consecutive six-hour deliveries: ${deliveries}`);
   if (!/Burnup [+-][0-9.]+ .* Zones \+[0-9.]+ pts/.test(await page.locator('[data-fuel-receipt]').innerText())) throw new Error('Fuel receipt score components missing');
@@ -242,7 +244,7 @@ try {
   await page.locator('.reactor-demo [data-action=leave]').click();
   if (!await page.locator('.reactor-launcher').isVisible()) throw new Error('Return to launcher failed');
   if (errors.length) throw new Error(errors.join('\n'));
-  console.log(JSON.stringify({ result: 'Demo Pages-path smoke passed', fuelMs, firstDayMs: dayMs, dayIntervalMs, distinctPowerFrames: powerFrames.size, zones: 14, deliveries, queueOutline: true, viewports: [1440, 960, 768, 390, 320], keyboard: true, pause: true, retry: true }));
+  console.log(JSON.stringify({ result: 'Demo Pages-path smoke passed', fuelMs, firstDayMs: dayMs, dayIntervalMs, distinctPowerFrames: first.frames, zones: 14, deliveries, queueOutline: true, viewports: [1440, 960, 768, 390, 320], keyboard: true, pause: true, retry: true }));
 } catch (error) {
   await mkdir('artifacts/demo', { recursive: true });
   await page.screenshot({ path: 'artifacts/demo/failure.png', fullPage: true });
