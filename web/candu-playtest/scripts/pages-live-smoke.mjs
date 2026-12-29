@@ -45,12 +45,17 @@ try {
   await page.locator('.launcher-setup details > summary').click();
   await page.locator('[data-field=seed]').fill('1001');
   await page.locator('[data-action=demo]').click();
-  await page.locator('[data-game-start]').click({ timeout: 180_000 });
-  await page.locator('.game-update').getByText(`Build ${expectedCommit.slice(0, 7)}`, { exact: false }).waitFor();
+  const start = page.locator('[data-game-start]');
+  await start.waitFor({ timeout: 180_000 });
+  const buildLabel = `Build ${expectedCommit.slice(0, 7)}`;
+  await page.locator('.game-update').getByText(buildLabel, { exact: false }).waitFor({ state: 'attached' });
+  await start.click();
   await page.waitForFunction(() => {
     const elapsed = Number(document.querySelector('.reactor-demo')?.dataset.timeSeconds);
     return elapsed === 10_800;
   }, undefined, { timeout: 180_000 });
+  await page.getByRole('button', { name: 'CRS · Run controls' }).click();
+  await page.locator('.atlas-build', { hasText: buildLabel }).waitFor();
 
   if (errors.length) throw new Error(errors.join('\n'));
   console.log(`Verified Pages release ${expectedCommit}, player manual, and the first gameplay step.`);
