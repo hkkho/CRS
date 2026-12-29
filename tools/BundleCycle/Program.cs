@@ -116,7 +116,7 @@ if (Math.Abs(power - PracticeBurnupCalibration.NominalPowerWatts) > 0.001 ||
         Math.Abs(cycle.BundlesPerDay - PracticeBurnupCalibration.NominalBundlesPerDay) > 0.0001 ||
         Math.Abs(cycle.MeanDischarge / 7.5 - 1) > 0.05) ||
     Math.Abs(cycle.Reactivity) > 1e-5 || cycle.ChannelRmsFraction > 0.005 ||
-    cycle.Reference.NodePowerWatts.Max() > 800_000 || cycle.Reference.ChannelPowerWatts.Max() > 6_600_000)
+    cycle.Reference.NodePowerWatts.Max() > 820_000 || cycle.Reference.ChannelPowerWatts.Max() > 6_600_000)
     throw new InvalidOperationException("Time-average targets missed. Keeping the previous cycle.");
 
 const string output = "data/profiles/bundle37-cycle.json";

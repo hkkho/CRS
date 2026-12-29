@@ -37,10 +37,31 @@ public sealed class BundleLibraryTests
     [Fact]
     public void TransportXenonUsesOneCaptureCrossSectionPerGroup()
     {
-        var physics = Pack(1).PracticePhysics;
+        var pack = Pack(1);
+        var physics = pack.PracticePhysics;
         Assert.InRange(physics.SigmaFast, 2.33e-24, 2.34e-24);
-        Assert.InRange(physics.SigmaThermalCapture, 7.07e-23, 7.09e-23);
+        Assert.InRange(physics.SigmaThermalCapture, 1.28e-22, 1.30e-22);
         Assert.Equal(physics.SigmaThermalCapture, physics.SigmaThermal);
+
+        // At the ~3 MWd/kg reference knot and reference specific power, Bateman
+        // equilibrium N_Xe must match DRAGON's tabulated homogenized inventory.
+        var table = pack.CoefficientTables.Single();
+        int idx = Enumerable.Range(1, table.Rows.Count - 1)
+            .OrderBy(k => System.Math.Abs(table.Rows[k].BurnupJPerKgHm - 3000 * 8.64e7)).First();
+        var row = table.Rows[idx];
+        var v = row.Coefficients;
+        double up = pack.PracticePhysics.Local.Library!.Lookup(idx, idx, 0, 1).Up;
+        double refXe = pack.XenonReference!.At(row.BurnupJPerKgHm);
+        double fissionRate = pack.XenonReference.ReferenceSpecificPowerWPerKgHm *
+            SyntheticGameCoreState.DefaultHeavyMetalMassKg /
+            (pack.NodeVolumeM3 * v.EnergyPerFissionJ);
+        double ratio = v.DownscatterGroup1To2PerM / (v.AbsorptionGroup2PerM + up);
+        double phi1 = fissionRate / (v.FissionGroup1PerM + v.FissionGroup2PerM * ratio);
+        double phi2 = phi1 * ratio;
+        double batemanXe = (physics.GammaI + physics.GammaXe) * fissionRate /
+            (PracticeXenonData.LambdaXe + physics.SigmaFast * phi1 + physics.SigmaThermalCapture * phi2);
+        Assert.InRange(System.Math.Abs(batemanXe - refXe) / refXe, 0, 1e-6);
+
         var scaled = Require(FullCoreDiffusionDataPack.TryLoadPracticeOverrides(new Dictionary<string, double>
         {
             ["practice.bundle37_branch"] = 1,
@@ -219,5 +240,19 @@ public sealed class BundleLibraryTests
         var model = Require(FullCoreDiffusionModel.TryCreateCandu6(pack));
         var solved = Require(model.TrySolvePracticeTimeAverage(2.064e9));
         Assert.True(solved.EffectiveK > 0);
+    }
+
+    [Fact]
+    public void TrySolveFromPreservesPreviousFeedbackReference()
+    {
+        var pack = Pack(1, ("fuel_zero_k", 800), ("fuel_double_k", 1120.3),
+            ("density_zero", 1087), ("density_double", 1078.76));
+        var model = Require(FullCoreDiffusionModel.TryCreateCandu6(pack));
+        var bundles = SyntheticGameCoreState.CreatePractice().EnumerateBundles().ToArray();
+        var uniform = Require(model.TrySolve(bundles, PracticeBurnupCalibration.NominalPowerWatts));
+        var withFeedback = Require(model.TrySolveFrom(bundles, PracticeBurnupCalibration.NominalPowerWatts, uniform));
+        Assert.NotEqual(uniform.Coefficients.Nodes[0].AbsorptionGroup1PerM,
+            withFeedback.Coefficients.Nodes[0].AbsorptionGroup1PerM);
+        Assert.NotEqual(uniform.EffectiveK, withFeedback.EffectiveK);
     }
 }

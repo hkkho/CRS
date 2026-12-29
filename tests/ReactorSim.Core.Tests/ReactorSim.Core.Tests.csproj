@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <None Include="..\..\data\comparisons\device-supercell.json" Link="TestData\data\comparisons\device-supercell.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\data\comparisons\device-depleted.json" Link="TestData\data\comparisons\device-depleted.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\..\data\comparisons\circular-time-average.csv" Link="TestData\data\comparisons\circular-time-average.csv" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\..\data\calibration\radial-circle-v9\source-pack.json" Link="TestData\data\calibration\radial-circle-v9\source-pack.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\..\data\calibration\radial-circle-v9\fit\proposal.json" Link="TestData\data\calibration\radial-circle-v9\fit\proposal.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

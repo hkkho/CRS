@@ -240,4 +240,23 @@ public sealed class DeviceSupercellTests
         Assert.True(changedConductance);
         Assert.False(model.TrySolvePracticeTimeAverage(power, devices: data, zoneFill: double.NaN).IsValid);
     }
+
+    [Fact]
+    public void EmbeddedSupercellMatchesDepletedE6MlibData()
+    {
+        var model = Model();
+        var expected = DeviceSupercell.Parse(File.ReadAllText(
+            TestDataLocator.RequireRepositoryFile("data/comparisons/device-depleted.json")));
+        var embeddedMap = DeviceSupercell.Embedded.Map(model.Stencil, 0.5, true);
+        var expectedMap = expected.Map(model.Stencil, 0.5, true);
+        for (int i = 0; i < model.Stencil.NodeCount; i++)
+        {
+            var a = embeddedMap.Apply(i, default);
+            var b = expectedMap.Apply(i, default);
+            Assert.Equal(b.D1, a.D1, 14);
+            Assert.Equal(b.D2, a.D2, 14);
+            Assert.Equal(b.A2, a.A2, 14);
+            Assert.Equal(b.N2, a.N2, 14);
+        }
+    }
 }

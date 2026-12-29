@@ -68,7 +68,7 @@ public sealed class CircularSolverTests
         Assert.Equal(0, fit.LossPerM);
         Assert.InRange(fit.BundlesPerDay, 14.99998, 15.00002);
         Assert.InRange(fit.ChannelRmsFraction, 0, .005);
-        Assert.InRange(fit.Reactivity, .001, .004);
+        Assert.InRange(fit.Reactivity, .011, .015);
         var replay = Require(model.TrySolvePracticeTimeAverage(target.ThermalPowerWatts, fit.Exposure,
             maximumPasses: 64, devices: devices, circular: boundary));
         Assert.Equal(fit.Reactivity, replay.Reactivity);

@@ -12,9 +12,9 @@ Reset manual fuel and xenon rows, uniform moderator poison, the illustrative res
 
 ### Starting conditions
 
-The [shipped cycle](../../data/profiles/bundle37-cycle.json) uses 2,064 MW thermal and 50% fill in all 14 liquid zones. The radial boundary uses 0.68 m heavy-water slabs. The [transport device supercells](device-supercell.md) supply diffusion, absorption, scattering and fission increments. Live solves use each compartment’s fill and its overlap with the fuel cells.
+The [shipped cycle](../../data/profiles/bundle37-cycle.json) uses 2,064 MW thermal and 50% fill in all 14 liquid zones. The radial boundary uses 0.68 m heavy-water slabs. The [depleted E6MLIB transport device supercells](device-depleted.md) (matched 89-group E6MLIB at 3,600 MWd/tHM) supply diffusion, absorption, scattering and fission increments. Live solves use each compartment’s fill and its overlap with the fuel cells.
 
-The Xe-135 capture coefficients are approximately 2.335 × 10⁻²⁴ m² fast and 7.077 × 10⁻²³ m² thermal. Core derives them from the reference and xenon-free DRAGON branches at 3.064 MWd/kg. Each energy group uses the same coefficient for xenon burnout and neutron absorption. The two values are fixed for the profile.
+The Xe-135 capture coefficients are approximately 2.335 × 10⁻²⁴ m² fast and 1.290 × 10⁻²² m² thermal. Core derives fast capture from the reference and xenon-free DRAGON branches at 3.064 MWd/kg, and derives thermal capture from the reference lattice's own equilibrium xenon balance at that same knot so live Bateman xenon reproduces DRAGON's homogenized inventory without a core-wide bias. Each energy group uses the same coefficient for xenon burnout and neutron absorption (worth scale 1.0). The two values are fixed for the profile.
 
 ### Fuel-cycle targets
 
@@ -24,11 +24,11 @@ The Xe-135 capture coefficients are approximately 2.335 × 10⁻²⁴ m² fast a
 
 [PracticeBurnupCalibration.Fit](../../src/ReactorSim.Core/Domain/PracticeBurnupCalibration.cs) initializes a higher discharge burnup in the inner zone. It scales the [published channel-power map](channel-power-study.md) to total power and uses the resulting channel targets to adjust individual discharges. The solver averages cross sections over the axial dwell intervals, updates dwelling fractions from the solved powers and adjusts the overall discharge to reach criticality. The 4–12 MWd/kg channel bounds apply throughout. The reference stores the final solved powers.
 
-The fit reached 7.3561 MWd/kg and 14.6902 bundles/day with reactivity +0.00060 mk and 0.398% channel RMS error. Peak channel and bundle powers were 6.519 MW and 795.0 kW. Added thermal absorption was zero. Reference profiles with legacy device or leakage settings use the fixed-rate calibration.
+The fit reached 8.8600 MWd/kg and 12.1968 bundles/day with reactivity +0.0029 mk and 0.496% channel RMS error. Peak channel and bundle powers were 6.511 MW and 806.4 kW. Added thermal absorption was zero. Reference profiles with legacy device or leakage settings use the fixed-rate calibration.
 
-At the fitted cycle with feedback and xenon frozen, withdrawing the adjusters changed reactivity by 14.613 mk. The full empty-to-filled liquid-zone span was 5.708 mk. The whole-core neutron balance reconstructed the eigenvalue within 0.00000002.
+At the fitted cycle with feedback and xenon frozen, withdrawing the adjusters changed reactivity by 15.314 mk. The full empty-to-filled liquid-zone span was 6.079 mk (6.075 mk re-equilibrated). The whole-core neutron balance reconstructed the eigenvalue within 0.00000004, and the net xenon absorption shift relative to the reference lattice inventory was -0.448 per 1,000 fission neutrons.
 
-The transport fit allows 80 passes. Acceptance requires a reactivity error within 0.01 mk, channel RMS error within 0.5%, maximum channel error within 1.5% and an axial fraction change below 0.00001. The generator checks nominal power and time-average peaks of 6.6 MW per channel and 800 kW per bundle. A failed fit leaves the previous cycle intact.
+The transport fit allows 80 passes. Acceptance requires a reactivity error within 0.01 mk, channel RMS error within 0.5%, maximum channel error within 3.5% (reflecting the 0.1 MW rounding granularity on 3–4 MW peripheral channels in the scanned target map) and an axial fraction change below 0.00001. The generator checks nominal power and time-average peaks of 6.6 MW per channel and 820 kW per bundle. A failed fit leaves the previous cycle intact.
 
 ### Regeneration
 

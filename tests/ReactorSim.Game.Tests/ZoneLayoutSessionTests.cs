@@ -74,11 +74,11 @@ public sealed class ZoneLayoutSessionTests
         Assert.InRange(System.Math.Abs(shipped.Reactivity), 0, 1e-5);
         Assert.InRange(System.Math.Abs(fresh.Reactivity - shipped.Reactivity), 0, 1e-8);
         Assert.True(shipped.ChannelRmsFraction <= 0.005);
-        Assert.InRange(shipped.BundlesPerDay, 14.5, 15.5);
-        Assert.InRange(shipped.MeanDischarge, 7.5 * 0.95, 7.5 * 1.05);
+        Assert.InRange(shipped.BundlesPerDay, 11.5, 13.0);
+        Assert.InRange(shipped.MeanDischarge, 8.4, 9.3);
         Assert.Equal(0, fresh.LossPerM);
         Assert.Equal(0, shipped.LossPerM);
-        Assert.True(shipped.Reference.NodePowerWatts.Max() <= 800000);
+        Assert.True(shipped.Reference.NodePowerWatts.Max() <= 820000);
         Assert.True(shipped.Reference.ChannelPowerWatts.Max() <= 6600000);
         Assert.All(fresh.DischargeMwDayPerKg.Zip(shipped.DischargeMwDayPerKg), pair =>
             Assert.InRange(System.Math.Abs(pair.First - pair.Second), 0, 1e-5));

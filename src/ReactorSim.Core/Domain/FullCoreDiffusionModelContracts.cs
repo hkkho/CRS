@@ -561,11 +561,7 @@ namespace ReactorSim.Core
             IEnumerable<BundleState> bundles, double targetPowerWatts, FullCoreDiffusionSolveResult previous,
             StaticAbsorptionOverlay? overlay = null)
         {
-            if (Mesh == null)
-                return overlay == null
-                    ? TrySolve(bundles, targetPowerWatts, previous.EffectiveK, previous.Group1Flux, previous.Group2Flux)
-                    : TrySolve(bundles, overlay, targetPowerWatts, previous.EffectiveK, previous.Group1Flux, previous.Group2Flux);
-            var prepared = TryPrepareSolve(bundles);
+            var prepared = TryPrepareSolve(bundles, previous);
             if (!prepared.IsValid)
                 return InvalidSolve(prepared.FirstDiagnostic.Code, prepared.FirstDiagnostic.Path, prepared.FirstDiagnostic.Message);
             return TrySolvePrepared(prepared.Value, targetPowerWatts, previous.EffectiveK,

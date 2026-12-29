@@ -47,6 +47,7 @@ namespace ReactorSim.Core
                 int count = NodeIndicesByZone.Count;
                 var fills = Enumerable.Repeat(0.5, count).ToArray();
                 var equilibrium = Require(PracticeXenonEquilibrium.TryCreate(solver, inventory, fills));
+                Require(solver.TryCommitCandidate(equilibrium.Projection));
                 var prepared = Require(solver.TryPrepareCandidates(inventory.EnumerateBundles(), equilibrium.Poison.Overlay));
                 var response = new double[count + 1, count];
                 // Use the full event excursion to resolve small changes at gameplay tolerances.

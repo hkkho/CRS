@@ -148,25 +148,48 @@ namespace ReactorSim.Core
             reference["reference_specific_power_w_per_kg_hm"] = 1000 *
                 (Data.Value["branches"]![Branches[_branch - 1]]!["changes"]!.Value<double?>("powerMWPerT") ?? 31.9713);
 
-            // Use the paired transport calculation nearest 3 MWd/kg as a fixed
-            // homogenized coefficient for both capture and diffusion absorption.
-            // Some offline exports have no paired xenon branch.
+            // Derive the cell-homogenized thermal capture cross section from the
+            // reference lattice's own equilibrium balance nearest 3 MWd/kg so live
+            // Bateman xenon matches DRAGON's tabulated N_Xe with zero bias at
+            // reference power.  Fast capture comes from the paired withoutXe135
+            // branch when present.  Both capture and diffusion use worth scale 1.0.
             var branches = Data.Value["branches"]!;
+            var withXe = (JArray)branches["reference"]!["rows"]!;
+            int refIdx = Enumerable.Range(1, withXe.Count - 1)
+                .OrderBy(k => Math.Abs((double)withXe[k][0]! - 3000)).First();
+            double refXeDensity = (double)withXe[refIdx][15]!;
+            double fastCapture = 0;
             if (branches["withoutXe135"]?["rows"] is JArray withoutXe)
             {
-                var withXe = (JArray)branches["reference"]!["rows"]!;
-                int i = Enumerable.Range(1, withXe.Count - 1)
-                    .OrderBy(k => Math.Abs((double)withXe[k][0]! - 3000)).First();
-                double density = (double)withXe[i][15]! - (double)withoutXe[i][15]!;
-                root["xenon_kinetics"] = new JObject
-                {
-                    ["iodine_yield"] = root["xenon_kinetics"]!["iodine_yield"]!.DeepClone(),
-                    ["xenon_yield"] = root["xenon_kinetics"]!["xenon_yield"]!.DeepClone(),
-                    ["fast_capture_m2"] = ((double)withXe[i][5]! - (double)withoutXe[i][5]!) / density,
-                    ["thermal_capture_m2"] = ((double)withXe[i][6]! - (double)withoutXe[i][6]!) / density,
-                    ["thermal_worth_scale"] = 1.0
-                };
+                double deltaDensity = refXeDensity - (double)withoutXe[refIdx][15]!;
+                if (deltaDensity > 0)
+                    fastCapture = Math.Max(0, ((double)withXe[refIdx][5]! - (double)withoutXe[refIdx][5]!) / deltaDensity);
             }
+            double nodeVolume = (double)root["geometry"]!["node_volume_m3"]!;
+            double refPowerWPerKg = 1000 *
+                (Data.Value["reference"]!.Value<double?>("powerMWPerT") ?? 31.9713);
+            double fissionRateRef = refPowerWPerKg * SyntheticGameCoreState.DefaultHeavyMetalMassKg /
+                (nodeVolume * energy);
+            double a2Ref = (double)withXe[refIdx][6]!;
+            double f1Ref = (double)withXe[refIdx][7]!;
+            double f2Ref = (double)withXe[refIdx][8]!;
+            double s12Ref = (double)withXe[refIdx][11]!;
+            double s21Ref = (double)withXe[refIdx][12]!;
+            double fluxRatio = s12Ref / (a2Ref + s21Ref);
+            double phi1Ref = fissionRateRef / (f1Ref + f2Ref * fluxRatio);
+            double phi2Ref = phi1Ref * fluxRatio;
+            double gammaI = (double)root["xenon_kinetics"]!["iodine_yield"]!;
+            double gammaXe = (double)root["xenon_kinetics"]!["xenon_yield"]!;
+            double thermalCapture = ((gammaI + gammaXe) * fissionRateRef / refXeDensity
+                - PracticeXenonData.LambdaXe - fastCapture * phi1Ref) / phi2Ref;
+            root["xenon_kinetics"] = new JObject
+            {
+                ["iodine_yield"] = gammaI,
+                ["xenon_yield"] = gammaXe,
+                ["fast_capture_m2"] = fastCapture,
+                ["thermal_capture_m2"] = thermalCapture,
+                ["thermal_worth_scale"] = 1.0
+            };
 
             string library = Data.Value["iaea69Sha256"] == null ? "E6MLIB" : "IAEA69";
             root["source_provenance"] = "DRAGON CFC-CELL " + library + " " + Branches[_branch - 1] + " SHA256 " + Data.Value["digest"];
