@@ -45,12 +45,13 @@ Run the acceptance checks in a second terminal.
 npm run smoke -- http://127.0.0.1:4175/CRS/
 npm run smoke:docs -- http://127.0.0.1:4175/CRS/
 npm run smoke:upgrade
-npm run smoke:upgrade -- ../../tmp/custom-physics-upgrade --custom-physics
 npm run benchmark -- http://127.0.0.1:4175/CRS/ --bridge=direct --label=pages-local --warm-samples=1
 node scripts/benchmark-demo-latency.mjs http://127.0.0.1:4175/CRS/ 1 --three-hour --verify-legacy
 ```
 
 The upgrade smoke can take `--previous-build=PATH` to start from a prior production build and verify that its checkpoint restores on the candidate.
+
+Custom physics is paused for a rewrite. Pages skips the sandbox upgrade smoke and the six browser bridge cases that build and replay custom profiles or outlines. The default local .NET commands still run those cases. The editor unit tests, shared physics, profile validation, standard and legacy checkpoint checks, and direct WASM matrix remain part of release validation. Restore the sandbox smoke and remove `-ExcludeCustomPhysicsSandbox` from the Pages workflow when the new editor ships.
 
 ## Maintain the physics inputs
 

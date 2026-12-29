@@ -23,23 +23,12 @@ Choose **Tutorial** below **Start game**. The tutorial holds seed 1001 at the st
 
 ## Custom physics
 
-Older half-day checkpoints retain 12-hour steps and simultaneous fuel batches. Choose **Custom physics** on the launcher to set up a sandbox. Use the section menu to edit power, poisons, geometry, adjusters and solver settings. Edit fuel coefficients and included xenon in the burnup table. **Review changes** compares each edited value with its default. Select a parameter to edit it or **Reset** to revert just that value.
-
-- **Devices & structures** lets you paint fixed additions to the model. Pick a layer and a placement, then click or drag on the map. Dots mark gaps between channels. The highlighted squares show which channels share each addition equally. Click a placed dot to erase it or use **Undo**. Choose the first and last bundle positions and enter the extra fast absorption, thermal absorption and fast-to-thermal scattering in m⁻¹. Starter values are illustrative. Overlaps add together, so leave out material already in the model. Use **My designs** to save the placements with the outline.
-- **Solver mesh** in **Devices & structures** defaults to full pitch. Select **Half pitch near devices** to divide each affected bundle cell into four smaller cells across the face. This works with built-in game fuel and includes adjusters and liquid zones even if the editor has no painted layers. The extra resolution can change the power map and slow down playback. The game still shows one power per bundle. Save the choice with **My designs**.
-- **Core layout** shows the channel grid and axial bundle positions. Sliders change pitch, radius and bundle length independently. They leave volume and conductances alone. Choose **Edit outline** and select squares, or use the arrow keys and Space. **Zoom** enlarges the grid. **Build custom core** runs your edited layout. **Restore outline** keeps your numeric edits.
-
-    For a first run, choose **My designs → Load Extended 384**. This example adds A08, A15, W08 and W15 to the original outline and sets thermal power to 0.98× for seed 1001. Use **My designs** to save a copy before starting.
-
-    Keep all channels connected through shared edges and include channels in every zone region. The radius must enclose the corners of every occupied square. All channels retain 12 bundle positions. The DRAGON reference cycle requires the standard outline. Large changes may fail to settle or reach a game limit immediately. Choose **Back** to revise the design.
-- **My designs** saves a named copy of the layout, seed and settings in this browser. Change the name to save a variant. **Export design** downloads a portable copy. Clearing site data deletes local copies. Try the example profiles here to explore local feedback, the lattice grid or the DRAGON reference. These replace the physics settings and keep your seed and outline.
-- **Export profile** downloads just the physics edits on a standard outline. **Import file** accepts either JSON format. A profile keeps your layout, name and seed. A design replaces all three.
-- **Restore defaults** clears physics edits and restores the standard outline. **Undo replace** recovers earlier drafts during the current editing session. **Cancel** discards unsaved changes.
-
-**Build custom core** validates the settings and solves the starting state. If the core cannot settle, choose **Back** and revise your draft. The run uses the chosen settings through retries and local update restores.
+Custom physics is temporarily unavailable while the sandbox is being rewritten.
 
 ## Updates and recovery
 
 When a new build is ready, close other game tabs if prompted. The game saves the latest solved state and waiting orders, then reloads. A compatible checkpoint opens at **Start**. If the model or score policy has changed, the game keeps the checkpoint and offers a return to the launcher.
+
+Older half-day checkpoints retain 12-hour steps and simultaneous fuel batches.
 
 In retained daily views, select channels in the plan and confirm the day explicitly. Each accepted day covers 24 simulated hours.

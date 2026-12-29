@@ -12,7 +12,7 @@ A Stylized Simulator demo made by ChatGPT and Gemini.
 - Double-click a channel, select it and press **Enter** or **R**, or use **Queue** followed by the channel ID. Queue up to eight orders. Each tick processes the oldest waiting order, moving eight bundles. Leave the queue empty to wait. Repeat the action or choose **Remove** followed by the channel ID to cancel a waiting order, including while paused.
 - Compare **Peak bundle** across channels, or open **Delivery log** for recorded moves with in-game times and net points per move. Fuel orders show their estimated wait in simulated hours; results appear at the step endpoint.
 - Use **Inlet zones** and the liquid-zone trends to decide where to refuel. **Pause** freezes playback. **Retry seed** recreates the starting core and **New core** draws another seed.
-- Choose **Custom physics** to build a sandbox with edited power, absorption, poison, geometry, fuel coefficients or solver settings. Open **Core layout** to edit and run a connected channel outline, or import [Extended 384](data/designs/extended-384.crs.json) using **Import file**. **My designs** saves the layout, seed and settings together. You can also load and save JSON physics profiles. The settings follow the run through retries and local update checkpoints.
+- **Custom physics** is temporarily unavailable while the sandbox is being rewritten.
 
 See the [player manual](docs/code-library/manual/index.md) for controls, scoring, maps and recovery. Report bugs and request features in [GitHub Issues](https://github.com/hkkho/CRS/issues).
 
@@ -39,4 +39,4 @@ The neutron diffusion paper derives the discrete solver, explains its verificati
 
 The [offline lattice generator](docs/physics/lattice-generator.md) turns radial few-group material data into a two-group **Custom physics** profile. Its worked example uses synthetic game data.
 
-New **Start game** runs use the [37-element DRAGON reference profile](data/profiles/bundle37.json). Load the same profile in **Custom physics** to edit it. The [library guide](docs/physics/bundle-library.md) covers local feedback, branch selection, validation and limitations.
+New **Start game** runs use the [37-element DRAGON reference profile](data/profiles/bundle37.json). The [library guide](docs/physics/bundle-library.md) covers local feedback, branch selection, validation and limitations.

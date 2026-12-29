@@ -10,6 +10,7 @@ public sealed partial class PlaytestBridgeTests
         """{"protocol":"candu-playtest-v2","mode":"play","seed":1001,"pacingMode":"demo","customPhysics":""" + overrides + "}";
 
     [Theory]
+    [Trait("Category", "CustomPhysicsSandbox")]
     [InlineData("""
             {"practice.bundle37_branch":1,"practice.bundle37_fuel_zero_k":800,
              "practice.bundle37_fuel_double_k":1120.3,"practice.bundle37_density_zero":1087,
@@ -41,6 +42,7 @@ public sealed partial class PlaytestBridgeTests
     }
 
     [Fact]
+    [Trait("Category", "CustomPhysicsSandbox")]
     public void CustomPhysicsChangesTheAuthoritativePowerAndReplaysWithTheSameModel()
     {
         const string overrides = """{"practice.thermal_power_multiplier":0.98,"practice.iodine_half_life_multiplier":1.05}""";

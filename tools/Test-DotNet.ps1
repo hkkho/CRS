@@ -3,7 +3,8 @@ param(
     [ValidateSet('Core', 'Game', 'Browser', 'Lattice', 'All')]
     [string]$Suite = 'All',
     [ValidateSet('Debug', 'Release')]
-    [string]$Configuration = 'Debug'
+    [string]$Configuration = 'Debug',
+    [switch]$ExcludeCustomPhysicsSandbox
 )
 
 Set-StrictMode -Version Latest
@@ -27,6 +28,9 @@ foreach ($selectedSuite in $selectedSuites) {
 
     $resolvedProjectPath = (Resolve-Path -LiteralPath $projectPath).Path
     $testArguments = @($resolvedProjectPath, '--configuration', $Configuration, '--nologo', '--verbosity', 'minimal')
+    if ($ExcludeCustomPhysicsSandbox -and $selectedSuite -eq 'Browser') {
+        $testArguments += @('--filter', 'Category!=CustomPhysicsSandbox')
+    }
     & dotnet test @testArguments
     $exitCode = $LASTEXITCODE
     if ($exitCode -ne 0) {

@@ -20,7 +20,7 @@ Read `README.md`, `docs/IMPLEMENTATION_GUIDE.md`, and
 
 - Start with the [workspace map](docs/crs-2.0/README.md). The roadmap describes proposed changes. Use the implementation guide and live client to confirm existing behavior.
 - Follow the [Tidal Atlas design direction](docs/crs-2.0/tidal-atlas.md) for visual and interaction work. Keep the 2D core central and reveal management detail on demand.
-- Prioritize a readable first decision, understandable feedback and a reason to replay. Keep free practice, guided learning and Custom physics available.
+- Prioritize a readable first decision, understandable feedback and a reason to replay. Keep free practice and guided learning available. Custom physics is paused pending a rewrite.
 - Work in the existing product. Follow the active imports before changing older interfaces. Preserve unrelated working tree edits.
 - Use the relevant repository skill below. If automatic discovery is unavailable, read its linked instructions directly. The general [browser game skill](skills/browser-game-studio/SKILL.md) provides optional design references.
 

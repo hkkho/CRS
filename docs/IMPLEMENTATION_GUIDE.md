@@ -1,6 +1,6 @@
 # CANDU web game implementation guide
 
-This guide defines the responsibilities and acceptance path for `web/candu-playtest`. The public launcher offers time-based free practice, a tutorial and Custom physics. Verify changes on the GitHub Pages path. Shutdown, scram, accidents, operator training and full plant operations are outside scope.
+This guide defines the responsibilities and acceptance path for `web/candu-playtest`. The public launcher offers time-based free practice and a tutorial. Custom physics is paused for a rewrite. Verify changes on the GitHub Pages path. Shutdown, scram, accidents, operator training and full plant operations are outside scope.
 
 ## Architecture and ownership
 
@@ -16,7 +16,7 @@ The client fails closed without WASM. Keep reactor rules in the shared simulatio
 
 ## Time-based play
 
-The launcher requests `demo-3h` for new standard games, custom practice and Tutorial. Game accepts at most one eight-bundle order per `commit-day`. The browser queues up to eight orders and submits the oldest first. It solves one interval ahead. The order ETA includes submitted intervals and earlier waiting orders. Pause and hidden tabs freeze playback. Players can add or remove waiting orders while paused.
+The launcher requests `demo-3h` for new standard games and Tutorial. Game accepts at most one eight-bundle order per `commit-day`. The browser queues up to eight orders and submits the oldest first. It solves one interval ahead. The order ETA includes submitted intervals and earlier waiting orders. Pause and hidden tabs freeze playback. Players can add or remove waiting orders while paused.
 
 Game checks limits immediately after the move and again after 10,800 seconds of exposure or 21,600 at 2×. A violating move commits without advancing time. An endpoint loss commits the elapsed interval. Numerical rejection discards the candidate. Normal and 2× both use 8 seconds of playback. At 0.5× a three-hour interval takes 16 seconds. Fast submits one six-hour interval and has no intermediate limit check. Submitted intervals retain their simulation length across speed changes. Slow solves hold the last endpoint.
 
@@ -38,7 +38,7 @@ New standard **Start game** runs use the [DRAGON reference profile](../data/prof
 
 The tutorial uses its original seeded synthetic model. Standard update checkpoints record the reference model selection so retries and restore reuse the same pack. Checkpoints written before this selection existed continue to initialize the synthetic pack. Existing custom DRAGON checkpoints have different pack identities after the xenon correction.
 
-Custom physics applies numeric overrides to the embedded pack and per-pack practice settings before startup. The shared loader validates the parameters and Game recomputes the reference and initial equilibrium. Custom runs have modified sandbox provenance and a content-based pack ID. They retain the settings across seed resets and local update checkpoints.
+The launcher currently omits the Custom physics editor and ignores its resume pointers. The retained shared implementation applies numeric overrides to the embedded pack and per-pack settings before startup. The shared loader validates the parameters and Game recomputes the reference and initial equilibrium. Custom runs have modified sandbox provenance and a content-based pack ID.
 
 ### Core designs
 
@@ -94,7 +94,7 @@ Define scenario inputs separately when a supported time-dependent model needs th
 
 ## Presentation and lifecycle
 
-Practice and Custom physics start in [Tidal Atlas](crs-2.0/tidal-atlas.md) Zen. The header retains time and pause. At 960 CSS pixels and above, time controls, layer picker, legend, axial strip, order status, map readings and actions share a right column. **Panels** folds and reopens the readings in place. Below 960 pixels the bottom tab shows the selected coordinate and the current map reading. Pull it up, tap it or use Enter or Space to open **Panels**. **Panels** shows Power, Peak bundle, Ripple, Burnup, Inlet zones and Xenon for the selected channel. Choose a reading to recolour the board and update the scale. Tap another channel or use the arrow keys to refresh all six values in place. While scanning, Enter, R or a double-click opens inspection without placing an order. The action row leads to Inspect, Channels, Queue with its pending count, Balance and More. **More** switches to Performance, Power change, Before & after, Delivery log and Run controls. **Maps** returns to the live readings. Pull the tab down to dismiss the menu. In a detail view, choose **‹ Panels** to return to the buttons or **×** to return directly to Zen. From Zen, tap a tile, move with the arrow keys or choose a peak to inspect. The compact axial strip stays beside the map and follows bundle position order and the Peak bundle scale. Inspection shows the selected channel’s power, limit, peak bundle power, average burnup and ripple as a percentage of reference power.
+Practice starts in [Tidal Atlas](crs-2.0/tidal-atlas.md) Zen. The header retains time and pause. At 960 CSS pixels and above, time controls, layer picker, legend, axial strip, order status, map readings and actions share a right column. **Panels** folds and reopens the readings in place. Below 960 pixels the bottom tab shows the selected coordinate and the current map reading. Pull it up, tap it or use Enter or Space to open **Panels**. **Panels** shows Power, Peak bundle, Ripple, Burnup, Inlet zones and Xenon for the selected channel. Choose a reading to recolour the board and update the scale. Tap another channel or use the arrow keys to refresh all six values in place. While scanning, Enter, R or a double-click opens inspection without placing an order. The action row leads to Inspect, Channels, Queue with its pending count, Balance and More. **More** switches to Performance, Power change, Before & after, Delivery log and Run controls. **Maps** returns to the live readings. Pull the tab down to dismiss the menu. In a detail view, choose **‹ Panels** to return to the buttons or **×** to return directly to Zen. From Zen, tap a tile, move with the arrow keys or choose a peak to inspect. The compact axial strip stays beside the map and follows bundle position order and the Peak bundle scale. Inspection shows the selected channel’s power, limit, peak bundle power, average burnup and ripple as a percentage of reference power.
 
 `AtlasStage` keeps the same channel buttons, SVG, contour paths and active game session mounted. On narrow screens the board translates and scales for 720 ms as a 680 ms sheet enters from below. At 960 CSS pixels and above the board stays fixed while the sheet enters from the right. A solid paper disc under the cells masks the wallpaper in both themes. Close with **×**, Escape or a downward swipe on the phone grip. Under reduced motion the positions change immediately. The sheet scrolls independently. Closing clears the comparison pin and preserves the active selection, layer, orders and playback state. **Balance** opens peaks, zone levels and trends. The **CRS** menu contains run settings, sound, retry and new core. Speed and home move into that menu below 960 pixels.
 
@@ -108,7 +108,7 @@ The comparison subtracts the displayed pinned reading from the displayed selecte
 
 Power uses a shared teal-to-orange scale. A pointer-transparent SVG shows approximate regions at 4,500, 5,000, 5,500, 6,000 and 6,450 kW. For contours only, the centre reading has weight four and each available orthogonal neighbour has weight one. Interpolation skips incomplete squares. Tile colours, labels, limits and decisions use the original readings. Other layers hide the lines.
 
-Zen uses the native **Core map layer** picker above the board on mobile and at the top of the right column on desktop. It shares its selection with the peak shortcuts and gamepad. The pull-up menu and picker share the selected layer. **Delivery log** opens the list of completed moves alongside the board. Closing the log restores the previous layer. Guided refuelling places its map tabs and lesson beside the core on desktop and below it on mobile. The launcher, Custom physics, loading, result and update screens share the stored day or night palette. The launcher illustration is decorative and independent of the core seed.
+Zen uses the native **Core map layer** picker above the board on mobile and at the top of the right column on desktop. It shares its selection with the peak shortcuts and gamepad. The pull-up menu and picker share the selected layer. **Delivery log** opens the list of completed moves alongside the board. Closing the log restores the previous layer. Guided refuelling places its map tabs and lesson beside the core on desktop and below it on mobile. The launcher, loading, result and update screens share the stored day or night palette. The launcher illustration is decorative and independent of the core seed.
 
 **Panels** switches views without pausing. **Queue** uses the same order editor as Inspect. It shows the next channel’s current power and the estimated wait for each order. **Delivery log** lists recorded moves newest first. **Performance** plots up to 24 simulated hours of available score samples and separates the last move’s net points from ongoing ripple and tilt rates. Choose **Night mode** from the header or the run controls. The browser remembers the preference when local storage is available.
 
@@ -132,6 +132,6 @@ Update checkpoints store the latest solved endpoint as replayable inputs plus wa
 
 ## Verification
 
-Use `tools/Test-DotNet.ps1` and `tools/Test-Browser.ps1` in Release. Follow the [Pages verification guide](maintenance/hosting.md) for gameplay, custom physics, update restore, documentation and direct WASM reproduction.
+Use `tools/Test-DotNet.ps1` and `tools/Test-Browser.ps1` in Release. Follow the [Pages verification guide](maintenance/hosting.md) for gameplay, update restore, documentation and direct WASM reproduction.
 
 The [published calibration targets](code-library/theory/calibration-targets.md) summarize the active equilibrium cycle, device and reflector audit, xenon benchmarks and gameplay limits. Rerun `dotnet run --project tools/BundleCycle -c Release -- --audit` when updating the active-cycle figures.

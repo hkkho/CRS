@@ -67,6 +67,7 @@ public sealed partial class PlaytestBridgeTests
     }
 
     [Theory]
+    [Trait("Category", "CustomPhysicsSandbox")]
     [InlineData(384, 7, 14, 469, 476)]
     [InlineData(376, 8, 13, 470, 475)]
     public void LayoutSizesSurviveRefuellingAndReplay(int count, params int[] edits)

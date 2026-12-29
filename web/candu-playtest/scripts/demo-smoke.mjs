@@ -8,9 +8,15 @@ page.on('pageerror', error => errors.push(error.message));
 page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
 const waitOptions = { timeout: 180000 };
 try {
+  const customCheckpoint = JSON.stringify({ seed: 1001, threeHour: true, customPhysics: { 'practice.thermal_power_multiplier': 0.98 } });
+  await page.addInitScript(checkpoint => sessionStorage.setItem('candu-update-checkpoint', checkpoint), customCheckpoint);
   await page.goto(process.argv[2] ?? process.env.PLAYTEST_URL ?? 'http://127.0.0.1:4173/CRS/');
   await page.locator('[data-action=demo]').waitFor(waitOptions);
   if (errors.length) throw new Error(errors.join('\n'));
+  if (await page.locator('[data-action=custom]').count()) throw new Error('Custom physics is available during its rewrite');
+  if (await page.locator('[data-action=resume]').isVisible()) throw new Error('The launcher offered a Custom physics checkpoint');
+  if (await page.evaluate(() => sessionStorage.getItem('candu-update-checkpoint')) !== customCheckpoint)
+    throw new Error('The launcher removed the Custom physics checkpoint');
   console.log('Launcher ready.');
   await page.locator('.launcher-setup details > summary').click();
   await page.locator('[data-field=seed]').fill('1001');
