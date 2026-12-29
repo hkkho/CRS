@@ -91,7 +91,7 @@ try {
   await control('pause').click();
   assert.deepEqual(await response.locator('td').allTextContents(), values);
   console.log('Neighbour and fuelled-channel readings', { values, initialXe, afterXe });
-  await page.getByRole('tab', { name: 'Fuelling history', exact: true }).click();
+  await page.getByRole('tab', { name: 'Delivery log', exact: true }).click();
   const rows = root.locator('[data-fuel-history] li').filter({ hasText: /Day / });
   assert.equal(await rows.count(), 2);
   assert.deepEqual(await rows.locator('b').allTextContents(), ['M21', 'M22']);

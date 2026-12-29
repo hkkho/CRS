@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CRS 2.0 · Core studies</title>
+<style>
+*{box-sizing:border-box}body{background:#10191f;color:#f7f2e8;font:16px/1.5 system-ui;margin:auto;padding:4vw;max-width:1540px}
+header,footer{border-block:1px solid #40535c;padding:22px 0}small,label{color:#93dcce;font:600 13px monospace;letter-spacing:.08em}
+h1,h2,p{margin:0}h1{font-size:clamp(34px,5vw,72px);letter-spacing:-.045em;line-height:1.1;margin:12px 0}
+p{color:#bfcdd1;max-width:76ch}main{display:grid;grid-template-columns:1fr 1fr;gap:36px 24px;margin:32px 0}
+article{min-width:0}h2{font-weight:550;letter-spacing:-.03em;font-size:26px}article p{margin-top:8px}
+nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+button,select{font:inherit;color:inherit;background:#1b2d37;border:1px solid #475b67;border-radius:6px;min-height:44px;padding:6px 12px;cursor:pointer}
+button:hover,select:hover{border-color:#98f0cf}button:focus-visible,select:focus-visible{outline:3px solid #ffb285}
+.board{display:block;padding:0;margin:12px 0 8px;overflow:hidden;width:100%;border:0}img{display:block;width:100%;height:auto}
+dialog{width:min(98vw,1450px);padding:14px;background:#10191f;color:inherit;border:1px solid #47626d;border-radius:12px}
+dialog::backdrop{background:#03090ce8}dialog nav{margin-bottom:10px}#frame{overflow:hidden;width:100%;margin:auto}
+#frame img{width:100%}#frame.single{width:min(100%,37vh)}#frame.single img{width:300%}
+select{display:block;width:100%;margin-top:8px;font:16px system-ui;letter-spacing:0}label{flex:1;min-width:215px}
+footer .row{margin:20px 0}#brief{color:#f9ebd6;margin-bottom:16px;user-select:all}#copy{background:#a1eed7;color:#082023;font-weight:650}
+@media(max-width:850px){main{grid-template-columns:1fr}label{flex-basis:100%}dialog{padding:8px}dialog button{font-size:14px;padding:6px}nav{gap:5px}}
+</style>
+<header><small>CRS / 2.0 &nbsp; + &nbsp; DESIGN STUDY 02</small><h1>Keep the core in view</h1>
+<p>Choose a channel, place an order and read the change on the same 2D map. Open any board to inspect one screen at a time. <a href="#mix" style="color:#98f0cf">Mix directions</a> for the next pass.</p></header>
+<main></main>
+<footer id="mix"><h2>Build the next concept</h2><div class="row"></div><p id="brief"></p><button id="copy">Copy brief</button>
+<p style="margin-top:20px">These are generated studies. Cell layouts, values and colours are illustrative. In play, use the real channel positions and solved readings. Label the small corner strip “Axial” to distinguish it from the map legend.</p></footer>
+<dialog><nav><strong></strong><div><button>All</button> <button>Left</button> <button>Middle</button> <button>Right</button></div><button id="close">Close ×</button></nav><div id="frame"><img alt=""></div></dialog>
+<script>
+const studies=[
+["01-contours.jpg","Contours","Gemini","Follow broad patterns across the core. A lens separates neighbouring tiles for touch selection. Keep the contour lines faint so individual readings stay clear.","paper background and contour bands","magnify a small patch to separate M21 and M22","outline the changed neighbourhood"],
+["02-lakeside.jpg","Lakeside","Gemini","Keep the board still while a dashed outline and clock mark the waiting order. Switch to orange and blue to show where power rose and fell.","midnight lake and square tiles","show the pending order with a clock and dashed outline","switch to a signed blue and orange difference map"],
+["03-orbit.png","Orbit","Codex","Turn each channel into a dot. Twin targets invite a choice and a pulse locates the result. Use a labelled scale to make the colour order clear.","black canvas, coloured dots and lime actions","compare two pinned targets with a zoom lens","pulse the delivered channel and retain the change in kW"],
+["04-tides.png","Tides","Codex","Slide the divider to inspect a region before and after a move. A three-stop timeline keeps immediate changes separate from the end of the step.","cream chart, teal rim and precise grid","select a cell with a leader line and a value","compare solved states with a split view and three time stops"]
+];
+const q=s=>document.querySelector(s), dialog=q("dialog"), frame=q("#frame");
+function show(i){frame.classList.toggle("single",i>0);frame.firstChild.style.transform="translateX("+(-Math.max(0,i-1)*100/3)+"%)"}
+document.querySelectorAll("nav div button").forEach((b,i)=>b.onclick=()=>show(i));
+q("#close").onclick=()=>dialog.close();
+studies.forEach(([src,title,source,desc],i)=>{
+ const card=document.createElement("article");
+ card.innerHTML='<div class="row"><h2>0'+(i+1)+' / '+title+'</h2><small>'+source+'</small></div><button class="board" aria-label="Enlarge '+title+'"><img src="'+src+'" alt="'+desc+'"></button><p>'+desc+'</p>';
+ card.querySelector("button").onclick=()=>{q("nav strong").textContent=title;frame.firstChild.src=src;frame.firstChild.alt=desc;show(0);dialog.showModal()};
+ q("main").append(card);
+});
+const choices=["ART DIRECTION","SELECTION","FEEDBACK"].map((title,i)=>{
+ const label=document.createElement("label");label.textContent=title;
+ const select=document.createElement("select");studies.forEach((study,j)=>select.add(new Option("0"+(j+1)+" / "+study[1],j)));
+ select.selectedIndex=[1,0,3][i];label.append(select);q("footer .row").append(label);select.onchange=refresh;return select
+});
+function refresh(){
+ q("#brief").textContent="Keep the full 2D core visible. "+choices.map((el,i)=>{const s=studies[el.selectedIndex];return s[1]+" — "+s[i+4]+"."}).join(" ")+" Keep axial detail to a tiny labelled heat strip in the corner. No bundle diagrams. Preserve explicit queue confirmation and a tap alternative to dragging.";
+ q("#copy").textContent="Copy brief";
+}
+refresh();q("#copy").onclick=async()=>{try{await navigator.clipboard.writeText(q("#brief").textContent);q("#copy").textContent="Copied"}catch{const selection=getSelection();selection.selectAllChildren(q("#brief"));q("#copy").textContent="Selected · copy text"}};
+</script></html>

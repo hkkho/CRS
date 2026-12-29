@@ -1,0 +1,4 @@
+interface:
+  display_name: "CRS Progression"
+  short_description: "Design lessons, mission rules and replayable rewards"
+  default_prompt: "Use $crs-progression to plan a first refuelling lesson with a retry."

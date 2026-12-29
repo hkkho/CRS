@@ -16,7 +16,7 @@ export class CoreDesigner {
         <button type="button" data-unlock aria-pressed="false">Edit outline</button></div>
       <div class="design-scroll"><div class="design-face" role="group" aria-label="Channel layout. Use arrow keys to move and Space to toggle."></div></div>
       <div class="design-actions"><button type="button" data-zoom aria-pressed="false">Zoom</button>
-        <button type="button" data-undo>Undo edit</button>
+        <button type="button" data-undo>Undo</button>
         <button type="button" data-outline>Restore outline</button></div>
     </div><div>
       <strong data-layout-mode></strong>

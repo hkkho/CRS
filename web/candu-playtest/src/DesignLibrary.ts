@@ -10,12 +10,12 @@ export class DesignLibrary {
     this.element.className = "design-library";
     this.element.innerHTML = `<p>A design includes the core seed, layout and physics settings. Local copies stay in this browser.</p>
       <label>Design name<input type="text" maxlength="60" placeholder="My core"></label>
-      <div class="design-actions"><button type="button" data-store>Save locally</button>
+      <div class="design-actions"><button type="button" data-store>Save in browser</button>
         <button type="button" data-export>Export design</button></div>
-      <h4>Saved on this device</h4><select aria-label="Saved designs" size="5"></select>
+      <h4>Saved in this browser</h4><select aria-label="Saved designs" size="5"></select>
       <div class="design-actions"><button type="button" data-open>Open design</button>
-        <button type="button" data-delete>Delete</button></div>
-      <p>Use Load profile to import either JSON file. Save profile exports only physics settings for the standard outline.</p>`;
+        <button type="button" data-delete>Delete design</button></div>
+      <p>Import file opens a design or a physics profile. Export profile saves only the physics settings for the standard outline.</p>`;
     this.name = this.element.querySelector("input")!;
     this.list = this.element.querySelector("select")!;
     this.name.onkeydown = event => {

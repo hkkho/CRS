@@ -56,7 +56,7 @@ try {
     await power.fill('0.98');
     await page.screenshot({ path: join(root, 'custom-editor.png') });
     const section = editor.getByRole('combobox', { name: 'Section' });
-    const hasProfiles = await editor.getByRole('button', { name: 'Save profile' }).count() > 0;
+    const hasProfiles = await editor.getByRole('button', { name: /^(Save|Export) profile$/ }).count() > 0;
     if (hasProfiles) {
       await section.selectOption('fuel');
       check(await editor.getByRole('table', { name: 'Fuel and xenon coefficients by burnup' }).isVisible(), 'Fuel table was not shown.');
@@ -71,7 +71,7 @@ try {
     if (hasProfiles) {
       const [download] = await Promise.all([
         page.waitForEvent('download'),
-        editor.getByRole('button', { name: 'Save profile' }).click(),
+        editor.getByRole('button', { name: /^(Save|Export) profile$/ }).click(),
       ]);
       const savedProfile = await readFile(await download.path());
       const profile = JSON.parse(savedProfile);
@@ -94,9 +94,9 @@ try {
     await showSolver();
     await iterations.fill('1');
     await editor.getByRole('button', { name: 'Build custom core' }).click();
-    await page.getByRole('dialog', { name: 'Preparing game' }).getByText(/Custom core could not initialize/).waitFor({ timeout });
+    await page.getByRole('dialog', { name: /^(Preparing game|Unable to load game)$/ }).getByText(/Custom core could not initialize/).waitFor({ timeout });
     await page.screenshot({ path: join(root, 'custom-rejection.png') });
-    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await page.locator('.game-loading-dialog').getByRole('button', { name: /^(Back|Main screen)$/ }).click();
     await page.getByRole('button', { name: 'Custom physics' }).click();
     check(await power.inputValue() === '0.98', 'The failed build lost the custom draft.');
     await showSolver();

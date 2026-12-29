@@ -92,8 +92,8 @@ export class CustomPhysicsView {
         </div>
         <div class="physics-file-actions">
           <button type="button" data-library>My designs</button>
-          <button type="button" data-load>Load profile</button>
-          <button type="button" data-save>Save profile</button>
+          <button type="button" data-load>Import file</button>
+          <button type="button" data-save>Export profile</button>
           <input type="file" accept=".json,application/json" hidden>
         </div>
         <p class="physics-status" data-status role="status"></p>
@@ -533,7 +533,10 @@ export class CustomPhysicsView {
     this.form.querySelector<HTMLButtonElement>("[data-save]")!.disabled = custom;
     this.form.querySelector<HTMLButtonElement>("[data-save]")!.title = custom ? "Use My designs to export the layout and settings together." : "Download physics settings";
     const message = custom ? "Custom layout · " + changed + " edits" : changed === 0 ? "Built-in defaults" : changed + (changed === 1 ? " edited parameter" : " edited parameters");
-    if (this.count.textContent !== message) this.count.textContent = message;
+    if (this.count.textContent !== message) {
+      this.count.textContent = message;
+      this.count.setAttribute("aria-label", "Review changes · " + message);
+    }
     if (this.active === "review") this.review();
   }
 

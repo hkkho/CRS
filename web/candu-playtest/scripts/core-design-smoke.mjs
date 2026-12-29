@@ -63,7 +63,7 @@ try {
   // A01 is isolated. Rejection must preserve the design and allow repair.
   await build.click();
   await page.locator(".game-loading-dialog").getByText(/Connect every channel through shared edges/).waitFor({ timeout: 180000 });
-  await page.locator(".game-loading-dialog").getByRole("button", { name: "Back" }).click();
+  await page.locator(".game-loading-dialog").getByRole("button", { name: "Main screen" }).click();
   await open();
   await section("layout");
   assert.equal(await q("[data-altered]").count(), 2);

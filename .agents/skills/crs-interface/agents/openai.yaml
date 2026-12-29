@@ -1,0 +1,4 @@
+interface:
+  display_name: "CRS Interface"
+  short_description: "Build Tidal Atlas map interactions and panels"
+  default_prompt: "Use $crs-interface to implement a Tidal Atlas interaction while preserving the live core, selection and queue."

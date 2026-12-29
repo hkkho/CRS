@@ -17,13 +17,13 @@ export class IncrementEditor {
   constructor(private outline: () => string, private changed: () => void) {
     this.element.className = "core-designer increment-editor";
     this.element.innerHTML = `<div>
-      <div class="design-summary"><strong data-coverage></strong>
-        <button type="button" data-magnify aria-pressed="false">Zoom</button></div>
+      <div class="design-summary"><strong data-coverage></strong></div>
       <div class="design-scroll"><div class="paint-grid" role="group" aria-label="Channel selection"></div></div>
       <div class="paint-key"><span>Placed</span><span>Affected</span><span>Other layer</span></div>
       <div data-at></div>
-      <div class="design-actions"><button type="button" data-fill>All channels</button>
-        <button type="button" data-clear>Clear layer</button><button type="button" data-back>Undo</button></div>
+      <div class="design-actions"><button type="button" data-magnify aria-pressed="false">Zoom</button>
+        <button type="button" data-back>Undo</button><button type="button" data-fill>All channels</button>
+        <button type="button" data-clear>Clear layer</button></div>
     </div>
     <div class="layer-controls">
       <label>Layer<select data-layer></select></label>

@@ -11,21 +11,21 @@ export const TUTORIAL_SEED = 1001;
 const candidates = [210, 211] as const;
 const lessons: readonly { title: string; map: TimeMapMode; trend?: DemoTrendMode; text: string }[] = [
   { title: "Read channel and bundle power", map: "power",
-    text: "Select a channel on the Power map, then use the arrow keys to explore. The dial highlights its row and column. Compare your reading with Peak Channel, the highest total in the core. A channel’s power sums its twelve bundles. Check the hottest bundle too, since it can approach its own limit first." },
+    text: "Select a channel on the Power map, then use the arrow keys to explore. Compare your reading with Peak channel, the highest total in the core. A channel’s power sums its twelve bundles. Check the hottest bundle too, since it can approach its own limit first." },
   { title: "Read ripple against the reference", map: "ripple",
     text: "The Ripple tab compares a channel’s power with its fixed time-average reference. At 100% it matches that reference. A channel below its reference may have room for fresh fuel, but check its absolute power and its neighbours too. The game awards operating points for keeping the highest ripple low." },
   { title: "Follow the outgoing fuel", map: "burnup",
     text: "Burnup is accumulated thermal energy per kilogram of heavy metal. The Burnup tab averages all twelve bundles. A move pushes eight bundles out in the channel’s flow direction and shifts the four retained bundles to new positions. Use the outgoing average to compare candidates. Each outgoing bundle scores its burnup in MWd/kg minus 6." },
   { title: "Read liquid-zone headroom", map: "inlet-zones", trend: "zones",
-    text: "The Inlet zones tab shows the inlet half, where six of the eight fresh bundles land. Compare Avg. Zone Fill with the individual gauges. A comfortable average can hide a nearly full zone. The Zone fills trend below the gauges plots the core average and both ends of your selected channel." },
+    text: "The Inlet zones tab shows the inlet half, where six of the eight fresh bundles land. Compare Avg. zone fill with the individual gauges. A comfortable average can hide a nearly full zone. The Zone fills trend below the gauges plots the core average and both ends of your selected channel." },
   { title: "Read tilt, multiplication and poison", map: "xenon",
     text: "Xenon shows the mean Xe-135 density across each channel’s twelve bundles. Global axial tilt shows which end carries more thermal flux. Positive means End B and negative means End A. Keff measures neutron multiplication. At 1 the neutron population is steady. Iodine decays into neutron-absorbing xenon, which changes reactivity and the power distribution as its concentration changes." },
   { title: "Check all four operating limits", map: "power",
-    text: "Check the whole core before committing. The game checks the core after each order and again at the end of the three-hour cycle. Equality at a limit is allowed. In regular play, crossing a limit opens the Run ended dialog with the reason. Retry seed repeats that core and New core draws a different one. A rejected solve leaves the previous state available for inspection." },
+    text: "Check the whole core before committing. The game checks the core after each order and again at the end of the three-hour cycle. Equality at a limit is allowed. In regular play, crossing a limit opens the Run result dialog with the reason. Retry seed repeats that core and New core draws a different one. A rejected solve leaves the previous state available for inspection." },
   { title: "Compare two channels and refuel one", map: "burnup",
-    text: "Look for high outgoing burnup with room below the power limits. Check ripple and inlet zone fill. Fresh fuel can raise power in nearby channels too. Compare the two channel cards, then use Queue fuel here and advance 3 hours. In regular play, the oldest waiting order runs each cycle. Leave the queue empty to wait." },
+    text: "Look for high outgoing burnup with room below the power limits. Check ripple and inlet zone fill. Fresh fuel can raise power in nearby channels too. Compare the two channel cards, then choose Queue for that channel and press Advance 3 hours. In regular play, the oldest waiting order runs each cycle. Leave the queue empty to wait." },
   { title: "Review the solved result", map: "power-change", trend: "zones",
-    text: "Power change shows the immediate effect of refuelling. Select a neighbour of the marked channel and compare its power before fuel, just after fuel and at step end. Open Zone response to last fuel order in Fuel orders to compare the immediate move with the three-hour endpoint. The score combines outgoing burnup minus fuel cost, zone balance, and operating points from ripple and tilt. Regular play advances automatically. Use Pause to inspect the core." },
+    text: "Power change shows the immediate effect of refuelling. Select a neighbour of the marked channel and compare its power before fuel, just after fuel and at step end. Open Zone response to last fuel order in Queue to compare the immediate move with the three-hour endpoint. The score combines outgoing burnup minus fuel cost, zone balance, and operating points from ripple and tilt. Regular play advances automatically. Use Pause to inspect the core." },
 ];
 const exercise = lessons.length - 2;
 const result = lessons.length - 1;
@@ -69,7 +69,7 @@ export class DemoTutorialView {
     const controls = document.createElement("div");
     controls.className = "demo-tutorial-controls";
     this.next.className = "arcade-primary";
-    this.previous.textContent = "Back a lesson";
+    this.previous.textContent = "Previous lesson";
     this.remove.textContent = "Remove order";
     this.previous.onclick = () => this.openLesson(this.step - 1);
     this.remove.onclick = () => {
@@ -143,14 +143,15 @@ export class DemoTutorialView {
     this.previous.disabled = busy || waiting;
     this.remove.hidden = !practice || !waiting;
     this.remove.disabled = busy;
+    if (queuedChannel) this.remove.textContent = "Remove " + gridCoordinateLabel(queuedChannel);
     this.retry.hidden = !failed && this.step !== result;
     this.retry.disabled = busy;
-    this.retry.textContent = this.step === result ? "Try the other channel" : "Retry from the same core";
+    this.retry.textContent = this.step === result ? "Try the other channel" : "Retry seed";
     this.next.disabled = busy || !!failed || (practice && !solved && !this.loop.canStep);
     this.next.textContent = practice ? solved ? "See result" : "Advance 3 hours" : this.step === result ? "Finish tutorial" : "Next lesson";
     const message = busy ? "Waiting for the simulator…" : failed ?? (practice
       ? solved ? "The solved result is ready." : queuedChannel ? `${gridCoordinateLabel(queuedChannel)} queued. Advance when ready or remove the order to change your choice.`
-        : "Choose one of the two example channels, then press Queue fuel." : "");
+        : "Choose one of the two example channels, then press Queue for that channel." : "");
     if (this.status.textContent !== message) this.status.textContent = message;
   }
 

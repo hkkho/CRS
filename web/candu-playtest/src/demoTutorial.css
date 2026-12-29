@@ -1,4 +1,3 @@
-.reactor-tutorial .demo-workspace { grid-template-areas: "lesson" "map" "readout"; }
 .reactor-tutorial .demo-core { grid-area: map; }
 .reactor-tutorial .demo-readout { grid-area: readout; }
 .demo-tutorial {
@@ -11,15 +10,15 @@
   border-top: 3px solid var(--orange);
   border-radius: 5px;
   background: var(--panel);
-  color: #eef5f7;
+  color: var(--navy);
 }
 .reactor-tutorial .demo-tutorial h2 { margin: 0; font: 700 28px var(--display); line-height: 1.15; }
 .reactor-tutorial .demo-tutorial p { margin: 0; max-width: 76ch; line-height: 1.5; }
-.demo-tutorial .demo-tutorial-kicker { color: #ffdc92; font-size: 12px; font-weight: 800; letter-spacing: .08em; }
-.demo-tutorial .demo-tutorial-readings { color: #b9f3da; font-variant-numeric: tabular-nums; }
-.demo-tutorial-status { color: #ffdc92; }
+.demo-tutorial .demo-tutorial-kicker { color: var(--sea); font-size: 12px; font-weight: 800; letter-spacing: .08em; }
+.demo-tutorial .demo-tutorial-readings { color: var(--sea); font-variant-numeric: tabular-nums; }
+.demo-tutorial-status { color: var(--sea); }
 .demo-tutorial-status:empty { display: none; }
-.demo-tutorial a { justify-self: start; color: #c5dcf0; font-size: 13px; }
+.demo-tutorial a { justify-self: start; color: var(--sea); font-size: 13px; }
 .demo-tutorial-examples { display: grid; gap: 8px; }
 .demo-tutorial-examples > div {
   display: grid;
@@ -27,20 +26,14 @@
   align-content: start;
   gap: 8px;
   padding: 10px;
-  border: 1px solid #47637a;
+  border: 1px solid var(--rule);
   border-radius: 8px;
-  background: #101e2b;
+  background: var(--wash);
 }
-.demo-tutorial-examples p { color: #d6e6ed; font-size: 13px; }
-.reactor-tutorial .demo-tutorial-examples [aria-pressed=true] { border-color: #ffcc6a; }
+.demo-tutorial-examples p { color: var(--navy); font-size: 13px; }
+.reactor-tutorial .demo-tutorial-examples [aria-pressed=true] { border-color: var(--sea); }
 .demo-tutorial-controls { display: flex; gap: 10px; flex-wrap: wrap; }
 .reactor-tutorial .demo-tutorial-controls .arcade-primary { width: auto; min-height: 44px; }
 @media (min-width: 460px) {
   .demo-tutorial-examples { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@media (min-width: 960px) {
-  .reactor-tutorial .demo-workspace {
-    grid-template-areas: "map lesson" "map readout";
-    grid-template-rows: auto 1fr;
-  }
 }

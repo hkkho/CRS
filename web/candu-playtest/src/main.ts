@@ -1,4 +1,4 @@
-import { keyIcon, lakeshore } from "./StationArt";
+import { keyIcon } from "./StationArt";
 import { DemoView } from "./DemoView";
 import { TUTORIAL_SEED } from "./DemoTutorialView";
 import { CustomPhysicsView } from "./CustomPhysicsView";
@@ -7,6 +7,12 @@ import { GameUpdateView } from "./GameUpdateView";
 import { PlayerStore } from "./playerStore";
 import { randomCoreSeed } from "./coreSeed";
 import "./station.css";
+import "./atlasShell.css";
+import { atlasWaves, coverDial } from "./AtlasArtwork";
+
+try {
+  document.documentElement.classList.toggle("atlas-dark", localStorage.getItem("crs.atlas.night") === "true");
+} catch { /* Use daylight when preferences are unavailable. */ }
 
 const root = document.getElementById("game-root")!;
 const store = new PlayerStore();
@@ -20,8 +26,9 @@ let customView: CustomPhysicsView | undefined;
 
 const launcher = document.createElement("main");
 launcher.className = "reactor-launcher crs-launcher";
-launcher.innerHTML = `${lakeshore()}<section class="title-screen">
+launcher.innerHTML = `${atlasWaves()}<section class="title-screen">
   <div class="station-brand"><i class="station-symbol" aria-hidden="true"></i> CRS <span>Reactor strategy</span></div>
+  ${coverDial()}
   <div class="title-menu">
     <h1 aria-label="Candu Refuelling Simulator (CRS)">Candu <span>Refuelling Simulator</span></h1>
     <p class="title-intro">Keep the core in balance. Every 3 simulated hours, refuel one channel or wait.</p>

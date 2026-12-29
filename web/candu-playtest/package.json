@@ -16,6 +16,8 @@
     "smoke:increments": "node scripts/increments-smoke.mjs",
     "smoke:design": "node scripts/core-design-smoke.mjs",
     "smoke:demo": "node scripts/demo-smoke.mjs",
+    "smoke:panels": "node scripts/atlas-panels-smoke.mjs",
+    "smoke:mobile": "node scripts/mobile-smoke.mjs",
     "smoke:tutorial": "node scripts/tutorial-smoke.mjs",
     "smoke:scales": "node scripts/display-scales-smoke.mjs",
     "smoke:saves": "node scripts/saves-smoke.mjs",

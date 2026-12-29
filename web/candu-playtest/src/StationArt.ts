@@ -1,5 +1,7 @@
 /** Line engravings for the console keys. The visible button text is the accessible name. */
 const icons = {
+  channels: "M3 4h7v7H3z M14 4h7v7h-7z M3 15h7v6H3z M14 15h7v6h-7z",
+  log: "M5 3h14v18H5z M8 8h8 M8 12h8 M8 16h5",
   power: "M14 2 4 14h7l-1 8 10-13h-7z",
   "bundle-power": "M12 2 21 7v10l-9 5-9-5V7z M3 7l9 5 9-5 M12 12v10 M7.5 4.5l9 5v5",
   ripple: "M2 12h4l3-9 5 18 3-9h5",

@@ -13,18 +13,19 @@ export class GameLoadingView {
 
   constructor(parent: HTMLElement, private readonly start: () => void, private readonly back: () => void) {
     this.element.className = "game-loading-dialog";
-    this.element.setAttribute("aria-label", "Preparing game");
+    this.heading.id = "loading-title";
+    this.element.setAttribute("aria-labelledby", this.heading.id);
     this.heading.tabIndex = -1;
     this.detail.setAttribute("role", "status");
     this.progress.setAttribute("aria-label", "Loading game");
     this.startButton.type = "button";
     this.startButton.dataset.gameStart = "";
     this.startButton.className = "workspace-primary";
-    this.startButton.textContent = "Start";
+    this.startButton.textContent = "Start game";
     this.startButton.hidden = true;
     this.startButton.addEventListener("click", this.onStart);
     const cancel = this.backButton;
-    cancel.type = "button"; cancel.textContent = "Back";
+    cancel.type = "button"; cancel.textContent = "Main screen";
     cancel.addEventListener("click", this.onBack);
     const actions = document.createElement("div");
     actions.className = "game-loading-actions"; actions.append(this.startButton, cancel);
@@ -44,7 +45,7 @@ export class GameLoadingView {
     this.ready = ready;
     this.element.setAttribute("aria-busy", String(!ready && !error));
     this.heading.textContent = error ? "Unable to load game" : ready ? "Your core is ready" : "Loading your game…";
-    this.detail.textContent = error || (ready ? "Press Start when you're ready to play." : "Setting up the reactor and its initial power distribution.");
+    this.detail.textContent = error || (ready ? "Press Start game when you're ready to play." : "Setting up the reactor and its initial power distribution.");
     this.progress.hidden = ready || !!error;
     this.startButton.hidden = !ready;
     this.startButton.disabled = !ready;

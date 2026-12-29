@@ -3,7 +3,7 @@ import { bundleLimit, channelLimit, channelWatts } from "./studio/powerReadings"
 
 export type TimeMapMode = "power" | "bundle-power" | "power-change" | "ripple" | "burnup" | "inlet-zones" | "xenon";
 const unavailable = "#657080";
-const xenonUnit = "× 10²⁰ atoms/m³";
+export const xenonUnit = "× 10²⁰ atoms/m³";
 const signedKw = new Intl.NumberFormat("en-US", { signDisplay: "exceptZero", maximumFractionDigits: 1 });
 type Stop = readonly [value: number, red: number, green: number, blue: number];
 
@@ -16,8 +16,8 @@ export const timeZoneLabel = (logicalZoneId: number): string => `Z${zoneDisplayO
 // color space. See the circular-boundary benchmark notes for the sampled operating ranges.
 const scales: Record<TimeMapMode, { unit: string; stops: readonly Stop[] }> = {
   power: { unit: "kW", stops: [
-    [3900, 35, 53, 116], [4500, 52, 100, 192], [5000, 36, 153, 195], [5500, 48, 199, 154],
-    [6000, 185, 218, 88], [6450, 255, 176, 68], [7100, 240, 67, 83],
+    [3900, 4, 73, 105], [4500, 0, 133, 148], [5000, 37, 185, 165], [5500, 144, 221, 174],
+    [6000, 249, 225, 112], [6450, 255, 142, 54], [7100, 206, 54, 33],
   ] },
   "bundle-power": { unit: "kW", stops: [[300, 35, 53, 116], [400, 52, 100, 192], [500, 36, 153, 195], [600, 48, 199, 154], [700, 185, 218, 88], [800, 255, 176, 68], [900, 240, 67, 83]] },
   "power-change": { unit: "kW", stops: [
@@ -46,7 +46,7 @@ const scales: Record<TimeMapMode, { unit: string; stops: readonly Stop[] }> = {
 
 const rgb = (red: number, green: number, blue: number): string => `rgb(${red}, ${green}, ${blue})`;
 
-function color(mode: TimeMapMode, value: number): string {
+export function timeMapColor(mode: TimeMapMode, value: number): string {
   if (!Number.isFinite(value)) return unavailable;
   const stops = scales[mode].stops;
   const upper = stops.findIndex(stop => value <= stop[0]);
@@ -103,17 +103,39 @@ export function refuellingZoneReadings(snapshot: CanduSnapshot): string[] {
   return refuellingZoneRows(snapshot).map(({ zone, values }) => `${zone} ${values.join(" → ")}`);
 }
 
+export function inletReading(snapshot: CanduSnapshot, channel: CanduChannelSnapshot) {
+  const plan = snapshot.refuellingPlans?.find(p => p.shiftCount === 8 && p.directionId === channel.flowDirection);
+  if (!plan) return;
+  const [endA, endB] = channelZonePair(channel);
+  const id = plan.incomingEnd === "A" ? endA : endB;
+  const zone = snapshot.rrs.zones.find(z => z.logicalZoneId === id);
+  if (!zone) return;
+  return { zone, plan };
+}
+
+export function ripplePercent(snapshot: CanduSnapshot, channel: CanduChannelSnapshot): number {
+  return (snapshot.ripple?.channelRippleFractions[channel.channelIndex] ?? NaN) * 100;
+}
+
+export function peakBundleKw(channel: CanduChannelSnapshot): number {
+  let peakWatts = -Infinity;
+  for (const bundle of channel.bundles) peakWatts = Math.max(peakWatts, bundle.powerWatts);
+  return peakWatts / 1000;
+}
+
+export function xenonDensity(channel: CanduChannelSnapshot): number {
+  return channel.xenon.meanXe135NumberDensityM3 / 1e20;
+}
+
 export function timeMapCell(snapshot: CanduSnapshot, channel: CanduChannelSnapshot, mode: TimeMapMode,
   result: CanduSnapshot["lastDayResult"] = snapshot.lastDayResult): { background: string; reading: string; fuelled?: boolean } {
   if (mode === "power") {
     const kw = channelWatts(snapshot, channel) / 1000;
-    return { background: color(mode, kw), reading: Number.isFinite(kw) ? `${kw.toFixed(0)} kW` : "Power unavailable" };
+    return { background: timeMapColor(mode, kw), reading: Number.isFinite(kw) ? `${kw.toFixed(0)} kW` : "Power unavailable" };
   }
   if (mode === "bundle-power") {
-    let peakWatts = -Infinity;
-    for (const bundle of channel.bundles) peakWatts = Math.max(peakWatts, bundle.powerWatts);
-    const kw = peakWatts / 1000;
-    return { background: color(mode, kw), reading: Number.isFinite(kw) ? `Maximum bundle ${kw.toFixed(0)} kW` : "Bundle power unavailable" };
+    const kw = peakBundleKw(channel);
+    return { background: timeMapColor(mode, kw), reading: Number.isFinite(kw) ? `Peak bundle ${kw.toFixed(0)} kW` : "Bundle power unavailable" };
   }
   if (mode === "power-change") {
     const { channelIndex } = channel;
@@ -121,36 +143,33 @@ export function timeMapCell(snapshot: CanduSnapshot, channel: CanduChannelSnapsh
     const kw = ((power?.afterWatts[channelIndex] ?? NaN) - (power?.beforeWatts[channelIndex] ?? NaN)) / 1000;
     if (!Number.isFinite(kw)) return { background: unavailable, reading: "Power change unavailable" };
     const fuelled = result?.executedChannels.includes(channelIndex) ?? false;
-    return { background: color(mode, kw), fuelled,
+    return { background: timeMapColor(mode, kw), fuelled,
       reading: `Immediate power change ${signedKw.format(kw)} kW${fuelled ? " · Fuelled channel" : ""}` };
   }
   if (mode === "xenon") {
-    const density = channel.xenon.meanXe135NumberDensityM3 / 1e20;
-    return { background: color(mode, density), reading: Number.isFinite(density)
+    const density = xenonDensity(channel);
+    return { background: timeMapColor(mode, density), reading: Number.isFinite(density)
       ? `Mean xenon-135 ${density.toFixed(2)} ${xenonUnit}` : "Xenon unavailable" };
   }
   if (mode === "burnup") {
     const burnup = channel.averageBurnupMwdPerKg;
-    return { background: color(mode, burnup), reading: Number.isFinite(burnup) ? `Burnup ${burnup.toFixed(2)} MWd/kg` : "Burnup unavailable" };
+    return { background: timeMapColor(mode, burnup), reading: Number.isFinite(burnup) ? `Burnup ${burnup.toFixed(2)} MWd/kg` : "Burnup unavailable" };
   }
   if (mode === "ripple") {
-    const percent = (snapshot.ripple?.channelRippleFractions[channel.channelIndex] ?? NaN) * 100;
-    return { background: color(mode, percent), reading: Number.isFinite(percent) ? `Ripple ${percent.toFixed(1)}% of reference` : "Ripple unavailable" };
+    const percent = ripplePercent(snapshot, channel);
+    return { background: timeMapColor(mode, percent), reading: Number.isFinite(percent) ? `Ripple ${percent.toFixed(1)}% of reference` : "Ripple unavailable" };
   }
-  const plan = snapshot.refuellingPlans?.find(p => p.shiftCount === 8 && p.directionId === channel.flowDirection);
-  if (!plan) return { background: unavailable, reading: "Inlet zone unavailable" };
-  const [endA, endB] = channelZonePair(channel);
-  const id = plan.incomingEnd === "A" ? endA : endB;
-  const zone = snapshot.rrs.zones.find(z => z.logicalZoneId === id);
-  if (!zone) return { background: unavailable, reading: "Inlet zone unavailable" };
+  const inlet = inletReading(snapshot, channel);
+  if (!inlet) return { background: unavailable, reading: "Inlet zone unavailable" };
+  const { zone, plan } = inlet;
   const percent = zone.fillFraction * 100;
-  return { background: color(mode, percent), reading: `Inlet End ${plan.incomingEnd} · ${timeZoneLabel(zone.logicalZoneId)} · ${percent.toFixed(1)}% filled` };
+  return { background: timeMapColor(mode, percent), reading: `Inlet End ${plan.incomingEnd} · ${timeZoneLabel(zone.logicalZoneId)} · ${percent.toFixed(1)}% filled` };
 }
 
 export function timeMapLegend(snapshot: CanduSnapshot, mode: TimeMapMode,
   result: CanduSnapshot["lastDayResult"] = snapshot.lastDayResult): string {
   if (mode === "power") return `Channel power (kW) · Above 6,500 pulses · Above 7,000 shakes · Limit ${(channelLimit(snapshot) / 1000).toLocaleString("en-US")} kW`;
-  if (mode === "bundle-power") return `Maximum bundle power per channel (kW) · Latest solved reading · Limit ${(bundleLimit(snapshot) / 1000).toLocaleString("en-US")} kW`;
+  if (mode === "bundle-power") return `Peak bundle power per channel (kW) · Latest solved reading · Limit ${(bundleLimit(snapshot) / 1000).toLocaleString("en-US")} kW`;
   if (mode === "power-change") return result?.refuellingPower
     ? "Immediate channel power change from latest fuelling (kW) · Blue = decrease · Orange = increase · ◆ = fuelled"
     : "Immediate channel power change (kW) · Available after the first fuel move";

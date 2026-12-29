@@ -2,6 +2,7 @@ import { fuelRail, keyIcon } from "./StationArt";
 import { ArcadeMap } from "./ArcadeMap";
 import { createCanduPlaytestBridge } from "./bridge";
 import { DemoTrends } from "./DemoTrends";
+import { DeliverySound, fuelSummary, showFuelCue } from "./FuelFeedback";
 import { gridCoordinateLabel } from "./channelCoordinates";
 import { randomCoreSeed } from "./coreSeed";
 import type { CustomPhysics } from "./customPhysics";
@@ -13,9 +14,14 @@ import { isRunTerminal, type CanduSnapshot } from "./protocol";
 import { channelLimit, channelWatts } from "./studio/powerReadings";
 import { channelZonePair, refuellingZoneRows, renderTimeMapScale, timeMapCell, timeMapLegend, timeZoneLabel, zoneDisplayOrder, type TimeMapMode } from "./timeMapPresentation";
 import { nextTabIndex, zoneAlert } from "./demoPresentation";
+import { AtlasStage } from "./AtlasStage";
+import { AtlasInspection } from "./AtlasInspection";
+import { maps } from "./AtlasLabels";
 import "./demo.css";
+import "./tidalAtlas.css";
+import "./atlasStage.css";
+import "./atlasReports.css";
 
-const maps = [["power", "Power"], ["bundle-power", "Max bundle power"], ["ripple", "Ripple"], ["burnup", "Burnup"], ["inlet-zones", "Inlet zones"], ["power-change", "Power change"], ["xenon", "Xenon"], ["fuel-history", "Fuelling history"]] as const;
 const mapModes = maps.map(([mode]) => mode);
 const padDirections = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"] as const;
 
@@ -30,8 +36,11 @@ export class DemoView {
   private readonly tutorial?: DemoTutorialView;
   private readonly unsubscribe: () => void;
   private readonly mapTabs: HTMLButtonElement[];
+  private readonly layer: HTMLSelectElement;
+  private readonly stage?: AtlasStage;
   private readonly endDialog: HTMLDialogElement;
   private endPresented = false;
+  private readonly inspection?: AtlasInspection;
   private map?: ArcadeMap;
   private readonly trends = new DemoTrends();
   private selected = 0;
@@ -44,6 +53,8 @@ export class DemoView {
   private legendMode?: TimeMapMode;
   private lastSnapshot?: CanduSnapshot;
   private lastReceiptResult: CanduSnapshot["lastDayResult"];
+  private clearCue?: () => void;
+  private readonly sound = new DeliverySound();
   private loading?: GameLoadingView;
   private started = false;
   private readonly gamepadTimer: ReturnType<typeof setInterval>;
@@ -53,7 +64,7 @@ export class DemoView {
   constructor(parent: HTMLElement, seed: number, private readonly leave: () => void, restore?: Promise<RunSave>,
     onStart?: () => void, private readonly customPhysics?: CustomPhysics, readonly isTutorial = false, readonly threeHour = true) {
     this.element.className = "reactor-arcade reactor-demo";
-    this.element.innerHTML = `<header><i class="station-symbol" aria-hidden="true"></i><div class="station-name"><p class="arcade-kicker">CRS / TIME BASED</p><h1>Reactor Simulator</h1></div><div class="station-status"><span data-live>Preparing core…</span><span data-core-id></span></div><nav aria-label="Time based controls">
+    this.element.innerHTML = `<header><i class="station-symbol" aria-hidden="true"></i><div class="station-name"><p class="arcade-kicker">CRS / TIME BASED</p><h1>Candu Refuelling Simulator</h1></div><div class="station-status"><span data-live>Preparing core…</span><span data-core-id></span></div><nav aria-label="Run controls">
       <div class="demo-playback" role="group" aria-label="Playback">
         <button type="button" data-action="slow" aria-label="0.5× speed (10 seconds per half-day)" aria-pressed="false" title="0.5× · 10 seconds per half-day. Press again for normal speed.">0.5×</button>
         <button type="button" data-action="pause" aria-label="Resume" title="Resume">
@@ -70,7 +81,7 @@ export class DemoView {
         <button type="button" class="station-peak" data-action="find-channel" title="Inspect the highest-power channel">
           <span>Peak channel</span><strong data-peak></strong><b data-channel-location></b>
         </button>
-        <button type="button" class="station-peak" data-action="find-bundle" title="Inspect the hottest bundle’s channel at the latest solved step">
+        <button type="button" class="station-peak" data-action="find-bundle" title="Inspect the peak bundle’s channel at the latest solved step">
           <span>Peak bundle</span><strong data-peak-bundle></strong><b data-bundle-location></b>
         </button>
         <div class="demo-zone-mean"><span>Avg. zone fill</span><strong data-zone-mean></strong><small data-zone-risk></small></div>
@@ -83,7 +94,7 @@ export class DemoView {
           <button class="arcade-primary" data-action="fuel">${keyIcon("queue")}Queue fuel</button>
         </div>
         <div class="demo-command-deck">
-          <div class="demo-order-heading"><span class="demo-deck-label">Fuel orders</span>${fuelRail()}</div>
+          <div class="demo-order-heading"><span class="demo-deck-label">Queue</span>${fuelRail()}</div>
           <strong data-fuel-queue role="status">Queue empty</strong>
           <ol data-fuel-eta aria-label="Fuel orders in delivery order"></ol>
           <p data-message role="status"></p>
@@ -96,12 +107,16 @@ export class DemoView {
         </section>
       </aside>
       <section class="demo-workspace"><div class="demo-core"><div class="demo-map-heading">
+        <select class="demo-layer" aria-label="Core map layer" aria-controls="demo-map-panel demo-history-panel">
+          ${maps.map(([mode, label]) => `<option value="${mode}">${label}</option>`).join("")}
+        </select>
         <div class="demo-tabs demo-map-tabs" role="tablist" aria-label="Core map">${maps.map(([mode, label]) => `
-          <button type="button" role="tab" id="demo-map-${mode}" data-action="map" data-map-tab="${mode}" aria-controls="${mode === "fuel-history" ? "demo-history-panel" : "demo-map-panel"}" aria-selected="${mode === this.mapMode}" tabindex="${mode === this.mapMode ? 0 : -1}">${keyIcon(mode)}${label}</button>`).join("")}</div></div>
-        <div id="demo-map-panel" role="tabpanel" aria-labelledby="demo-map-power">
+          <button type="button" role="tab" id="demo-map-${mode}" data-action="map" data-map-tab="${mode}" aria-controls="${mode === "fuel-history" ? "demo-history-panel" : "demo-map-panel"}" aria-selected="${mode === this.mapMode}" tabindex="${mode === this.mapMode ? 0 : -1}">${keyIcon(mode)}${label}</button>`).join("")}</div>
           <div class="demo-probe" data-probe>
             <span data-map-reading></span>
           </div>
+        </div>
+        <div id="demo-map-panel" role="tabpanel" aria-labelledby="demo-map-power">
           <div class="arcade-map-scroll" data-map></div><div class="demo-map-scale" data-scale role="group"></div><p class="arcade-legend" data-legend></p>
           <table class="demo-power-response" data-power-response hidden>
             <caption data-power-caption></caption>
@@ -125,7 +140,7 @@ export class DemoView {
         </div>
       </section></div>
       <dialog class="demo-end-dialog" aria-labelledby="demo-end-title" aria-describedby="demo-end-reason">
-        <h2 id="demo-end-title">Run ended</h2><p id="demo-end-reason"></p>
+        <h2 id="demo-end-title">Run result</h2><p id="demo-end-reason"></p>
         <dl class="station-result">
           <div><dt>Final score</dt><dd data-final-score></dd></div>
           <div><dt>Simulation time</dt><dd data-final-day></dd></div>
@@ -139,6 +154,7 @@ export class DemoView {
         </div>
       </dialog>`;
     this.field(".demo-retry").before(this.trends.element);
+    if (typeof AudioContext !== "undefined") this.field(".demo-core").append(this.sound.button);
     this.endDialog = this.field(".demo-end-dialog");
     this.endDialog.addEventListener("close", this.onEndDialogClose);
     this.field(".demo-command-deck").insertAdjacentHTML("beforeend", `<details class="demo-zone-receipt" data-fuel-zone-response hidden>
@@ -149,6 +165,23 @@ export class DemoView {
       </table>
     </details>`);
     this.mapTabs = [...this.element.querySelectorAll<HTMLButtonElement>("[data-map-tab]")];
+    this.layer = this.field(".demo-layer");
+    this.layer.onchange = () => {
+      const mode = mapModes[this.layer.selectedIndex];
+      if (mode) this.setMapMode(mode);
+    };
+    if (!isTutorial) {
+      this.inspection = new AtlasInspection(this.element, this.inspectChannel);
+      this.inspection.channels.onPinChange = () => this.render();
+      this.stage = new AtlasStage(this.element, this.inspection, mode => this.setMapMode(mode), () => {
+        if (this.selectedTab === "fuel-history" && this.stage?.activePanel !== "log") {
+          this.setMapMode(this.mapMode, true);
+          return;
+        }
+        this.lastMapKey = "";
+        this.render();
+      });
+    }
     parent.append(this.element);
     this.element.addEventListener("click", this.onClick);
     this.field(".demo-map-tabs").addEventListener("keydown", this.onMapTabKey);
@@ -158,8 +191,9 @@ export class DemoView {
         const seconds = threeHourDurationMs[action] / 1000;
         const button = this.field<HTMLButtonElement>(`[data-action=${action}]`);
         button.textContent = label;
-        button.title = `${label} speed (${seconds} seconds per ${action === "fast" ? 6 : 3} hours). One order per cycle. Changes apply to the next unsent order or idle cycle. Press again for normal speed (8 seconds per 3 hours).`;
-        button.setAttribute("aria-label", button.title);
+        const speed = `${label} speed (${seconds} seconds per ${action === "fast" ? 6 : 3} hours)`;
+        button.title = `${speed}. One order per cycle. Changes apply to the next unsent order or idle cycle. Press again for normal speed (8 seconds per 3 hours).`;
+        button.setAttribute("aria-label", speed);
       }
     }
     const createBridge = (coreSeed: number) => createCanduPlaytestBridge({ initialPacingMode: threeHour ? "demo-3h" : "demo", initialSeed: coreSeed, customPhysics });
@@ -171,8 +205,10 @@ export class DemoView {
       this.field(".demo-playback").hidden = true;
       this.field(".demo-retry").hidden = true;
       const controllerHint = this.field("[data-gamepad-hint]");
-      controllerHint.lastChild?.remove();
-      controllerHint.querySelector("kbd:last-of-type")?.remove();
+      controllerHint.innerHTML = "<kbd>D-pad</kbd> Inspect <kbd>Shoulders</kbd> Change map";
+      const controls = this.field(".demo-controls");
+      controls.innerHTML = "<kbd>Arrows</kbd> Inspect ";
+      controls.append(controllerHint);
       this.tutorial = new DemoTutorialView(this.loop, this.field("[data-action=fuel]"), (mode, trend) => {
         this.trends.show(trend);
         this.setMapMode(mode);
@@ -180,7 +216,14 @@ export class DemoView {
         this.selected = index;
         this.render();
       }, this.leave);
-      this.field(".demo-workspace").prepend(this.tutorial.element);
+      const tools = document.createElement("div");
+      tools.className = "tutorial-tools";
+      tools.append(this.field(".demo-queue-key"), this.field(".demo-controls"));
+      const audio = this.element.querySelector(".fuel-sound");
+      if (audio) tools.append(audio);
+      const layers = this.field(".demo-map-heading");
+      layers.append(this.field(".demo-map-scale"), this.field(".arcade-legend"));
+      this.field(".demo-workspace").prepend(layers, this.tutorial.element, tools);
     }
     this.loop.setVisible(document.visibilityState !== "hidden");
     this.loading = new GameLoadingView(this.element, () => {
@@ -211,6 +254,11 @@ export class DemoView {
     const field = this.field(selector);
     if (field.textContent !== value) field.textContent = value;
   }
+  private readonly inspectChannel = (index: number): void => {
+    this.selected = index;
+    if (!this.stage?.reports.spatial && this.stage?.activePanel !== "menu") this.inspection?.open();
+    this.render();
+  };
   private render(): void {
     const loop = this.loop, snapshot = loop.snapshot, ended = isRunTerminal(snapshot);
     this.loading?.update(loop.isReady && !loop.loadError, loop.loadError);
@@ -246,8 +294,9 @@ export class DemoView {
     if (deck.dataset.state !== state) deck.dataset.state = state;
     this.text("[data-fuel-queue]", queue.join(" · ") || "Queue empty");
     this.renderOrders(snapshot, ended || loop.loadError ? [] : pendingFuel);
-    if (this.selectedTab === "fuel-history" && loop.isReady) this.renderFuelHistory(snapshot);
+    if ((this.selectedTab === "fuel-history" || this.stage?.activePanel === "log") && loop.isReady) this.renderFuelHistory(snapshot);
     this.renderFuelReceipt(snapshot);
+    this.stage?.status(queue.join(" · "), loop.message, ended, pending);
     if (this.threeHour && !this.isTutorial)
       this.text(".arcade-kicker", `${this.customPhysics ? "CUSTOM" : "CRS"} / ${loop.speed === "fast" ? 6 : 3} HOUR CYCLE`);
     const playbackDisabled = !this.started || !loop.canTogglePause;
@@ -273,7 +322,9 @@ export class DemoView {
     const fuel = this.field<HTMLButtonElement>("[data-action=fuel]");
     const removal = !this.tutorial && loop.waitingFuel.has(this.selected);
     const submitted = !removal && pendingFuel.includes(this.selected);
-    const fuelLabel = removal ? "Remove order" : submitted && !this.tutorial ? "Order submitted" : "Queue fuel";
+    const target = selected ? gridCoordinateLabel(selected) : "";
+    const action = removal ? "Remove" : submitted && !this.tutorial ? "Submitted" : "Queue";
+    const fuelLabel = target ? action + " " + target : "Queue fuel";
     if (fuel.textContent !== fuelLabel) {
       const icon = removal ? "remove" : submitted && !this.tutorial ? "submitted" : "queue";
       fuel.innerHTML = keyIcon(icon);
@@ -285,7 +336,7 @@ export class DemoView {
     this.tutorial?.update(this.selected);
     if (!loop.isReady) return;
     if (!this.map) {
-      this.map = new ArcadeMap(snapshot, index => { this.selected = index; this.render(); }, index => this.editFuel(index), true, this.field("[data-probe]"));
+      this.map = new ArcadeMap(snapshot, this.inspectChannel, index => this.editFuel(index), true, this.field("[data-probe]"), this.isTutorial);
       this.field("[data-map]").append(this.map.element);
     }
     this.map.showProgress(loop.playbackDay % 1);
@@ -294,11 +345,14 @@ export class DemoView {
       this.legendMode = this.mapMode;
     }
     this.trends.update(snapshot, loop.playbackDay, this.selected, !loop.running);
-    const key = `${this.mapMode}:${this.selected}:${pendingFuel}:${waiting}:${ended}`;
+    const review = this.stage?.reports.review(loop.lastFuelResult ?? undefined);
+    this.map.setReview(review);
+    const key = `${this.mapMode}:${this.selected}:${pendingFuel}:${waiting}:${ended}:${review?.mode}`;
     if (snapshot !== this.lastSnapshot || key !== this.lastMapKey) {
-      if (this.selectedTab !== "fuel-history")
-        this.map.update(snapshot, this.selected, pendingFuel, this.mapMode, ended, loop.waitingFuel, loop.lastFuelResult);
+      if (this.selectedTab !== "fuel-history" || this.stage)
+        this.map.update(snapshot, this.selected, pendingFuel, this.mapMode, ended, loop.waitingFuel, loop.lastFuelResult, this.stage?.activePanel === "menu");
       this.lastSnapshot = snapshot; this.lastMapKey = key;
+      this.inspection?.update(snapshot, selected, this.mapMode === "power", this.mapMode);
       this.renderPeaks(snapshot);
       this.text("[data-legend]", timeMapLegend(snapshot, this.mapMode, loop.lastFuelResult));
       this.text("[data-selected-channel]", selected ? gridCoordinateLabel(selected) : "—");
@@ -308,6 +362,9 @@ export class DemoView {
       this.text("[data-map-reading]", selected && reading ? `${gridCoordinateLabel(selected)} · ${reading.reading}` : "—");
       this.renderPowerResponse(snapshot, selected && gridCoordinateLabel(selected));
       this.renderZones(snapshot);
+      this.stage?.update(snapshot, this.mapMode, selected, loop.lastFuelResult ?? undefined);
+      if (selected) this.stage?.reports.update(snapshot, selected, loop.lastFuelResult ?? undefined, this.trends.scoreSamples,
+        pendingFuel.length ? snapshot.core.channels.find(c => c.channelIndex === pendingFuel[0]) : undefined);
     }
   }
   private renderPeaks(snapshot: CanduSnapshot): void {
@@ -332,7 +389,7 @@ export class DemoView {
     const result = this.loop.lastFuelResult;
     const power = result?.refuellingPower;
     const table = this.field<HTMLTableElement>("[data-power-response]");
-    table.hidden = this.mapMode !== "power-change" || !power || !label;
+    table.hidden = this.selectedTab !== "power-change" || !power || !label;
     if (table.hidden || !power || !result) return;
     const fuelled = result.executedChannels.map(i => gridCoordinateLabel(snapshot.core.channels[i])).join(", ");
     const start = shiftTime(Math.floor(result.startSimulationTimeSeconds / 60));
@@ -388,15 +445,26 @@ export class DemoView {
   private async restart(seed: number, fromResult: boolean): Promise<void> {
     if (fromResult) this.text("[data-restart-status]", "Preparing core…");
     const restarted = await this.loop.restart(seed);
+    if (restarted) this.stage?.close();
     if (!fromResult || !this.element.isConnected) return;
     this.text("[data-restart-status]", restarted ? "" : this.loop.message || "Unable to restart the core.");
     if (restarted && !isRunTerminal(this.loop.snapshot)) this.map?.focusSelected();
   }
   private renderFuelReceipt(snapshot: CanduSnapshot): void {
+    const live = this.started && this.loop.visible && (this.loop.running || this.isTutorial) &&
+      !this.loop.loadError && !isRunTerminal(snapshot) && this.selectedTab !== "fuel-history";
+    if (!live) {
+      this.sound.stop();
+      this.clearCue?.();
+      this.clearCue = undefined;
+    }
     const latest = snapshot.lastDayResult;
     const result = latest?.unexecutedChannels.length ? latest : this.loop.lastFuelResult;
     if (result === this.lastReceiptResult) return;
     this.lastReceiptResult = result;
+    this.clearCue?.();
+    this.clearCue = undefined;
+    this.element.querySelector(".fuel-summary")?.remove();
     const response = this.field<HTMLDetailsElement>("[data-fuel-zone-response]");
     if (!result) {
       this.field("[data-fuel-receipt]").hidden = true;
@@ -418,9 +486,20 @@ export class DemoView {
     this.text("[data-delivery]", channels ? `Fuelled ${channels}` : "No delivery");
     this.text("[data-net]", result.fuelUsed ? `${net > 0 ? "+" : ""}${net.toFixed(1)} pts` : "");
     this.text("[data-points]", result.fuelUsed
-      ? `Burnup ${burnup >= 0 ? "+" : ""}${burnup.toFixed(1)} · Zones +${zones.toFixed(1)} pts` : "");
+      ? `Burnup ${burnup >= 0 ? "+" : ""}${burnup.toFixed(2)} · Zones +${zones.toFixed(2)} pts` : "");
     const time = shiftTime(Math.floor(result.startSimulationTimeSeconds / 60));
     this.text("[data-delivery-time]", `${time} · ${result.fuelUsed} bundles${skipped ? ` · ${skipped} orders skipped` : ""}`);
+    // Legacy multi-channel batches retain their aggregate receipt.
+    if (result.movements.length === 1) {
+      const move = result.movements[0];
+      receipt.append(fuelSummary(move, result.refuellingPower));
+      // Restores populate the receipt before Start. Idle frames keep the last result.
+      if (live && result === latest) {
+        this.sound.play();
+        if (!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)
+          this.clearCue = showFuelCue(this.field("[data-map]"), move, channels, result.refuellingPower);
+      }
+    }
     const fills = refuellingZoneRows({ ...snapshot, lastDayResult: result });
     response.hidden = fills.length === 0;
     this.field("[data-fuel-zone-values]").replaceChildren(...fills.map(({ zone, values }) => {
@@ -490,7 +569,7 @@ export class DemoView {
         list.insertBefore(row, current ?? null);
       });
       if (focused && document.activeElement === document.body)
-        this.field("[data-map-tab][aria-selected=true]").focus({ preventScroll: true });
+        (this.stage ? this.layer : this.field("[data-map-tab][aria-selected=true]")).focus({ preventScroll: true });
     }
     indices.forEach((index, i) => {
       const eta = this.loop.fuelEtaHours(index);
@@ -530,17 +609,21 @@ export class DemoView {
     this.setMapMode(mapModes[next]);
     this.mapTabs[next].focus();
   };
-  private setMapMode(mode: typeof mapModes[number]): void {
+  private setMapMode(mode: typeof mapModes[number], preservePanel = false): void {
     this.selectedTab = mode;
+    this.layer.value = mode;
+    this.field("[data-probe]").hidden = mode === "fuel-history";
     this.lastMapKey = "";
     if (mode !== "fuel-history") this.mapMode = mode;
-    this.field("#demo-map-panel").hidden = mode === "fuel-history";
+    this.field("#demo-map-panel").hidden = !this.stage && mode === "fuel-history";
     this.field("#demo-history-panel").hidden = mode !== "fuel-history";
     for (const tab of this.mapTabs) {
       const active = tab.dataset.mapTab === mode;
       tab.setAttribute("aria-selected", String(active));
       tab.tabIndex = active ? 0 : -1;
     }
+    if (mode === "fuel-history") this.stage?.navigate("log");
+    else if (!preservePanel && (this.stage?.activePanel === "log" || this.stage?.reports.spatial)) this.stage.close();
     if (mode !== "fuel-history") this.field("#demo-map-panel").setAttribute("aria-labelledby", `demo-map-${mode}`);
     this.render();
   }
@@ -549,6 +632,12 @@ export class DemoView {
   }
   private editFuel(index: number): void {
     if (!this.started || this.tutorial && !this.tutorial.canQueue(index)) return;
+    if (this.stage?.reports.spatial || this.stage?.activePanel === "menu") {
+      this.inspectChannel(index);
+      this.inspection?.open();
+      return;
+    }
+    if (this.stage) this.inspection?.open();
     if (this.loop.waitingFuel.has(index)) this.loop.removeFuel(index);
     else this.loop.fuel(index);
   }
@@ -598,10 +687,11 @@ export class DemoView {
       case "find-bundle": {
         if (!this.loop.isReady) break;
         const bundle = action.dataset.action === "find-bundle";
+        this.inspection?.open();
         this.selected = bundle ? this.peakBundleChannel : this.peakChannel;
         this.setMapMode(bundle ? "bundle-power" : "power");
         this.map?.focusSelected();
-        this.field("#demo-map-panel").scrollIntoView?.({ block: "nearest" });
+        if (!this.stage) this.field("#demo-map-panel").scrollIntoView?.({ block: "nearest" });
         break;
       }
       case "result": this.showEndDialog(); break;
@@ -625,5 +715,17 @@ export class DemoView {
     }
   };
   private readonly onVisibility = (): void => this.loop.setVisible(document.visibilityState !== "hidden");
-  destroy(): void { clearInterval(this.gamepadTimer); this.loading?.destroy(); this.unsubscribe(); this.loop.destroy(); this.map?.destroy(); document.removeEventListener("visibilitychange", this.onVisibility); this.element.removeEventListener("click", this.onClick); this.field(".demo-map-tabs").removeEventListener("keydown", this.onMapTabKey); this.endDialog.removeEventListener("close", this.onEndDialogClose); if (this.endDialog.open) this.closeEndDialog(); this.element.remove(); }
+  destroy(): void {
+    this.sound.close();
+    this.clearCue?.();
+    this.stage?.destroy();
+    clearInterval(this.gamepadTimer);
+    this.loading?.destroy(); this.unsubscribe(); this.loop.destroy(); this.map?.destroy();
+    document.removeEventListener("visibilitychange", this.onVisibility);
+    this.element.removeEventListener("click", this.onClick);
+    this.field(".demo-map-tabs").removeEventListener("keydown", this.onMapTabKey);
+    this.endDialog.removeEventListener("close", this.onEndDialogClose);
+    if (this.endDialog.open) this.closeEndDialog();
+    this.element.remove();
+  }
 }

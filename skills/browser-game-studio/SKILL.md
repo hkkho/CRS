@@ -5,6 +5,10 @@ description: Design, prototype and polish browser games using researched play pa
 
 # Browser Game Studio
 
+For CRS 2.0, use the [repository task guide](../../AGENTS.md) and
+[active client map](../../docs/crs-2.0/README.md) to select the project workflow.
+Keep Pattern Lab separate from the shipping client.
+
 Turn the user's idea into a readable, satisfying playable loop, then verify the
 implemented actions and outcomes. A themed dashboard, animation reel or
 collection of disconnected features is not a complete game. A sandbox can be

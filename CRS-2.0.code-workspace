@@ -1,0 +1,121 @@
+{
+  "folders": [
+    {
+      "name": "CRS 2.0",
+      "path": "."
+    }
+  ],
+  "settings": {
+    "files.exclude": {
+      "**/bin": true,
+      "**/obj": true,
+      "web/candu-playtest/node_modules": true,
+      "web/candu-playtest/dist": true,
+      "web/candu-playtest/dist-pages": true,
+      "web/candu-playtest/public/wasm": true
+    }
+  },
+  "tasks": {
+    "version": "2.0.0",
+    "tasks": [
+      {
+        "label": "CRS: Open Tidal Atlas reference",
+        "type": "process",
+        "command": "pwsh",
+        "args": ["-NoProfile", "-Command", "Invoke-Item -LiteralPath './docs/design/crs-motion/index.html'"],
+        "problemMatcher": []
+      },
+      {
+        "label": "CRS: Stage WASM",
+        "type": "shell",
+        "command": "pwsh",
+        "args": ["-NoProfile", "-File", "./tools/Build-BrowserWasm.ps1"],
+        "problemMatcher": []
+      },
+      {
+        "label": "CRS: Test browser",
+        "type": "shell",
+        "command": "pwsh",
+        "args": ["-NoProfile", "-File", "./tools/Test-Browser.ps1", "-Configuration", "Release"],
+        "problemMatcher": []
+      },
+      {
+        "label": "CRS: Test shared simulation",
+        "type": "shell",
+        "command": "pwsh",
+        "args": ["-NoProfile", "-File", "./tools/Test-DotNet.ps1", "-Configuration", "Release"],
+        "problemMatcher": []
+      },
+      {
+        "label": "CRS: Run game",
+        "type": "shell",
+        "command": "npm",
+        "args": ["run", "dev"],
+        "options": {
+          "cwd": "${workspaceFolder}/web/candu-playtest"
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "CRS: Build Pages client",
+        "type": "shell",
+        "command": "npm",
+        "args": ["run", "build:pages"],
+        "options": {
+          "cwd": "${workspaceFolder}/web/candu-playtest"
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "CRS: Preview Pages client",
+        "type": "shell",
+        "command": "npm",
+        "args": ["run", "preview", "--", "--configLoader", "runner", "--outDir", "dist-pages", "--base", "/CRS/", "--host", "127.0.0.1", "--port", "4175", "--strictPort"],
+        "options": {
+          "cwd": "${workspaceFolder}/web/candu-playtest"
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "CRS: Smoke gameplay",
+        "type": "shell",
+        "command": "npm",
+        "args": ["run", "smoke", "--", "http://127.0.0.1:4175/CRS/"],
+        "options": {
+          "cwd": "${workspaceFolder}/web/candu-playtest"
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "CRS: Smoke Tidal Atlas",
+        "type": "shell",
+        "command": "npm",
+        "args": ["run", "smoke:mobile", "--", "http://127.0.0.1:4175/CRS/"],
+        "options": {
+          "cwd": "${workspaceFolder}/web/candu-playtest"
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "CRS: Smoke Tidal Atlas with motion",
+        "type": "shell",
+        "command": "npm",
+        "args": ["run", "smoke:mobile", "--", "http://127.0.0.1:4175/CRS/", "--motion"],
+        "options": {
+          "cwd": "${workspaceFolder}/web/candu-playtest"
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "CRS: Smoke tutorial",
+        "type": "shell",
+        "command": "npm",
+        "args": ["run", "smoke:tutorial", "--", "http://127.0.0.1:4175/CRS/"],
+        "options": {
+          "cwd": "${workspaceFolder}/web/candu-playtest"
+        },
+        "problemMatcher": []
+      }
+    ]
+  }
+}

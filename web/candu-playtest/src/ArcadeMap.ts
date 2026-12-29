@@ -1,3 +1,4 @@
+import { reviewCell, type PowerReview } from "./AtlasPowerReview";
 import { DialCoordinates, dialCellSize, dialCellStart } from "./StationDial";
 import { setAttribute } from "./studio/domPatch";
 import { ReactorFrame } from "./ReactorFrame";
@@ -10,7 +11,7 @@ import { channelColorMinimum, channelLimit, channelWatts, powerColor, powerBand,
 
 const mapLabels: Record<TimeMapMode, string> = {
   power: "Channel power",
-  "bundle-power": "Maximum bundle power",
+  "bundle-power": "Peak bundle power",
   "power-change": "Power change",
   ripple: "Ripple",
   burnup: "Burnup",
@@ -26,13 +27,22 @@ export class ArcadeMap {
   private snapshot: CanduSnapshot;
   private result: CanduSnapshot["lastDayResult"];
   private selected: number;
+  private review?: PowerReview;
+  private reviewChanged = false;
+  private scanning = false;
+
+  setReview(review?: PowerReview): void {
+    if (review?.result === this.review?.result && review?.mode === this.review?.mode) return;
+    this.review = review;
+    this.reviewChanged = true;
+  }
   private locked = false;
   private readonly tooltip: CoreMapTooltip;
   private readonly frame: ReactorFrame;
   private readonly coordinates?: DialCoordinates;
   private readonly progress: SVGCircleElement | null;
 
-  constructor(snapshot: CanduSnapshot, private readonly select: (index: number) => void, private readonly toggle: (index: number) => void = () => {}, private readonly instantFuel = false, readingDock?: HTMLElement) {
+  constructor(snapshot: CanduSnapshot, private readonly select: (index: number) => void, private readonly toggle: (index: number) => void = () => {}, private readonly instantFuel = false, readingDock?: HTMLElement, private readonly guided = false) {
     this.snapshot = snapshot;
     this.tooltip = new CoreMapTooltip(this.element, instantFuel, readingDock);
     this.selected = snapshot.core.channels[0]?.channelIndex ?? 0;
@@ -59,19 +69,24 @@ export class ArcadeMap {
     this.element.addEventListener("keydown", this.onKey);
   }
   update(snapshot: CanduSnapshot, selected: number, planned: readonly number[], mode: TimeMapMode, locked: boolean,
-    waiting?: ReadonlySet<number>, result: CanduSnapshot["lastDayResult"] = snapshot.lastDayResult): void {
+    waiting?: ReadonlySet<number>, result: CanduSnapshot["lastDayResult"] = snapshot.lastDayResult, scanning = false): void {
     this.frame.update(snapshot, selected);
     const modeChanged = this.element.dataset.mapMode !== mode;
-    const refreshReadings = modeChanged || snapshot !== this.snapshot || (mode === "power-change" && result !== this.result);
+    const refreshReadings = this.reviewChanged || modeChanged || snapshot !== this.snapshot || (mode === "power-change" && result !== this.result);
     if (modeChanged) this.element.dataset.mapMode = mode;
     const lockChanged = locked !== this.locked;
-    if ((modeChanged || lockChanged) && this.instantFuel) {
-      const action = locked ? "Run ended." : "Enter, Space, R or double-click queues fuel or removes a waiting order.";
-      this.element.setAttribute("aria-label", `${mapLabels[mode]} map. Arrow keys inspect. ${action}`);
+    const scanningChanged = this.scanning !== scanning;
+    if ((this.reviewChanged || modeChanged || lockChanged || scanningChanged) && this.instantFuel) {
+      this.scanning = scanning;
+      const action = locked ? "Run ended." : this.guided ? "Follow the tutorial to queue fuel." : scanning ? "Enter opens inspection." : "Enter, Space, R or double-click queues fuel or removes a waiting order.";
+      this.element.setAttribute("aria-label", this.review
+        ? "Latest delivery. Arrow keys compare channels. Enter returns to live inspection."
+        : `${mapLabels[mode]} map. Arrow keys inspect. ${action}`);
     }
     if (this.coordinates && (this.selected !== selected || modeChanged)) {
       this.coordinates.select(snapshot.core.channels.find(channel => channel.channelIndex === selected));
     }
+    this.reviewChanged = false;
     this.snapshot = snapshot; this.result = result; this.selected = selected; this.locked = locked;
     for (const channel of snapshot.core.channels) {
       const cell = this.cells.get(channel.channelIndex);
@@ -87,22 +102,26 @@ export class ArcadeMap {
       if (this.instantFuel) {
         const waitingOrder = waiting?.has(index);
         const fuelState = waitingOrder ? "waiting" : queued ? "submitted" : "";
-        if (!refreshReadings && !lockChanged && cell.dataset.fuelState === fuelState) continue;
+        if (!refreshReadings && !scanningChanged && !lockChanged && cell.dataset.fuelState === fuelState) continue;
         const power = channelWatts(snapshot, channel);
         // Selection and queue changes reuse the current immutable snapshot.
         if (refreshReadings) {
-          const { background, reading, fuelled } = timeMapCell(snapshot, channel, mode, result);
+          const { background, reading, fuelled } = this.review
+            ? reviewCell(this.review, index, channel.gridColumn) : timeMapCell(snapshot, channel, mode, result);
           if (cell.style.background !== background) cell.style.background = background;
           this.readings.set(index, reading);
           if (fuelled) setAttribute(cell, "data-fuelled", "true");
           else cell.removeAttribute("data-fuelled");
-          setAttribute(cell, "data-demo-alert", mode === "power" ? demoPowerAlert(power) : "normal");
+          setAttribute(cell, "data-demo-alert", !this.review && mode === "power" ? demoPowerAlert(power) : "normal");
         }
         setAttribute(cell, "data-fuel-state", fuelState);
         const reading = this.readings.get(index);
-        const order = locked ? "Run ended." : waitingOrder ? "Fuel waiting. Double-click or press Enter to remove the order."
+        const order = this.review ? "Reviewing the latest delivery." : locked ? "Run ended."
+          : this.guided ? (waitingOrder ? "Fuel waiting." : queued ? "Fuel submitted." : "")
+          : scanning ? (waitingOrder ? "Fuel waiting. " : queued ? "Fuel submitted. " : "") + "Press Enter to inspect."
+          : waitingOrder ? "Fuel waiting. Double-click or press Enter to remove the order."
           : queued ? "Fuel order submitted." : channel.canRefuel === false ? "Cannot refuel." : "Double-click or press Enter to queue fuel.";
-        setAttribute(cell, "aria-label", `${gridCoordinateLabel(channel)} · ${reading}. ${mode === "power" && power > 7_000_000 ? "Critical power. " : mode === "power" && power > 6_500_000 ? "High power. " : ""}${order}`);
+        setAttribute(cell, "aria-label", `${gridCoordinateLabel(channel)} · ${reading}. ${!this.review && mode === "power" && power > 7_000_000 ? "Critical power. " : !this.review && mode === "power" && power > 6_500_000 ? "High power. " : ""}${order}`);
       } else {
         const power = channelWatts(snapshot, channel);
         cell.style.background = mode === "power" ? powerColor(power, channelColorMinimum(snapshot), channelLimit(snapshot))

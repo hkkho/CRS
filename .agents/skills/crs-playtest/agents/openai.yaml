@@ -1,0 +1,4 @@
+interface:
+  display_name: "CRS Playtest"
+  short_description: "Verify the Pages loop and record device evidence"
+  default_prompt: "Use $crs-playtest to compare the current phone layout with the previous build."

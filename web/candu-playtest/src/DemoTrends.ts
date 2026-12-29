@@ -8,7 +8,7 @@ import { nextTabIndex } from "./demoPresentation";
 const trendModes = ["power", "zones"] as const;
 export type DemoTrendMode = typeof trendModes[number];
 
-type Sample = { day: number; peak: number; powers: number[]; mean: number; zoneFills: number[] };
+type Sample = { day: number; score: number; peak: number; powers: number[]; mean: number; zoneFills: number[] };
 type Trace = { values: number[]; marker: "circle" | "diamond" | "square" };
 const markers = {
   circle: '<circle r="3.4"/>',
@@ -53,6 +53,8 @@ export class DemoTrends {
     });
   }
 
+  get scoreSamples(): readonly { day: number; score: number }[] { return this.samples; }
+
   show(mode: DemoTrendMode): void {
     this.selectTab(trendModes.indexOf(mode));
   }
@@ -82,7 +84,7 @@ export class DemoTrends {
       for (const c of snapshot.core.channels) powers[c.channelIndex] = channelWatts(snapshot, c) / 1000;
       const zoneFills: number[] = [];
       for (const zone of snapshot.rrs.zones) zoneFills[zone.logicalZoneId] = zone.fillFraction * 100;
-      const sample = { day, powers, peak: Math.max(...powers.filter(Number.isFinite)), mean: snapshot.rrs.averageFillFraction * 100, zoneFills };
+      const sample = { day, score: snapshot.scoreTotal, powers, peak: Math.max(...powers.filter(Number.isFinite)), mean: snapshot.rrs.averageFillFraction * 100, zoneFills };
       // A fuel-limit loss can happen without advancing a whole day. Retain its
       // final reading at the same timestamp rather than leaving a stale graph.
       if (last && day === last.day) this.samples[this.samples.length - 1] = sample;
@@ -139,13 +141,13 @@ export class DemoTrends {
       const primary = name === "power" ? "circle" : "square";
       svg.innerHTML = `<defs>
         <pattern id="grid-${name}" x="38" y="17" patternUnits="userSpaceOnUse" width="21" height="16">
-          <path d="M0 16V0H21" fill="none" stroke="#315461" stroke-width=".8"/>
+          <path d="M0 16V0H21" fill="none" stroke="var(--rule)" stroke-width=".8"/>
         </pattern>
         <linearGradient id="wash-${name}" class="trace-${primary}" x1="0" x2="0" y1="0" y2="1">
           <stop stop-color="currentColor" stop-opacity=".28"/><stop offset="1" stop-color="currentColor" stop-opacity=".015"/>
         </linearGradient>
       </defs>
-      <rect x="38" y="17" width="210" height="128" fill="url(#grid-${name})" stroke="#355361"/>
+      <rect x="38" y="17" width="210" height="128" fill="url(#grid-${name})" stroke="var(--rule)"/>
       ${axis}${thresholds}
       <path class="trend-wash" fill="url(#wash-${name})"/>
       <path class="trend-cursor" d="M0 17V145"/>

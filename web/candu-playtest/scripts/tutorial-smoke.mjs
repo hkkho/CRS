@@ -12,7 +12,7 @@ const view = page.locator('.reactor-tutorial');
 const heading = tutorial.getByRole('heading', { level: 2 });
 const button = name => tutorial.getByRole('button', { name, exact: true });
 const advance = button('Advance 3 hours');
-const queue = button('Queue fuel');
+const queue = tutorial.getByRole('button', { name: /^Queue [A-Z][0-9]{2}$/ });
 const map = page.locator('.arcade-map');
 const mapTabs = page.getByRole('tablist', { name: 'Core map' });
 const trendTabs = page.getByRole('tablist', { name: 'Live trends' });
@@ -30,14 +30,15 @@ async function checkLayout(selector, widths, name) {
     assert.ok(await root.evaluate(element => element.scrollWidth <= element.clientWidth), `${name} overflow at ${width}px`);
     if (name === 'practice') {
       const lesson = await tutorial.boundingBox();
-      const board = await mapTabs.boundingBox();
+      const board = await root.locator(".demo-core").boundingBox();
+      const controls = await mapTabs.boundingBox();
       const readout = await root.locator('.demo-readout').boundingBox();
       if (width >= 960) {
-        assert.ok(lesson.x >= board.x + board.width && Math.abs(lesson.y - board.y) < 1, 'The lesson should sit beside the board');
+        assert.ok(controls.x >= board.x + board.width && lesson.x === controls.x && lesson.y >= controls.y + controls.height, 'The lesson should sit beside the board');
         assert.equal(readout.x, lesson.x);
         assert.ok(readout.y >= lesson.y + lesson.height, 'The readout should sit below the lesson');
       } else {
-        assert.ok(board.y >= lesson.y + lesson.height, 'The lesson should sit above the board on mobile');
+        assert.ok(controls.y >= board.y + board.height && lesson.y >= controls.y + controls.height, 'The lesson should sit below the board on mobile');
       }
     }
     await root.evaluate(element => { element.scrollTop = 0; });
@@ -84,6 +85,7 @@ try {
   assert.ok(await heading.evaluate(element => element === document.activeElement));
   assert.equal(await view.getAttribute('data-running'), 'false');
   assert.equal(await view.locator('.demo-hud .demo-zone-mean [data-zone-mean]').count(), 1);
+  assert.doesNotMatch(await cell(210).getAttribute("aria-label"), /press Enter to queue/i);
   await cell(210).focus();
   await page.keyboard.press('Enter');
   assert.equal(await map.locator('[data-planned=true]').count(), 0);
@@ -111,7 +113,7 @@ try {
   await queue.click();
   await inspect.last().click();
   assert.ok(await queue.isDisabled());
-  await button('Remove order').click();
+  await button('Remove M21').click();
   assert.ok(await advance.isDisabled());
   await inspect.first().click();
   const first = await refuel(210);

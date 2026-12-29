@@ -2,7 +2,7 @@ import type { CanduSnapshot } from "./protocol";
 import { CUSTOM_PHYSICS_PACK_PREFIX } from "./customPhysics";
 import "./gameUpdate.css";
 
-const updateReady = "A newer game is ready. Preparing to update automatically.";
+const updateReady = "A new version is ready. Preparing to update automatically.";
 
 interface UpdateSession {
   readonly snapshot?: CanduSnapshot;
@@ -103,7 +103,7 @@ export class GameUpdateView {
     this.version.title = pack;
     this.button.hidden = !this.waiting;
     this.button.disabled = this.busy || this.session.isPending || !navigator.onLine;
-    if (this.waiting && this.session.isPending) this.message.textContent = "A newer game is ready. Return to the main screen to update.";
+    if (this.waiting && this.session.isPending) this.message.textContent = "A new version is ready. Return to the main screen to update.";
   }
 
   private readonly apply = (): void => { void this.update(); };
@@ -122,7 +122,7 @@ export class GameUpdateView {
       this.progress.showModal();
       release = await this.save();
       if (!await this.checkTabs(waiting)) return;
-      this.message.textContent = "Run saved locally. Loading the new game…";
+      this.message.textContent = "Run saved locally. Loading the updated version…";
       if (!this.registration || !await this.registration.unregister()) throw new Error("Update could not be loaded. Your run is saved locally.");
       reloading = true;
       this.session.dispose();
@@ -153,7 +153,7 @@ export class GameUpdateView {
       }
     });
     if (result.status === "other-tabs") {
-      this.message.textContent = `Close ${result.otherTabs} other game tab(s) to continue the automatic update.`;
+      this.message.textContent = `Close ${result.otherTabs} other game tab${result.otherTabs === 1 ? "" : "s"} to continue the automatic update.`;
       this.retry = setTimeout(this.apply, 10_000);
       return false;
     }

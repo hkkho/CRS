@@ -35,9 +35,19 @@ try {
   await fast.click();
   if (await fast.getAttribute('aria-pressed') !== 'true') throw new Error('Fast speed was not selected');
   console.log('Time based core ready.');
+  const layer = page.locator(".demo-layer");
+  const openPanel = async name => {
+    const zen = await page.locator(".tidal-atlas").getAttribute("data-panel") === "zen";
+    if (!zen) await page.locator(".atlas-back").click();
+    else if (await page.locator(".atlas-pull").getAttribute("aria-expanded") === "false") await page.locator(".atlas-pull").click();
+    await page.locator(`[data-panel-target="${name}"]`).click();
+  };
+  const openBalance = () => openPanel("balance");
+  const closePanel = () => page.locator(".atlas-heading [aria-label]").click();
+  await openBalance();
   for (const mode of ['bundle-power', 'ripple', 'burnup', 'inlet-zones', 'power-change', 'xenon', 'power']) {
     const tab = page.locator(`[role=tab][data-map-tab="${mode}"]`);
-    await tab.click();
+    await layer.selectOption(mode);
     if (await tab.getAttribute('aria-selected') !== 'true' ||
         await page.locator('.arcade-map').getAttribute('data-map-mode') !== mode) throw new Error(`Map did not change to ${mode}`);
     if (mode === 'bundle-power') await page.screenshot({ path: 'artifacts/demo/bundle-power.png', fullPage: true });
@@ -55,6 +65,7 @@ try {
         throw new Error('Inlet zones are missing their alternating full-cell colors');
       }
       await channel.click();
+      await openBalance();
       await page.getByRole("tablist", { name: "Live trends" }).getByRole("tab", { name: "Zone fills" }).click();
       if (!(await page.locator('[data-map-reading]').innerText()).includes('Inlet End B · Z14') ||
           await page.locator('[data-zone][data-linked]').count() !== 2 ||
@@ -67,7 +78,7 @@ try {
       await page.getByRole("tablist", { name: "Live trends" }).getByRole("tab", { name: "Power" }).click();
     }
   }
-  if (await page.locator('.reactor-demo h1').innerText() !== 'Reactor Simulator') throw new Error('Play-screen title is incorrect');
+  if (await page.locator('.reactor-demo h1').innerText() !== 'Candu Refuelling Simulator') throw new Error('Play-screen title is incorrect');
   if ((await page.locator('.reactor-demo header').innerText()).includes('DEMO')) throw new Error('Old demo label');
   if ((await page.locator('.demo-hud').innerText()).includes('sec')) throw new Error('Speed value is still visible');
   if (!/^Ripple [0-9.]+ .* Tilt [0-9.]+ pts\/h$/.test(await page.locator('[data-score-rate]').innerText())) throw new Error('Operating score components missing');
@@ -80,13 +91,13 @@ try {
   if (!await page.locator('[data-chart=zones]').isVisible() || await page.locator('[data-chart=power]').isVisible()) throw new Error('Zone trend did not replace power');
   await trendTabs.getByRole('tab', { name: 'Zone fills' }).press('ArrowLeft');
   if (!await page.locator('[data-chart=power]').isVisible() || await page.locator('[data-chart=zones]').isVisible()) throw new Error('Power trend did not replace zone fills');
-  if (!await page.evaluate(() => document.querySelector('.reactor-demo [data-map]').clientWidth >= document.querySelector('.demo-core').clientWidth * .98)) throw new Error('Core map does not fill its available panel');
-  const selection = await page.locator('.demo-selected-hud').boundingBox();
-  const board = await page.locator('.arcade-map').boundingBox();
-  const orders = await page.locator('.demo-command-deck').boundingBox();
-  if (!selection || !board || !orders || selection.x + selection.width > board.x ||
-      orders.y < selection.y + selection.height || orders.y >= board.y + board.height)
-    throw new Error('Channel controls and fuel orders should sit together to the left of the core');
+  await closePanel();
+  await openPanel("inspect");
+  const selection = await page.locator('[data-action=fuel]').boundingBox();
+  const board = await page.locator('.dial-progress').boundingBox();
+  const orders = await page.locator('.atlas-channels > button').first().boundingBox();
+  if (!selection || !board || !orders || selection.x < board.x + board.width || orders.x < board.x + board.width || orders.y >= board.y + board.height)
+    throw new Error('Inspection and queue actions should sit to the right of the core');
   // Queue several channels early in playback, while its successor is solving or buffered.
   await page.waitForFunction(() => {
     const day = 1000 - Number(document.querySelector('.dial-progress')?.getAttribute('stroke-dashoffset'));
@@ -133,13 +144,13 @@ try {
   if (!/^Z[0-9]+$/.test(await fills.locator('th').innerText()) || await fills.locator('td').count() !== 3 ||
       !(await fills.locator('td').allInnerTexts()).every(value => /^[\d.]+%$/.test(value))) throw new Error('Fuel receipt zone response missing');
   if (await page.locator('.reactor-demo [data-planned=true]').count()) throw new Error('Delivered orders retained queue outlines');
-  await page.getByRole('tab', { name: 'Fuelling history', exact: true }).click();
-  if (!await page.locator('#demo-history-panel').isVisible() || await page.locator('#demo-map-panel').isVisible()) throw new Error('History tab did not replace map');
+  await layer.selectOption('fuel-history');
+  if (!await page.locator('#demo-history-panel').isVisible() || !await page.locator('.arcade-map').isVisible()) throw new Error('Delivery log should open beside the core');
   const fuelledRows = page.locator('[data-fuel-history] li').filter({ hasText: /Day / });
   if (await fuelledRows.count() !== 2) throw new Error('History did not retain both fuelled channels');
   if (!/pts/.test(await fuelledRows.first().locator('strong').innerText())) throw new Error('History score missing');
   await page.screenshot({ path: 'artifacts/demo/fuel-history.png', fullPage: true });
-  await page.locator('[data-map-tab=power]').click();
+  await layer.selectOption('power');
   const fuelMs = Date.now() - start;
   console.log(`Fuel response: ${fuelMs}ms.`);
   await page.waitForFunction(day => Number(document.querySelector('.reactor-demo')?.getAttribute('data-days')) > day, initialDay, waitOptions);
@@ -157,9 +168,9 @@ try {
   const cell = page.locator('.arcade-map [data-channel="210"]');
   await cell.click();
   await fuel.click();
-  if (await cell.getAttribute('data-fuel-state') !== 'waiting' || await fuel.innerText() !== 'Remove order') throw new Error('Cannot queue fuel while paused');
+  if (await cell.getAttribute('data-fuel-state') !== 'waiting' || await fuel.innerText() !== 'Remove M21') throw new Error('Cannot queue fuel while paused');
   await cell.press('Enter');
-  if (await cell.getAttribute('data-planned') !== 'false' || await fuel.innerText() !== 'Queue fuel') throw new Error('Cannot remove a waiting order by keyboard');
+  if (await cell.getAttribute('data-planned') !== 'false' || await fuel.innerText() !== 'Queue M21') throw new Error('Cannot remove a waiting order by keyboard');
   await cell.dblclick();
   await fuel.click();
   if (await cell.getAttribute('data-planned') !== 'false') throw new Error('Cannot remove a waiting order using the fuel button');
@@ -169,19 +180,40 @@ try {
   await mkdir('artifacts/demo', { recursive: true });
   await page.locator('.reactor-demo').evaluate(element => { element.scrollTop = 0; });
   await page.screenshot({ path: 'artifacts/demo/desktop.png', fullPage: true });
-  for (const width of [1440, 320, 390, 768]) {
+  await closePanel();
+  for (const width of [1440, 960, 320, 390, 768]) {
     await page.setViewportSize({ width, height: 844 });
-    if (!await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector('.reactor-demo').scrollWidth <= innerWidth)) throw new Error(`Overflow at ${width}px`);
+    await page.waitForFunction(() => document.querySelector(".reactor-demo").classList.contains("demo-compact") === (innerWidth < 960));
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const zen = await page.locator(".dial-progress").boundingBox();
+    if (zen.x < 0 || zen.x + zen.width > width || zen.y < 60 || zen.y + zen.height > 844) throw new Error("Zen board clipped at " + width);
+    const dock = await page.locator(".atlas-dock").boundingBox();
+    if (width >= 960 ? dock.x < zen.x + zen.width || dock.y + dock.height > 844 : dock.y < zen.y + zen.height)
+      throw new Error("Menu overlaps the board or falls outside the desktop at " + width);
+    if (width >= 960) {
+      const tab = page.locator(".atlas-pull");
+      await tab.click();
+      if (await page.locator("#atlas-menu").isVisible()) throw new Error("Desktop menu did not fold");
+      await tab.click();
+      await page.screenshot({ path: "artifacts/demo/rail-" + width + ".png" });
+    }
+    const scale = page.locator(".demo-map-scale");
+    if (!await scale.evaluate(el => el.clientWidth >= (innerWidth >= 960 ? document.querySelector(".atlas-rail").clientWidth - 48 : Math.min(innerWidth * .85, 600)) && getComputedStyle(el, "::before").backgroundImage.startsWith("linear-gradient")))
+      throw new Error("Missing full-width scale");
+    await openBalance();
+    if (width >= 960 && JSON.stringify(await page.locator(".dial-progress").boundingBox()) !== JSON.stringify(zen))
+      throw new Error("Opening a panel shifted the desktop dial");
     const layout = await page.evaluate(() => {
-      const [map, readout] = [...document.querySelector('.demo-workspace').children].map(panel => panel.getBoundingClientRect());
-      const zones = document.querySelector('.demo-zones').getBoundingClientRect();
-      const trends = document.querySelector('.demo-trends').getBoundingClientRect();
-      const scale = document.querySelector('[data-scale]');
-      const expectedColumns = innerWidth >= 960 ? readout.left >= map.right : readout.top >= map.bottom;
-      return expectedColumns && trends.top >= zones.bottom && trends.left === readout.left && trends.height > 0 &&
-        scale.clientWidth >= map.width * .98 &&
-        getComputedStyle(scale, '::before').backgroundImage.startsWith('linear-gradient');
+      const map = document.querySelector(".dial-progress").getBoundingClientRect();
+      const panel = document.querySelector("#atlas-sheet").getBoundingClientRect();
+      const zones = document.querySelector(".demo-zones").getBoundingClientRect();
+      const trends = document.querySelector(".demo-trends").getBoundingClientRect();
+      const body = document.querySelector(".atlas-body");
+      const fits = innerWidth >= 960 ? panel.left >= map.right : panel.top >= map.bottom;
+      return fits && trends.top >= zones.bottom && trends.left === zones.left && trends.height > 0 &&
+        body.scrollWidth <= body.clientWidth && panel.left >= 0 && panel.right <= innerWidth;
     });
+    await closePanel();
     const fitsVessel = await page.locator('.arcade-map').evaluate(map => {
       const box = map.getBoundingClientRect();
       return [...map.querySelectorAll('button[data-channel]')].every(cell => {
@@ -196,8 +228,10 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator('.reactor-demo').evaluate(element => { element.scrollTop = 0; });
   await page.screenshot({ path: 'artifacts/demo/mobile.png', fullPage: true });
-  await page.locator('.demo-readout').scrollIntoViewIfNeeded();
+  await openBalance();
   await page.screenshot({ path: 'artifacts/demo/mobile-controls.png', fullPage: true });
+  await closePanel();
+  await page.locator('.atlas-brand').click();
   await page.locator('.reactor-demo [data-action=retry]').click();
   await page.waitForFunction(() => document.querySelector('.reactor-demo')?.getAttribute('data-days') === '0' && document.querySelector('.reactor-demo')?.getAttribute('data-running') === 'true', undefined, waitOptions);
   if (await page.locator('.reactor-demo').getAttribute('data-fuel-consumed') !== '0') throw new Error('Retry retained fuel consumption');
@@ -208,7 +242,7 @@ try {
   await page.locator('.reactor-demo [data-action=leave]').click();
   if (!await page.locator('.reactor-launcher').isVisible()) throw new Error('Return to launcher failed');
   if (errors.length) throw new Error(errors.join('\n'));
-  console.log(JSON.stringify({ result: 'Demo Pages-path smoke passed', fuelMs, firstDayMs: dayMs, dayIntervalMs, distinctPowerFrames: powerFrames.size, zones: 14, deliveries, queueOutline: true, viewports: [1440, 768, 390, 320], keyboard: true, pause: true, retry: true }));
+  console.log(JSON.stringify({ result: 'Demo Pages-path smoke passed', fuelMs, firstDayMs: dayMs, dayIntervalMs, distinctPowerFrames: powerFrames.size, zones: 14, deliveries, queueOutline: true, viewports: [1440, 960, 768, 390, 320], keyboard: true, pause: true, retry: true }));
 } catch (error) {
   await mkdir('artifacts/demo', { recursive: true });
   await page.screenshot({ path: 'artifacts/demo/failure.png', fullPage: true });
