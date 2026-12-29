@@ -20,6 +20,15 @@ it("shows the actual loaded build, daily pacing and axial boundary model", async
   view.destroy();
 });
 
+it("labels the shipped reference profile separately from sandbox physics", () => {
+  const snapshot = { ...createSnapshot(), pacingMode: "demo-3h", dataPackId: "custom-practice-v1-reference",
+    provenance: { isModified: false, reasons: [] } };
+  const session = { snapshot, subscribe: (fn: () => void) => { fn(); return () => {}; } } as unknown as BridgeSessionController;
+  const view = new GameUpdateView(session, vi.fn());
+  expect(view.element.textContent).toContain("DRAGON reference");
+  view.destroy();
+});
+
 it("keeps the running game and worker when saving before an update fails", async () => {
   const snapshot = { ...createSnapshot(), pacingMode: "daily-turn" };
   const session = { snapshot, isPending: false, dispose: vi.fn(), subscribe: (fn: () => void) => { fn(); return () => {}; } } as unknown as BridgeSessionController;

@@ -67,5 +67,22 @@ public sealed class CircularModeratorTests
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new CircularModerator(3));
         Assert.Throws<ArgumentOutOfRangeException>(() => new CircularModerator(Radius, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new CircularModerator(Radius, 2, .015, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new CircularModerator(Radius, 2, double.NaN, .0075));
+    }
+
+    [Fact]
+    public void FuelSideResistanceUsesTheSpecifiedDiffusionCoefficients()
+    {
+        var fuel = BundleLibrary.FreshReferenceFuel;
+        var model = new CircularModerator(Radius);
+        var explicitReference = new CircularModerator(Radius, 2, fuel.D1, fuel.D2);
+        var higherFastResistance = new CircularModerator(Radius, 2, fuel.D1 / 2, fuel.D2);
+        var higherThermalResistance = new CircularModerator(Radius, 2, fuel.D1, fuel.D2 / 2);
+        int thermal = model.Channels.Length;
+        Assert.Equal(explicitReference.Response[0, 0], model.Response[0, 0]);
+        Assert.Equal(explicitReference.Response[thermal, thermal], model.Response[thermal, thermal]);
+        Assert.True(higherFastResistance.Response[0, 0] < model.Response[0, 0]);
+        Assert.True(higherThermalResistance.Response[thermal, thermal] < model.Response[thermal, thermal]);
     }
 }

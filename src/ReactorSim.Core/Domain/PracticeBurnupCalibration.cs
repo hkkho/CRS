@@ -28,6 +28,7 @@ namespace ReactorSim.Core
         }).ToArray();
 
         private readonly PracticeExposureCycle _cycle;
+        private (string MappingDigest, double Power, PracticeLiquidZoneRrsMapping.MeasuredResponse Response)? _zoneResponse;
 
         private PracticeBurnupCalibration(PracticeExposureCycle cycle, double[] discharge,
             PracticeChannelPowerReference reference, double reactivity, double rms, int iterations, double lossPerM)
@@ -55,7 +56,7 @@ namespace ReactorSim.Core
         {
             if (model.DataPack.Descriptor.DataPackVersion != Reference.DataPackVersion)
                 throw new ArgumentException("Cycle and model have different physics packs.", nameof(model));
-            return model.WithCycleLoss(LossPerM);
+            return LossPerM == 0 ? model : model.WithCycleLoss(LossPerM);
         }
 
         private static double Rate(IReadOnlyList<double> powers,
@@ -123,7 +124,9 @@ namespace ReactorSim.Core
             }
         }
 
-        public string Export()
+        public string Export() => Export(null, Reference.ThermalPowerWatts);
+
+        internal string Export(PracticeLiquidZoneRrsMapping? mapping, double powerWatts)
         {
             var data = new JObject
             {
@@ -138,8 +141,22 @@ namespace ReactorSim.Core
                 ["dwellFractions"] = new JArray(_cycle.Weights),
                 ["nodePowerWatts"] = new JArray(Reference.NodePowerWatts)
             };
+            if (mapping?.CustomResponse is { } response)
+            {
+                data["zoneResponse"] = new JObject
+                {
+                    ["mappingDigest"] = mapping.MappingDigestHex,
+                    ["powerWatts"] = powerWatts,
+                    ["provenance"] = response.Provenance,
+                    ["rows"] = new JArray(response.Rows().Select(row => new JArray(row)))
+                };
+            }
             return data.ToString(Newtonsoft.Json.Formatting.None);
         }
+
+        internal PracticeLiquidZoneRrsMapping.MeasuredResponse? MeasuredZoneResponse(string mappingDigest, double powerWatts) =>
+            _zoneResponse is { } response && response.MappingDigest == mappingDigest && response.Power == powerWatts
+                ? response.Response : null;
 
         private static PracticeBurnupCalibration ReadReference()
         {
@@ -167,13 +184,33 @@ namespace ReactorSim.Core
                     throw new InvalidDataException("Invalid channel dwell fractions.");
             var reference = new PracticeChannelPowerReference(Read("nodePowerWatts", Channels * Slots),
                 data.Value<string>("pack")!, new Digest32(Convert.FromBase64String(data.Value<string>("coefficientDigest")!)));
-            return new PracticeBurnupCalibration(new PracticeExposureCycle(weights, discharge), discharge,
+            var calibration = new PracticeBurnupCalibration(new PracticeExposureCycle(weights, discharge), discharge,
                 reference, data.Value<double>("reactivity"), data.Value<double>("channelRmsFraction"), data.Value<int>("iterations"), loss);
+            if (data["zoneResponse"] is JObject zone)
+            {
+                const int count = (int)PracticeLiquidZoneRrsIdentity.LogicalZoneCount;
+                var rows = zone["rows"]?.ToObject<double[][]>();
+                string? mappingDigest = zone.Value<string>("mappingDigest");
+                string? provenance = zone.Value<string>("provenance");
+                double powerWatts = zone.Value<double>("powerWatts");
+                if (rows?.Length != count + 1 || rows.Any(row => row.Length != count || row.Any(x => !ContractValidation.IsFinite(x))) ||
+                    string.IsNullOrWhiteSpace(mappingDigest) || string.IsNullOrWhiteSpace(provenance) ||
+                    Math.Abs(powerWatts - reference.ThermalPowerWatts) > .001 || !ContractValidation.IsFinite(powerWatts))
+                    throw new InvalidDataException("Invalid embedded liquid-zone response. Regenerate the bundle cycle.");
+                var values = new double[count + 1, count];
+                for (int i = 0; i <= count; i++)
+                    for (int j = 0; j < count; j++)
+                        values[i, j] = rows[i][j];
+                calibration._zoneResponse = (mappingDigest!, powerWatts,
+                    new PracticeLiquidZoneRrsMapping.MeasuredResponse(values, provenance!));
+            }
+            return calibration;
         }
 
         public static PracticeBurnupCalibration Fit(FullCoreDiffusionModel model,
             PracticeChannelPowerReference target, double targetReactivity = 0) =>
-            FitCore(model, target, targetReactivity, FitMode.Game);
+            FitCore(model, target, targetReactivity,
+                model?.DataPack.UsesTransportCycle == true ? FitMode.CriticalDischarge : FitMode.Game);
 
         // Offline comparison across candidate packs. Retain the original design powers,
         // free the fuelling rate and enforce zero extra absorption.
@@ -225,7 +262,13 @@ namespace ReactorSim.Core
             if (!ContractValidation.IsFinite(targetReactivity))
                 throw new ArgumentOutOfRangeException(nameof(targetReactivity));
 
-            var discharge = initial?.DischargeMwDayPerKg.ToArray() ?? Enumerable.Repeat(NominalDischarge, Channels).ToArray();
+            var discharge = initial?.DischargeMwDayPerKg.ToArray() ?? Enumerable.Range(0, Channels).Select(c =>
+            {
+                if (!model.DataPack.UsesTransportCycle) return NominalDischarge;
+                var p = Candu6CoreTopologyFactory.GetPosition((uint)c);
+                double x = p.Column - 10.5, y = p.DisplayRow - 10.5;
+                return x * x + y * y < 42 ? 8.5 : 6.8;
+            }).ToArray();
             double targetRate = NominalBundlesPerDay * target.ThermalPowerWatts / NominalPowerWatts;
             double loss = 0;
             var powers = new double[Channels];
@@ -235,7 +278,8 @@ namespace ReactorSim.Core
             for (int pass = 1; pass <= (freeRate ? 80 : 40); pass++)
             {
                 var cycle = new PracticeExposureCycle(weights, discharge);
-                var current = Require(model.WithCycleLoss(loss).TrySolvePracticeTimeAverage(target.ThermalPowerWatts, cycle, maximumPasses: mode == FitMode.Game ? 16 : 64, devices: devices, circular: circular));
+                var current = Require((loss == 0 ? model : model.WithCycleLoss(loss)).TrySolvePracticeTimeAverage(
+                    target.ThermalPowerWatts, cycle, maximumPasses: mode == FitMode.Game ? 16 : 64, devices: devices, circular: circular));
                 residual = current.Reactivity - targetReactivity;
                 double change = 0;
                 for (int c = 0; c < Channels; c++)

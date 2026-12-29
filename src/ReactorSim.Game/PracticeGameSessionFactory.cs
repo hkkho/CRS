@@ -51,25 +51,27 @@ namespace ReactorSim.Game
         }
 
         public static GameSession CreateBrowserPlaytest(ulong seed, string objectiveId, bool dailyTurns = true,
-            bool demo = false, FullCoreDiffusionDataPack? customPack = null)
+            bool demo = false, FullCoreDiffusionDataPack? customPack = null, bool referencePhysics = false)
         {
             var goal = ShiftObjective.ForId(objectiveId);
             if (customPack != null && (!demo || dailyTurns || goal.Id != ShiftProgress.PracticeId))
                 throw new ArgumentException("Custom physics requires a time-based free practice run.", nameof(customPack));
+            if (referencePhysics && (customPack != null || !demo || dailyTurns || goal.Id != ShiftProgress.PracticeId))
+                throw new ArgumentException("The reference profile requires standard time-based free practice.", nameof(referencePhysics));
             var session = CreateSession(BrowserBaseSimulationSecondsPerWallSecond,
                 BrowserBaseSimulationSecondsPerWallSecond * 10.0, BrowserBaseSimulationSecondsPerWallSecond * 60.0,
                 BrowserBaseSimulationSecondsPerWallSecond * 60.0 * WallControlTickMilliseconds / 1000.0,
-                goal.Days * 86_400.0, RealTimePlaybackModeId, seed, goal.IsChallenge, !goal.IsChallenge, goal.Id, customPack);
+                goal.Days * 86_400.0, RealTimePlaybackModeId, seed, goal.IsChallenge, !goal.IsChallenge, goal.Id, customPack, referencePhysics);
             if (dailyTurns) session.UseDailyTurns();
             if (demo) session.UseDemo();
             return session;
         }
 
         public static GameSession CreateSingleOrderPlaytest(ulong seed, bool threeHour,
-            FullCoreDiffusionDataPack? customPack = null)
+            FullCoreDiffusionDataPack? customPack = null, bool referencePhysics = false)
         {
             var session = CreateBrowserPlaytest(seed, ShiftProgress.PracticeId, dailyTurns: false,
-                demo: customPack != null, customPack: customPack);
+                demo: customPack != null || referencePhysics, customPack: customPack, referencePhysics: referencePhysics);
             session.UseSingleOrder(threeHour);
             return session;
         }
@@ -102,7 +104,7 @@ namespace ReactorSim.Game
             bool challenge = false,
             bool unlimitedFreshFuel = false,
             string? objectiveId = null,
-            FullCoreDiffusionDataPack? customPack = null)
+            FullCoreDiffusionDataPack? customPack = null, bool referencePhysics = false)
         {
             PlaybackTimingPolicy timeModel = Require(
                 PlaybackTimingPolicy.TryCreate(
@@ -127,22 +129,23 @@ namespace ReactorSim.Game
             var runtime = new PracticeRunClock(
                 objectiveId == null || objectiveId == ShiftProgress.PracticeId ? challenge ? ShiftProgress.ChallengeId : ScenarioId : objectiveId, seed,
                 scenarioHorizonSeconds, timeModel, playbackModes[initialPlaybackModeId]);
-            FullCoreDiffusionDataPack dataPack = customPack ?? Require(
-                FullCoreDiffusionDataPack.TryLoadEmbeddedCandu6());
+            FullCoreDiffusionDataPack dataPack = customPack ?? Require(referencePhysics
+                ? FullCoreDiffusionDataPack.TryLoadReferencePractice()
+                : FullCoreDiffusionDataPack.TryLoadEmbeddedCandu6());
             double referencePowerWatts = PracticeReferencePowerWatts * dataPack.PracticeThermalPowerMultiplier;
             FullCoreDiffusionModel fullCoreModel = Require(
                 FullCoreDiffusionModel.TryCreateCandu6(dataPack));
             PracticeLiquidZoneRrsMapping rrsMapping = dataPack.CreatePracticeZoneMapping();
             var calibration = dataPack.UsesReferenceLattice
                 ? PracticeBurnupCalibration.ForProfile(fullCoreModel, referencePowerWatts) : null;
-            var customReference = customPack == null ? null :
-                calibration?.Reference ?? PracticeChannelPowerReference.ForModel(fullCoreModel, referencePowerWatts);
+            var customReference = calibration?.Reference ??
+                (customPack == null ? null : PracticeChannelPowerReference.ForModel(fullCoreModel, referencePowerWatts));
             if (customReference != null && customReference.ChannelPowerWatts.Any(watts =>
                 watts <= 0 || double.IsNaN(watts) || double.IsInfinity(watts)))
                 throw new InvalidOperationException("The custom ripple reference requires positive finite power in every channel.");
             SyntheticGameCoreState coreState = calibration?.Snapshot(seed) ?? SyntheticGameCoreState.CreateAgedPractice(seed, layout: dataPack.Layout);
             if (calibration != null) fullCoreModel = calibration.Bind(fullCoreModel);
-            if (customPack != null)
+            if (customPack != null || referencePhysics)
                 rrsMapping = rrsMapping.Calibrate(fullCoreModel, referencePowerWatts, calibration);
             if (unlimitedFreshFuel) coreState = coreState.WithUnlimitedFreshFuel();
             EquilibriumCoreSolver equilibriumSolver = Require(
@@ -219,7 +222,7 @@ namespace ReactorSim.Game
                 WallControlTickMilliseconds,
                 coreState,
                 equilibriumSolver,
-                acceptedRrs.State, challenge, settledXenon, objectiveId, customReference);
+                acceptedRrs.State, challenge, settledXenon, objectiveId, customReference, isCustomPhysics: customPack != null);
             // Let the player read the objective and inspect fuel before the challenge clock starts.
             if (challenge) session.Pause();
             return session;

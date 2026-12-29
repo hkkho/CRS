@@ -56,10 +56,10 @@ namespace ReactorSim.Game
             bool challenge = false,
             PracticeXenonState? initialXenon = null,
             string? objectiveId = null,
-            PracticeChannelPowerReference? customReference = null)
+            PracticeChannelPowerReference? customReference = null, bool isCustomPhysics = false)
         {
             _customReference = customReference;
-            if (customReference != null) MarkModified("Custom physics");
+            if (isCustomPhysics) MarkModified("Custom physics");
             _challenge = challenge;
             _objectiveId = objectiveId ?? (challenge ? ShiftProgress.ChallengeId : ShiftProgress.PracticeId);
             _runtime = runtime ?? throw new ArgumentNullException(nameof(runtime));

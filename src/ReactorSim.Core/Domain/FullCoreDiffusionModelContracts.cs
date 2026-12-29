@@ -177,12 +177,13 @@ namespace ReactorSim.Core
             FullCoreDiffusionModel owner,
             BundleInventory inventory,
             SpatialCoefficientSet baseCoefficients,
-            Digest32 inventoryBindingDigest)
+            Digest32 inventoryBindingDigest, FullCoreDiffusionSolveResult? feedbackReference)
         {
             Owner = owner;
             Inventory = inventory;
             BaseCoefficients = baseCoefficients;
             InventoryBindingDigest = inventoryBindingDigest;
+            FeedbackReference = feedbackReference;
         }
 
         internal FullCoreDiffusionModel Owner { get; }
@@ -192,6 +193,7 @@ namespace ReactorSim.Core
         internal SpatialCoefficientSet BaseCoefficients { get; }
 
         internal Digest32 InventoryBindingDigest { get; }
+        internal FullCoreDiffusionSolveResult? FeedbackReference { get; }
     }
 
     /// <summary>
@@ -212,6 +214,7 @@ namespace ReactorSim.Core
         private readonly ReadOnlyCollection<NodeKey> _nonfuelNodes;
         private readonly HashSet<NodeKey> _nonfuelNodeSet;
         private SpatialCoefficientSet? _validatedTopologyConductanceTemplate;
+        private readonly DeviceField? _dryDevices;
 
         // Project-authored synthetic heavy-water moderator row.  These are
         // explicit practice-model constants: transport and downscatter are
@@ -260,6 +263,7 @@ namespace ReactorSim.Core
             _nonfuelNodeSet = new HashSet<NodeKey>(orderedNonfuelNodes);
             if (dataPack.PracticePhysics.Local.RefineDevices)
                 Mesh = new DeviceMesh(stencil, dataPack, _edgeConductances, _boundaryConductances);
+            _dryDevices = dataPack.PracticePhysics.Local.DeviceSupercells?.Map(stencil, dataPack.Layout, null);
         }
 
         public FullCoreDiffusionDataPack DataPack
@@ -550,7 +554,7 @@ namespace ReactorSim.Core
                     this,
                     inventoryResult.Value,
                     coefficientResult.Value,
-                    inventoryDigest));
+                    inventoryDigest, previous));
         }
 
         internal ContractValidationResult<FullCoreDiffusionSolveResult> TrySolveFrom(
@@ -613,6 +617,15 @@ namespace ReactorSim.Core
                         overlayBinding.FirstDiagnostic.Code,
                         overlayBinding.FirstDiagnostic.Path,
                         overlayBinding.FirstDiagnostic.Message);
+                }
+
+                if (staticAbsorptionOverlay.TransportZoneFills is { } fills)
+                {
+                    var deviceCoefficients = BuildCoefficientSet(prepared.Inventory,
+                        previous: prepared.FeedbackReference, zoneFills: fills);
+                    if (!deviceCoefficients.IsValid) return InvalidSolve(deviceCoefficients.FirstDiagnostic.Code,
+                        deviceCoefficients.FirstDiagnostic.Path, deviceCoefficients.FirstDiagnostic.Message);
+                    coefficients = deviceCoefficients.Value;
                 }
 
                 ContractValidationResult<SpatialCoefficientSet> effective =
@@ -698,7 +711,7 @@ namespace ReactorSim.Core
             }
 
             ContractValidationResult<SpatialCoefficientSet> baseCoefficientResult =
-                BuildCoefficientSet(inventoryResult.Value);
+                BuildCoefficientSet(inventoryResult.Value, zoneFills: staticAbsorptionOverlay.TransportZoneFills);
             if (!baseCoefficientResult.IsValid)
             {
                 return InvalidSolve(
@@ -1535,7 +1548,7 @@ namespace ReactorSim.Core
         private ContractValidationResult<SpatialCoefficientSet> BuildCoefficientSet(
             BundleInventory inventory, BurnupCoefficientValues[]? averagedValues = null,
             FullCoreDiffusionSolveResult? previous = null, BundleLibrary.Cell[][][]? cycle = null,
-            DeviceField? deviceField = null, CircularBoundary? circular = null)
+            DeviceField? deviceField = null, CircularBoundary? circular = null, IReadOnlyList<double>? zoneFills = null)
         {
 #if RUNTIME_PROFILE
             using var profileScope = ReactorSim.Core.RuntimeProfile.Measure("base-coefficients");
@@ -1545,6 +1558,10 @@ namespace ReactorSim.Core
                 table => table);
             var nodeCoefficients = new List<SpatialNodeCoefficients>(_stencil.NodeCount);
             var response = _dataPack.PracticePhysics.Local;
+            if (zoneFills != null && response.DeviceSupercells == null)
+                return ContractValidationResult<SpatialCoefficientSet>.Invalid("FullCoreDiffusionSolve.Devices.Mismatch",
+                    "zone_fills", "Transport zone fills require device supercells in the diffusion pack.");
+            deviceField ??= zoneFills == null ? _dryDevices : response.DeviceSupercells!.Map(_stencil, _dataPack.Layout, zoneFills);
             var library = response.Library;
             var diffusion = library == null ? null : new (double Fast, double Thermal)[_stencil.NodeCount];
             double powerScale = previous == null || !response.HasFeedback ? 0 :
@@ -1563,8 +1580,8 @@ namespace ReactorSim.Core
 
                 if (_nonfuelNodeSet.Contains(node.Node))
                 {
-                    if (diffusion != null) diffusion[node.FlatIndex] = (1, 1);
-                    nodeCoefficients.Add(CreateModeratorNodeCoefficients(node.Node));
+                    if (diffusion != null) diffusion[node.FlatIndex] = (RadialReflector.D1 / .015, RadialReflector.D2 / .0075);
+                    nodeCoefficients.Add(CreateModeratorNodeCoefficients(node.Node, library != null));
                     continue;
                 }
 
@@ -1693,7 +1710,7 @@ namespace ReactorSim.Core
                     response.Reflector, _dataPack.RadialBoundary?.PitchM ?? PracticeAdjusters.LatticePitchM, circular) : result;
         }
 
-        private SpatialNodeCoefficients CreateModeratorNodeCoefficients(NodeKey node)
+        private SpatialNodeCoefficients CreateModeratorNodeCoefficients(NodeKey node, bool transport)
         {
             // BundleInventory remains authoritative for identity and burnup at
             // this node.  This row only changes the physical material binding
@@ -1701,16 +1718,19 @@ namespace ReactorSim.Core
             return new SpatialNodeCoefficients(
                 node,
                 _dataPack.NodeVolumeM3,
-                ModeratorAbsorptionGroup1PerM,
-                ModeratorAbsorptionGroup2PerM + _dataPack.PracticePhysics.Local.PoisonPerM,
-                ModeratorDownscatterGroup1To2PerM,
+                transport ? RadialReflector.A1 : ModeratorAbsorptionGroup1PerM,
+                (transport ? RadialReflector.A2 : ModeratorAbsorptionGroup2PerM) + _dataPack.PracticePhysics.Local.PoisonPerM,
+                transport ? RadialReflector.S12 : ModeratorDownscatterGroup1To2PerM,
                 0.0,
                 0.0,
                 0.0,
                 0.0,
                 ModeratorChiGroup1,
                 ModeratorChiGroup2,
-                ModeratorEnergyPerFissionJ);
+                ModeratorEnergyPerFissionJ,
+                powerResponse: null,
+                hasFissionCrossSections: true,
+                upscatterGroup2To1PerM: transport ? RadialReflector.S21 : 0);
         }
 
         private static ContractValidationResult<NodeKey[]> ValidateNonfuelNodes(

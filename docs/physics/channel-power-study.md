@@ -1,5 +1,7 @@
 # Time-average channel power investigation
 
+These archived comparisons used the earlier fuel cycle and xenon calibration. The current [DRAGON profile](bundle-library.md) fits the published channel target with the transport device model and its updated cross sections.
+
 ![Power maps and radial and axial profiles](channel-power-study.png)
 
 ## Independent radial comparison

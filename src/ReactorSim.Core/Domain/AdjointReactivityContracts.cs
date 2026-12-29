@@ -7,9 +7,7 @@ using System.Text;
 namespace ReactorSim.Core
 {
     /// <summary>
-    /// Stable identity for the first-order perturbation reactivity used by
-    /// the steady-state gameplay path.  The static k/rho value remains a
-    /// separate diagnostic owned by <see cref="FullCoreDiffusionSolveResult"/>.
+    /// Stable kinetics method identifier and versioned perturbation formula identifier.
     /// </summary>
     public static class AdjointWeightedReactivityIdentity
     {
@@ -17,7 +15,7 @@ namespace ReactorSim.Core
         public const string MethodId =
             "adjoint-weighted-first-order-perturbation-v1";
         public const string FormulaId =
-            "bilinear-delta-f-minus-delta-a-over-reference-f-v1";
+            "bilinear-delta-f-over-k0-minus-delta-a-over-current-f-v2";
         public const string EnergyGroupOrderIdentity = "fast|thermal";
         public const double MinimumRelativeDenominator = 1.0e-15;
     }
@@ -94,14 +92,14 @@ namespace ReactorSim.Core
     }
 
     /// <summary>
-    /// Deterministic first-order perturbation calculator for the active
+    /// Deterministic perturbation calculator for the active
     /// adiabatic static-eigenmode path.
     ///
     /// For the canonical two-group matrix A and fission operator F, the
     /// operational result is
     ///
-    ///   rho_1 = &lt;W_ref, (-Delta A + Delta F) phi_current&gt;
-    ///           / &lt;W_ref, F_ref phi_current&gt;.
+    ///   delta rho = &lt;W_ref, (Delta F / k_ref - Delta A) phi_current&gt;
+    ///               / &lt;W_ref, F_current phi_current&gt;.
     ///
     /// The reference adjoint is B1's immutable field.  The current shape is
     /// the current solve flux; its arbitrary positive normalization cancels
@@ -329,6 +327,7 @@ namespace ReactorSim.Core
                     "Both ordered energy-group velocities must be finite and strictly positive.");
             }
 
+            double inverseReferenceK = 1.0 / referenceAdjoint.ReferenceEigenvalue;
             double numerator = 0.0;
             double denominator = 0.0;
             for (int nodeIndex = 0; nodeIndex < nodeCount; nodeIndex++)
@@ -397,23 +396,19 @@ namespace ReactorSim.Core
                 double currentFissionSource =
                     current.NuFissionGroup1PerM * group1Flux +
                     current.NuFissionGroup2PerM * group2Flux;
-                double referenceFissionGroup1 =
-                    reference.ChiGroup1 * referenceFissionSource;
-                double referenceFissionGroup2 =
-                    reference.ChiGroup2 * referenceFissionSource;
+                double currentFissionGroup1 = current.ChiGroup1 * currentFissionSource;
+                double currentFissionGroup2 = current.ChiGroup2 * currentFissionSource;
                 double deltaFissionGroup1 =
-                    current.ChiGroup1 * currentFissionSource -
-                    referenceFissionGroup1;
+                    currentFissionGroup1 - reference.ChiGroup1 * referenceFissionSource;
                 double deltaFissionGroup2 =
-                    current.ChiGroup2 * currentFissionSource -
-                    referenceFissionGroup2;
+                    currentFissionGroup2 - reference.ChiGroup2 * referenceFissionSource;
 
                 double numeratorDensity = deltaAContribution +
-                    importance1 * deltaFissionGroup1 +
-                    importance2 * deltaFissionGroup2;
+                    inverseReferenceK * (importance1 * deltaFissionGroup1 +
+                                         importance2 * deltaFissionGroup2);
                 double denominatorDensity =
-                    importance1 * referenceFissionGroup1 +
-                    importance2 * referenceFissionGroup2;
+                    importance1 * currentFissionGroup1 +
+                    importance2 * currentFissionGroup2;
                 double numeratorContribution =
                     reference.VolumeM3 * numeratorDensity;
                 if (diffusionDataPack.PracticePhysics.Local.Library != null)
@@ -490,7 +485,7 @@ namespace ReactorSim.Core
                 return Invalid(
                     "AdjointReactivity.Denominator.NearZero",
                     "denominator",
-                    "The weighted fission denominator is too close to zero for a stable first-order result.");
+                    "The weighted fission denominator is too close to zero for a stable perturbation result.");
             }
 
             double reactivity = numerator / denominator;
@@ -499,7 +494,7 @@ namespace ReactorSim.Core
                 return Invalid(
                     "AdjointReactivity.Result.NonFinite",
                     "reactivity",
-                    "The weighted first-order reactivity must be finite.");
+                    "The weighted perturbation reactivity must be finite.");
             }
 
             if (reactivity == 0.0)

@@ -83,9 +83,10 @@ namespace ReactorSim.Core
         private StaticAbsorptionOverlay(
             string sourceIdentity,
             IEnumerable<StaticAbsorptionOverlayEntry> entries,
-            Digest32 overlayDigest, StaticAbsorptionOverlay? water)
+            Digest32 overlayDigest, StaticAbsorptionOverlay? water, double[]? transportZoneFills)
         {
             WaterComponent = water;
+            TransportZoneFills = transportZoneFills == null ? water?.TransportZoneFills : Array.AsReadOnly(transportZoneFills);
             SourceIdentity = sourceIdentity;
             _entries = new ReadOnlyCollection<StaticAbsorptionOverlayEntry>(entries.ToArray());
             _byNode = _entries.ToDictionary(entry => entry.Node, entry => entry);
@@ -94,6 +95,7 @@ namespace ReactorSim.Core
         }
 
         internal StaticAbsorptionOverlay? WaterComponent { get; }
+        internal IReadOnlyList<double>? TransportZoneFills { get; }
         public string SourceIdentity { get; }
 
         public string UnitIdentity
@@ -128,7 +130,8 @@ namespace ReactorSim.Core
             IEnumerable<StaticAbsorptionOverlayEntry> entries) => TryCreate(sourceIdentity, entries, null);
 
         internal static ContractValidationResult<StaticAbsorptionOverlay> TryCreate(
-            string sourceIdentity, IEnumerable<StaticAbsorptionOverlayEntry> entries, StaticAbsorptionOverlay? water)
+            string sourceIdentity, IEnumerable<StaticAbsorptionOverlayEntry> entries, StaticAbsorptionOverlay? water,
+            IReadOnlyList<double>? transportZoneFills = null)
         {
             if (string.IsNullOrWhiteSpace(sourceIdentity))
             {
@@ -179,6 +182,7 @@ namespace ReactorSim.Core
                 }
             }
 
+            double[]? fills = transportZoneFills?.ToArray();
             Digest32 digest = new Digest32(CanonicalStateEncoding.HashBody(
                 "CANDU-STATIC-ABSORPTION-OVERLAY-V1",
                 writer =>
@@ -186,6 +190,11 @@ namespace ReactorSim.Core
                     CanonicalStateEncoding.WriteUInt32(writer, CurrentSchemaVersion);
                     CanonicalStateEncoding.WriteString(writer, sourceIdentity);
                     if (water != null) CanonicalStateEncoding.WriteString(writer, water.OverlayDigestHex);
+                    if (fills != null)
+                    {
+                        CanonicalStateEncoding.WriteString(writer, "transport-zone-fills-v1");
+                        foreach (double fill in fills) CanonicalStateEncoding.WriteDouble(writer, fill);
+                    }
                     CanonicalStateEncoding.WriteString(writer, TargetUnit);
                     CanonicalStateEncoding.WriteUInt32(
                         writer,
@@ -203,7 +212,7 @@ namespace ReactorSim.Core
                 }));
 
             return ContractValidationResult<StaticAbsorptionOverlay>.Valid(
-                new StaticAbsorptionOverlay(sourceIdentity, canonical, digest, water));
+                new StaticAbsorptionOverlay(sourceIdentity, canonical, digest, water, fills));
         }
 
         public static ContractValidationResult<StaticAbsorptionOverlay> TryCreateZero(

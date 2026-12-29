@@ -271,6 +271,7 @@ interface WorkerRequest {
   seed?: number;
   pacingMode?: PacingMode;
   customPhysics?: CustomPhysics;
+  referencePhysics?: boolean;
   commandJson?: string;
 }
 
@@ -309,6 +310,7 @@ export interface WorkerProtocolBridgeOptions {
   initialPacingMode?: PacingMode;
   initialSeed?: number;
   customPhysics?: CustomPhysics;
+  referencePhysics?: boolean;
   onProgress?: () => void;
   createWorker?: WorkerProtocolWorkerFactory;
   onFatalError?: (error: Error) => void;
@@ -403,10 +405,11 @@ export class WorkerProtocolBridge implements CanduPlaytestBridge {
   }
 
   initialize(mode: BridgeModeId, seed = randomCoreSeed(this.lastSnapshot?.shift?.seed),
-    pacingMode: PacingMode = "daily-turn", customPhysics?: CustomPhysics): Promise<CanduSnapshot> {
+    pacingMode: PacingMode = "daily-turn", customPhysics?: CustomPhysics, referencePhysics?: boolean): Promise<CanduSnapshot> {
     return this.enqueue(async () => {
       await this.ready;
-      const result = await this.request({ id: 0, type: "initialize", mode, seed, pacingMode, customPhysics });
+      const result = await this.request({ id: 0, type: "initialize", mode, seed, pacingMode, customPhysics,
+        ...(referencePhysics ? { referencePhysics } : {}) });
       const parseStarted = nowMs();
       let snapshot: CanduSnapshot;
       let response: CanduCommandResponse;
@@ -718,7 +721,8 @@ class AuthoritativeProtocolBridge implements CanduPlaytestBridgeLifecycle {
     }
 
     this.settled = this.wasm.ready
-      .then(() => this.wasm!.initialize(this.selectedMode, options.initialSeed, options.initialPacingMode ?? "daily-turn", options.customPhysics))
+      .then(() => this.wasm!.initialize(this.selectedMode, options.initialSeed, options.initialPacingMode ?? "daily-turn",
+        options.customPhysics, options.referencePhysics))
       .then((snapshot) => {
         if (this.disposed || this.failedClosed) {
           return;
@@ -728,6 +732,8 @@ class AuthoritativeProtocolBridge implements CanduPlaytestBridgeLifecycle {
           snapshot.physics.cadenceIdentity !== (options.initialPacingMode === "demo-3h" ? THREE_HOUR_INTEGRATION_ID : DEMO_INTEGRATION_ID))) throw new Error("This WASM host does not support time based play. Reload the updated game.");
         if (options.customPhysics && (!snapshot.dataPackId.startsWith(CUSTOM_PHYSICS_PACK_PREFIX) || !snapshot.provenance?.isModified))
           throw new Error("This WASM host does not support custom physics. Reload the updated game.");
+        if (options.referencePhysics && (!snapshot.dataPackId.startsWith(CUSTOM_PHYSICS_PACK_PREFIX) || snapshot.provenance?.isModified))
+          throw new Error("This WASM host does not support the reference profile. Reload the updated game.");
         this.active = this.wasm!;
         this.activeStatus = this.wasm!.status;
         this.notify(snapshot);

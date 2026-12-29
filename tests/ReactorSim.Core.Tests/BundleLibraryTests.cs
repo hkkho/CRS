@@ -35,6 +35,43 @@ public sealed class BundleLibraryTests
     }
 
     [Fact]
+    public void TransportXenonUsesOneCaptureCrossSectionPerGroup()
+    {
+        var physics = Pack(1).PracticePhysics;
+        Assert.InRange(physics.SigmaFast, 2.33e-24, 2.34e-24);
+        Assert.InRange(physics.SigmaThermalCapture, 7.07e-23, 7.09e-23);
+        Assert.Equal(physics.SigmaThermalCapture, physics.SigmaThermal);
+        var scaled = Require(FullCoreDiffusionDataPack.TryLoadPracticeOverrides(new Dictionary<string, double>
+        {
+            ["practice.bundle37_branch"] = 1,
+            ["practice.xenon_thermal_absorption_multiplier"] = 1.5
+        })).PracticePhysics;
+        Assert.Equal(physics.SigmaThermal * 1.5, scaled.SigmaThermalCapture);
+        Assert.Equal(scaled.SigmaThermalCapture, scaled.SigmaThermal);
+    }
+
+    [Fact]
+    public void FreshReferenceFuelMatchesTheZeroBucklingTwoGroupSolution()
+    {
+        var fixture = Require(SingleCellReflectiveDiffusionFixture.TryCreate(Pack(1)));
+        var result = Require(fixture.TrySolve());
+        Assert.True(result.IsConverged);
+        var state = result.FinalState!;
+        var row = fixture.Coefficients.Nodes[0];
+        Assert.InRange(row.UpscatterGroup2To1PerM, .00723, .00725);
+        Assert.InRange(row.FissionGroup2PerM / row.AbsorptionGroup2PerM, .50, .52);
+        // The tabulated DRAGON k-infinity uses the critical-buckling spectrum.
+        // A reflective cell yields the zero-buckling spectrum of the same rows.
+        double thermalToFast = row.DownscatterGroup1To2PerM /
+            (row.AbsorptionGroup2PerM + row.UpscatterGroup2To1PerM);
+        double k = (row.NuFissionGroup1PerM + thermalToFast * row.NuFissionGroup2PerM) /
+            (row.AbsorptionGroup1PerM + thermalToFast * row.AbsorptionGroup2PerM);
+        Assert.Equal(thermalToFast, state.Group2Flux[0] / state.Group1Flux[0], 10);
+        Assert.Equal(k, state.Eigenvalue, 10);
+        Assert.Equal(1.12757483, k, 8);
+    }
+
+    [Fact]
     public void InteriorMatchesIndependentLookupAndConservesNeutrons()
     {
         // Tighten both solves beyond the normal game tolerances for the transpose check.
@@ -60,9 +97,16 @@ public sealed class BundleLibraryTests
         var solved = Require(model.TrySolve(SyntheticGameCoreState.CreatePractice().EnumerateBundles(), 1e9));
         Assert.True(solved.Coefficients.Nodes[0].UpscatterGroup2To1PerM > 0);
         Assert.InRange(solved.SpatialSolve.Diagnostics.NeutronBalanceRelative!.Value, 0, 1e-7);
+        var kinetics = Require(IqsKineticsDataPack.TryLoadEmbeddedCandu6());
         var adjoint = Require(model.TrySolveReferenceAdjoint(SyntheticGameCoreState.CreatePractice().EnumerateBundles(),
-            Require(IqsKineticsDataPack.TryLoadEmbeddedCandu6()), solved.EffectiveK));
+            kinetics, solved.EffectiveK));
         Assert.Equal(solved.EffectiveK, adjoint.ReferenceEigenvalue, 6);
+
+        var aged = Require(model.TrySolve(SyntheticGameCoreState.CreateAgedPractice().EnumerateBundles(), 1e9));
+        Assert.True(System.Math.Abs(solved.EffectiveK - 1.0) > 1e-3);
+        Assert.NotEqual(solved.Coefficients.Nodes[0].NuFissionGroup2PerM, aged.Coefficients.Nodes[0].NuFissionGroup2PerM);
+        var perturbation = Require(AdjointWeightedReactivity.TryCompute(adjoint, solved, aged, kinetics));
+        Assert.Equal(1 / adjoint.ReferenceEigenvalue - 1 / aged.EffectiveK, perturbation.Reactivity, 6);
     }
 
     [Fact]
@@ -87,6 +131,29 @@ public sealed class BundleLibraryTests
         Assert.NotEqual(a, b);
         Assert.Equal(pack.AxialConductance.Group1M2 * 2 * a * b / ((a + b) * 0.015), edge.Group1, 13);
         Assert.Equal(edge.Group1, repeated.Group1);
+    }
+
+    [Fact]
+    public void ModeratorCellsUseTransportCoefficientsAndInterfaceDiffusion()
+    {
+        var pack = Pack(1);
+        var moderator = new NodeKey(new ChannelId(0), new BundlePosition(0));
+        var model = Require(FullCoreDiffusionModel.TryCreateCandu6(pack, new[] { moderator }));
+        var bundles = SyntheticGameCoreState.CreatePractice().EnumerateBundles().ToArray();
+        var coefficients = Require(model.TryPrepareSolve(bundles)).BaseCoefficients;
+        var row = coefficients.Nodes[0];
+        Assert.Equal(moderator, row.Node);
+        Assert.Equal(RadialReflector.A1, row.AbsorptionGroup1PerM);
+        Assert.Equal(RadialReflector.A2, row.AbsorptionGroup2PerM);
+        Assert.Equal(RadialReflector.S12, row.DownscatterGroup1To2PerM);
+        Assert.Equal(RadialReflector.S21, row.UpscatterGroup2To1PerM);
+        Assert.Equal(0, row.NuFissionGroup2PerM);
+        var burnup = Require(pack.CoefficientTables.Single().TryLookup(bundles[1].CurrentBurnupJPerKgHm));
+        var fuel = pack.PracticePhysics.Local.Library!.Lookup(burnup.BracketLowerIndex, burnup.BracketUpperIndex, burnup.InterpolationFraction, 1);
+        var key = new SpatialEdgeKey(row.Node, coefficients.Nodes[1].Node);
+        Assert.True(coefficients.TryGetEdge(key, out var edge));
+        Assert.Equal(pack.AxialConductance.Group1M2 * 2 * fuel.D1 * RadialReflector.D1 / ((fuel.D1 + RadialReflector.D1) * .015), edge.Group1, 14);
+        Assert.Equal(pack.AxialConductance.Group2M2 * 2 * fuel.D2 * RadialReflector.D2 / ((fuel.D2 + RadialReflector.D2) * .0075), edge.Group2, 14);
     }
 
     [Fact]

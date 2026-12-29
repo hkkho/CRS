@@ -1,6 +1,6 @@
 # Circular reflector time average
 
-The offline fit reaches the channel and criticality targets at 2064 MW with all 14 zones half full. It predicts 12.61 bundles/day against a goal of 15. The game continues to use its existing cycle.
+The recorded offline fit reached the channel and criticality targets at 2064 MW with all 14 zones half full. It predicted 12.61 bundles/day against a goal of 15. The current [DRAGON game profile](bundle-library.md) uses the slab reflector and its own fitted cycle.
 
 ![Channel maps and power profiles](circular-fit.png)
 
@@ -18,7 +18,7 @@ The [saved fit](../../data/comparisons/circular-time-average.csv) contains the 3
 
 ## Boundary model
 
-The transverse mesh clips shared two-group moderator cells to a 3.795 m radius around the stepped fuel lattice. It covers 14.217132 m² of moderator with 23.844688 m of outer Marshak boundary. Neutrons can leave one channel and return to another. The solver precomputes 120 responses for 60 peripheral channels and two groups, then reuses them independently in each of 12 planes. It holds radial fuel diffusion coefficients at 0.015 and 0.0075 m to reuse the interface response across burnup changes.
+The transverse mesh clips shared two-group moderator cells to a 3.795 m radius around the stepped fuel lattice. It covers 14.217132 m² of moderator with 23.844688 m of outer Marshak boundary. Neutrons can leave one channel and return to another. The solver precomputes 120 responses for 60 peripheral channels and two groups, then reuses them independently in each of 12 planes. The current interface uses the fresh DRAGON reference diffusion coefficients by default. The measurements below used the earlier synthetic fuel-side coefficients of 0.015 and 0.0075 m. The whole-core neutron balance includes the moderator return currents.
 
 The [axial ends](axial-ends.md) use separate equivalent heavy-water layers. The model omits axial transport in the outer moderator and coupling around the corners. The circular operator supports forward studies only.
 

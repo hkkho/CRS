@@ -12,6 +12,12 @@ if (args.Length == 0)
 using var profile = JsonDocument.Parse(File.ReadAllText("data/profiles/bundle37.json"));
 var edits = profile.RootElement.GetProperty("parameters").GetProperty("practice")
     .EnumerateObject().ToDictionary(p => "practice." + p.Name, p => p.Value.GetDouble());
+if (args.Length != 0 && args[0] != "--audit")
+{
+    // These studies supply their own reflectors and device models per case.
+    edits.Remove("practice.radial_reflector_m");
+    edits.Remove("practice.device_supercells");
+}
 if (args.Length >= 3 && args[0] == "--depletion" && args[2] == "--fixed-lattice-state")
 {
     edits = new() { ["practice.bundle37_branch"] = 1 };
@@ -102,16 +108,20 @@ var model = created.Value;
 double power = PracticeGameSessionFactory.PracticeReferencePowerWatts * pack.PracticeThermalPowerMultiplier;
 var target = PracticeChannelPowerReference.CreateDesignTarget(pack, power);
 var cycle = PracticeBurnupCalibration.Fit(model, target);
+Console.WriteLine(FormattableString.Invariant(
+    $"Discharge {cycle.MeanDischarge:F6} MWd/kg, {cycle.BundlesPerDay:F5} bundles/day, reactivity {cycle.Reactivity:G6}, channel RMS {cycle.ChannelRmsFraction:P3}, thermal loss {cycle.LossPerM:G8} /m, peak {cycle.Reference.ChannelPowerWatts.Max() / 1e6:F3} MW / {cycle.Reference.NodePowerWatts.Max() / 1e3:F1} kW."));
 if (Math.Abs(power - PracticeBurnupCalibration.NominalPowerWatts) > 0.001 ||
     Math.Abs(cycle.Reference.ThermalPowerWatts - power) > 0.001 ||
-    Math.Abs(cycle.BundlesPerDay - PracticeBurnupCalibration.NominalBundlesPerDay) > 0.0001 ||
-    Math.Abs(cycle.MeanDischarge / 7.5 - 1) > 0.05 ||
+    (pack.UsesTransportCycle ? cycle.LossPerM != 0 :
+        Math.Abs(cycle.BundlesPerDay - PracticeBurnupCalibration.NominalBundlesPerDay) > 0.0001 ||
+        Math.Abs(cycle.MeanDischarge / 7.5 - 1) > 0.05) ||
     Math.Abs(cycle.Reactivity) > 1e-5 || cycle.ChannelRmsFraction > 0.005 ||
     cycle.Reference.NodePowerWatts.Max() > 800_000 || cycle.Reference.ChannelPowerWatts.Max() > 6_600_000)
     throw new InvalidOperationException("Time-average targets missed. Keeping the previous cycle.");
 
 const string output = "data/profiles/bundle37-cycle.json";
-string content = cycle.Export() + "\n";
+var zoneMapping = pack.UsesTransportCycle ? pack.CreatePracticeZoneMapping().Calibrate(cycle.Bind(model), power, cycle) : null;
+string content = cycle.Export(zoneMapping, power) + "\n";
 if (!File.Exists(output) || File.ReadAllText(output).TrimEnd() != content.TrimEnd())
 {
     string temporary = output + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -125,5 +135,3 @@ if (!File.Exists(output) || File.ReadAllText(output).TrimEnd() != content.TrimEn
         File.Delete(temporary);
     }
 }
-Console.WriteLine(FormattableString.Invariant(
-    $"Discharge {cycle.MeanDischarge:F6} MWd/kg, {cycle.BundlesPerDay:F5} bundles/day, reactivity {cycle.Reactivity:G6}, channel RMS {cycle.ChannelRmsFraction:P3}, fitted game thermal loss {cycle.LossPerM:G8} /m."));

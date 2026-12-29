@@ -1,6 +1,6 @@
 # 1. Entry points and startup
 
-[index.html](../../web/candu-playtest/index.html) mounts [main.ts](../../web/candu-playtest/src/main.ts). The launcher selects a seed and opens the time-based view. Custom physics supplies initialization overrides. The tutorial uses the same view and worker with a fixed seed and advances when the player submits the exercise.
+[index.html](../../web/candu-playtest/index.html) mounts [main.ts](../../web/candu-playtest/src/main.ts). The launcher selects a seed and opens the time-based view. New standard practice loads the DRAGON reference profile. Custom physics supplies initialization overrides. The tutorial uses the synthetic practice model with a fixed seed and advances when the player submits the exercise.
 
 On a custom seed reset in the same worker, [PracticeChannelPowerReference](../../src/ReactorSim.Core/Domain/PracticeChannelPowerReference.cs) reuses the most recent reference distribution if the physics, geometry, mesh and target power still match. Each new seed gets its own aged fuel and equilibrium. Closing the worker releases the reference.
 
@@ -10,7 +10,7 @@ On a custom seed reset in the same worker, [PracticeChannelPowerReference](../..
 path: web/candu-playtest/src/main.ts
 title: "Restore the seed, custom draft and replay pointer"
 language: typescript
-start: "function openGame(coreSeed: number, id?: string, restored = false, customPhysics?: CustomPhysics, guided = false, threeHour = true): void {"
+start: "function openGame(coreSeed: number, id?: string, restored = false, customPhysics?: CustomPhysics, guided = false, threeHour = true,"
 end: "  unsubscribe = game.subscribe(() => renderVersion());"
 steps:
 - through: "  activePhysics = customPhysics;"
@@ -31,7 +31,7 @@ start: "    if (customPhysics) this.text(\".arcade-kicker\", \"CRS / CUSTOM PHYS
 end: "        this.map?.focusSelected();"
 steps:
 - through: "    this.loop = new DemoLoop(createBridge(seed), undefined, true, createBridge, restore, isTutorial);"
-  explanation: "Request single-order cycles for new standard and custom games and the tutorial. Saved half-day sessions keep the older cadence. The factory also carries custom options into a replacement worker after a transport failure."
+  explanation: "Request single-order cycles for new standard and custom games and the tutorial. Saved half-day sessions keep the older cadence. The factory carries the reference profile selection or custom options into a replacement worker after a transport failure."
 - through: "        this.map?.focusSelected();"
   explanation: "Track visibility and hold playback until the player presses Start. Open the first tutorial lesson or start regular playback and focus the selected channel."
 ```

@@ -830,11 +830,23 @@ namespace ReactorSim.Core
             var boundaries = new Dictionary<SpatialBoundaryKey, SpatialConductancePair>(_boundaries.Count);
             foreach (var face in _boundaries)
             {
+                bool axial = face.Key.Face == TopologyFace.EndA || face.Key.Face == TopologyFace.EndB;
+                if (face.Value.Group1 == 0 && face.Value.Group2 == 0)
+                {
+                    // The precomputed circular response couples every exposed radial face.
+                    if (!axial && circular != null)
+                        return ContractValidationResult<SpatialCoefficientSet>.Invalid(
+                            "SpatialCoefficients.Circular.ReflectiveRadialFace", "diffusion.boundary",
+                            "The circular moderator response requires all radial faces to couple to the moderator.");
+
+                    boundaries.Add(face.Key, face.Value);
+                    continue;
+                }
+
                 int index = _stencil.Topology.GetFlatIndex(face.Key.Node);
                 var a = factors[index];
                 double fast = face.Value.Group1 * a.Fast;
                 double thermal = face.Value.Group2 * a.Thermal;
-                bool axial = face.Key.Face == TopologyFace.EndA || face.Key.Face == TopologyFace.EndB;
                 if (!axial && circular != null)
                 {
                     (fast, thermal) = circular.Diagonal(index);
@@ -860,12 +872,9 @@ namespace ReactorSim.Core
                         node.NuFissionGroup2PerM, node.ChiGroup1, node.ChiGroup2, node.EnergyPerFissionJ,
                         node.PowerResponse, node.HasFissionCrossSections, node.UpscatterGroup2To1PerM - current.FT / width);
                 }
-                if (face.Value.Group1 != 0 || face.Value.Group2 != 0)
-                {
-                    var error = ValidatePositiveConductances(fast, thermal, "diffusion.boundary");
-                    if (error != null)
-                        return ContractValidationResult<SpatialCoefficientSet>.Invalid(error.Code, error.Path, error.Message);
-                }
+                var error = ValidatePositiveConductances(fast, thermal, "diffusion.boundary");
+                if (error != null)
+                    return ContractValidationResult<SpatialCoefficientSet>.Invalid(error.Code, error.Path, error.Message);
                 boundaries.Add(face.Key, new SpatialConductancePair(fast, thermal));
             }
             return ContractValidationResult<SpatialCoefficientSet>.Valid(
@@ -1061,6 +1070,7 @@ namespace ReactorSim.Core
     {
         private readonly SpatialStencil _stencil;
         private readonly CompiledNode[] _nodes;
+        private readonly CircularBoundary? _circular;
         private readonly ParallelOptions _parallelOptions;
 #if CPU_PARALLEL
         public const int DefaultWorkerCount = 2;
@@ -1068,10 +1078,11 @@ namespace ReactorSim.Core
         public const int DefaultWorkerCount = 1;
 #endif
 
-        private SpatialOperator(SpatialStencil stencil, CompiledNode[] nodes, int workerCount)
+        private SpatialOperator(SpatialStencil stencil, CompiledNode[] nodes, int workerCount, CircularBoundary? circular)
         {
             _stencil = stencil;
             _nodes = nodes;
+            _circular = circular;
             WorkerCount = Math.Min(workerCount, nodes.Length);
             _parallelOptions = new ParallelOptions { MaxDegreeOfParallelism = WorkerCount };
         }
@@ -1170,7 +1181,7 @@ namespace ReactorSim.Core
             }
 
             return ContractValidationResult<SpatialOperator>.Valid(
-                new SpatialOperator(stencil, compiledNodes, workerCount));
+                new SpatialOperator(stencil, compiledNodes, workerCount, coefficients.Circular));
         }
 
         public bool TryApply(
@@ -1284,7 +1295,8 @@ namespace ReactorSim.Core
                     loss += face.Group1 * fast[i] + face.Group2 * thermal[i];
             }
 
-            return loss;
+            // Compiled faces hold the diagonal current. Return currents remain in the core.
+            return _circular == null ? loss : loss - _circular.TotalReturnRate(fast, thermal);
         }
 
         private bool TryApplyParallel(SpatialEnergyGroup group, double[] flux,

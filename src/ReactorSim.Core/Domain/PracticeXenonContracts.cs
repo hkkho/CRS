@@ -16,6 +16,7 @@ namespace ReactorSim.Core
         public static readonly double LambdaXe = Math.Log(2) / (9.14 * 3600);
         public const double SigmaGroup1M2 = 0;
         public const double SigmaGroup2M2 = 1.3e-24;
+        private const double ReferenceEnergyPerFissionJ = 3.204353268e-11; // 200 MeV
         public static readonly Digest32 DataDigest = new Digest32(CanonicalStateEncoding.HashBody(Identity, writer =>
         {
             writer.Write(GammaI); writer.Write(GammaXe); writer.Write(LambdaI); writer.Write(LambdaXe);
@@ -51,6 +52,11 @@ namespace ReactorSim.Core
             ? 1 - x / 2 + x * x / 6 - x * x * x / 24
             : (1 - Math.Exp(-x)) / x;
         private static bool Valid(double value) => ContractValidation.IsFinite(value) && value >= 0;
+
+        internal static double FissionRateDensity(SpatialNodeCoefficients row, double fastFlux, double thermalFlux, double powerWatts) =>
+            row.HasFissionCrossSections
+                ? row.FissionGroup1PerM * fastFlux + row.FissionGroup2PerM * thermalFlux
+                : powerWatts / (row.VolumeM3 * ReferenceEnergyPerFissionJ);
     }
 
     /// <summary>Immutable bundle-bound poison. Active packs replace an explicit
@@ -249,8 +255,8 @@ namespace ReactorSim.Core
         private static double FissionRate(EquilibriumCoreProjection projection, int n)
         {
             var row = projection.SpatialSolve.Coefficients.Nodes[n];
-            return row.FissionGroup1PerM * projection.ShapeGroup1[n] +
-                row.FissionGroup2PerM * projection.ShapeGroup2[n];
+            return PracticeXenonData.FissionRateDensity(row, projection.ShapeGroup1[n],
+                projection.ShapeGroup2[n], projection.ShapeNodePowerWatts[n]);
         }
 
         public StaticAbsorptionOverlay BuildOverlay(IEnumerable<NodeKey>? nonfuel = null)

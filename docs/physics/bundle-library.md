@@ -4,7 +4,7 @@
 
 ## Use in the game
 
-Open **Custom physics → Geometry and adjusters → Load DRAGON example · full power**, then choose **Build custom core**. The same settings are available through **Load profile** using `data/profiles/bundle37.json`. The default game keeps its calibrated coefficients. Selecting **Reference** enables the temperature and density controls. Selecting a named perturbation uses its own depletion table with fixed conditions.
+**Start game** uses the calibrated DRAGON reference. To edit its settings, open **Custom physics → Geometry and adjusters → Load DRAGON example · full power**, then choose **Build custom core**. The same settings are available through **Import file** using `data/profiles/bundle37.json`. Selecting **Reference** enables the temperature and density controls. Selecting a named perturbation uses its own depletion table with fixed conditions.
 
 The example linearly maps local power from zero to twice the nominal mean to 800–1120.3 K and 1087–1078.76 kg/m³. These are illustrative endpoints chosen to cross the reference conditions at mean power. The endpoints saturate beyond that range. No thermal-hydraulic solve is implied. Both endpoints can be set equal for a spatially uniform state.
 
@@ -12,26 +12,23 @@ Reset manual fuel and xenon rows, uniform moderator poison, the illustrative res
 
 ### Starting conditions
 
-The shipped profile uses a [single time-average cycle](../../data/profiles/bundle37-cycle.json) at 2,064 MW thermal. The calibration has no seed input. All 14 liquid zones stay at 50% during the time-average calculation. The default synthetic game keeps its separate 190-day reference and uses the same 19.1 kg bundle mass.
+The [shipped cycle](../../data/profiles/bundle37-cycle.json) uses 2,064 MW thermal and 50% fill in all 14 liquid zones. The radial boundary uses 0.68 m heavy-water slabs. The [transport device supercells](device-supercell.md) supply diffusion, absorption, scattering and fission increments. Live solves use each compartment’s fill and its overlap with the fuel cells.
+
+The Xe-135 capture coefficients are approximately 2.335 × 10⁻²⁴ m² fast and 7.077 × 10⁻²³ m² thermal. Core derives them from the reference and xenon-free DRAGON branches at 3.064 MWd/kg. Each energy group uses the same coefficient for xenon burnout and neutron absorption. The two values are fixed for the profile.
 
 ### Fuel-cycle targets
 
-[IAEA TRS 407, Table XIX](https://www-pub.iaea.org/MTCD/publications/PDF/TRS407_scr/D407_scr2.pdf#page=184) lists 19.1 kg U per bundle, 7.5 MWd/kg mean discharge and 15 bundles per full-power day for a typical natural-uranium CANDU 6. These rounded figures cannot all hold exactly at the game's power. For the reference lattice, starting and fresh bundles use 19.1 kg HM. We prioritize 15 bundles per day and accept a 5% band around 7.5 MWd/kg. Energy balance gives 2,064 / (19.1 × 15) = **7.2042 MWd/kg** and 1.875 eight-bundle shifts per day. This is a predicted equilibrium demand. Gameplay has no imposed refuelling schedule.
-
-For channel power P in MW and discharge B in MWd/kg, the contribution to daily bundle demand is P / (19.1 × B). The tuner sums contributions and computes discharge weighted by the implied fuel throughput. An arithmetic mean of the channel burnups would give a different result.
+[IAEA TRS 407, Table XIX](https://www-pub.iaea.org/MTCD/Publications/PDF/TRS407_scr/D407_scr2.pdf#page=184) lists 19.1 kg U per bundle, 7.5 MWd/kg mean discharge and 15 bundles per full-power day for a typical natural-uranium CANDU 6. At 2,064 MW, a fixed rate of 15 bundles per day corresponds to 7.2042 MWd/kg. The transport cycle fits criticality and reports its own throughput. Gameplay has no imposed refuelling schedule.
 
 ### Deterministic fit and limits
 
-[PracticeBurnupCalibration.Fit](../../src/ReactorSim.Core/Domain/PracticeBurnupCalibration.cs) initializes all channels at the energy-balance discharge. Each pass performs the following operations.
+[PracticeBurnupCalibration.Fit](../../src/ReactorSim.Core/Domain/PracticeBurnupCalibration.cs) initializes a higher discharge burnup in the inner zone. It scales the [published channel-power map](channel-power-study.md) to total power and uses the resulting channel targets to adjust individual discharges. The solver averages cross sections over the axial dwell intervals, updates dwelling fractions from the solved powers and adjusts the overall discharge to reach criticality. The 4–12 MWd/kg channel bounds apply throughout. The reference stores the final solved powers.
 
-1. For each axial position, multiply the fraction of channel power by eight times the discharge parameter. This gives that position's dwell exposure. Four retained bundles also carry the exposure from their prior positions.
-2. Integrate material properties across each dwell interval, solve at half fill with equilibrium xenon and local feedback, then relax each axial fraction halfway toward the calculated fraction.
-3. Correct relative channel errors using a centered term and a neighbor difference. Project the channel discharge parameters onto the required total fuel rate using 64 bisection steps. This enforces the 4–12 MWd/kg bounds during projection, including when individual values reach their bounds.
-4. Update the common game absorption correction by 0.4 times the signed reactivity error, bounded to 0–0.02 per metre. The correction is added to thermal absorption at fuel nodes in both the reference and live solves, including after geometry edits.
+The fit reached 7.3561 MWd/kg and 14.6902 bundles/day with reactivity +0.00060 mk and 0.398% channel RMS error. Peak channel and bundle powers were 6.519 MW and 795.0 kW. Added thermal absorption was zero. Reference profiles with legacy device or leakage settings use the fixed-rate calibration.
 
-The fitted **0.01283452 per metre** term is an empirical game adjustment. It represents unresolved model bias. It has no assigned physical material or independent experimental validation. The source DRAGON library is unchanged. The first solve with uniform discharge and zero added loss had +26.25 mk reactivity. The final fit produced -0.000030 mk, 0.449% RMS channel error, 6.102 MW peak channel power and 756.1 kW peak bundle power. The correction is saved explicitly in the cycle and the controller sees the raw eigenvalue.
+At the fitted cycle with feedback and xenon frozen, withdrawing the adjusters changed reactivity by 14.613 mk. The full empty-to-filled liquid-zone span was 5.708 mk. The whole-core neutron balance reconstructed the eigenvalue within 0.00000002.
 
-The solver allows 40 passes. Acceptance requires reactivity error within 0.01 mk, RMS channel error within 0.5%, maximum channel error within 1.5%, relative throughput error below 0.000001 and maximum change in axial power fraction below 0.00001. The shipped fit took 14 passes. The offline generator also checks nominal power and time-average peaks of 6.6 MW per channel and 800 kW per bundle. A failed fit leaves the prior cycle intact.
+The transport fit allows 80 passes. Acceptance requires a reactivity error within 0.01 mk, channel RMS error within 0.5%, maximum channel error within 1.5% and an axial fraction change below 0.00001. The generator checks nominal power and time-average peaks of 6.6 MW per channel and 800 kW per bundle. A failed fit leaves the previous cycle intact.
 
 ### Regeneration
 
@@ -43,6 +40,8 @@ The shipped game reads the calibrated discharges, axial dwell fractions and solv
 
 Each seed assigns one age per channel across the full cycle. Every bundle in that channel interpolates between its fixed beginning and end exposure at that age. The zone controller sums the solved time-average node powers by region and targets those same 14 fractions for every seed. Only zone fills move to regulate the instantaneous snapshot as feedback and xenon settle. The controller uses raw reactivity and keeps the reference fixed through subsequent fuel moves.
 
+Earlier extrapolated-boundary measurements follow.
+
 | Seed | Starting peak bundle | Starting peak ripple |
 | --- | ---: | ---: |
 | 1001 | 786.7 kW | 1.069 |
@@ -53,7 +52,17 @@ Peak ripple below 1.08 is a scoring goal. The seed 1002 result misses it slightl
 
 ## Browser performance
 
-Local Chromium 151 ran the single-worker Release AOT build with seeds 1001–1003. After an empty warmup per seed, commands advanced a half-day with zero, one and two channels refuelled. Both profiles passed the compact versus legacy snapshot comparison on seed 1001.
+On a local Release AOT Pages build based on `69acf87`, Chromium 151 completed all nine sampled three-hour ticks on seeds 1001–1003 in 1.40–5.00 seconds. Cold initialization took 13.0–18.9 seconds after worker readiness. Same-seed reset took 12.2–24.5 seconds and reproduced the core, physics, zone and ripple readings. Compact readings and full snapshots agreed on seed 1001. Starting peak ripple was 1.099–1.113 against the 1.08 scoring goal. Other tests were running during this desktop sample. Phone-width interaction passed in Chromium touch emulation. Physical mobile timing remains unmeasured.
+
+To reproduce the first three-hour sample block and retry check, run this command from `web/candu-playtest` against the local Pages preview.
+
+```sh
+node scripts/benchmark-demo-latency.mjs http://127.0.0.1:4175/CRS/ 1 --three-hour --reference --verify-legacy --measure-reset
+```
+
+### Earlier cycle measurements
+
+The earlier extrapolated-boundary cycle was measured using Chromium 151 and a single-worker Release AOT build with seeds 1001–1003. After an empty warmup per seed, commands advanced a half-day with zero, one and two channels refuelled. Both profiles passed the compact versus legacy snapshot comparison on seed 1001.
 
 | Full-power profile | Completed half-days | Median | Slowest | Ended during refuelling |
 | --- | ---: | ---: | ---: | ---: |

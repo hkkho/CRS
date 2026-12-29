@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Newtonsoft.Json.Linq;
@@ -20,11 +21,19 @@ namespace ReactorSim.Core
         internal Cell Apply(int index, in Cell lattice) => lattice.Plus(_increments[index]);
     }
 
-    // Time-average experiments only. Each state is a whole-supercell homogenization.
+    // Each state is a whole-supercell homogenization.
     internal sealed class DeviceSupercell
     {
         private readonly Cell _inner, _outer, _withdrawn, _empty, _water;
         internal string Identity { get; }
+        private static readonly Lazy<DeviceSupercell> Shipped = new Lazy<DeviceSupercell>(() =>
+        {
+            using var stream = typeof(DeviceSupercell).Assembly.GetManifestResourceStream("ReactorSim.Core.DeviceSupercells")
+                ?? throw new InvalidDataException("Missing embedded device supercells.");
+            using var reader = new StreamReader(stream);
+            return Parse(reader.ReadToEnd().Replace("\r\n", "\n"));
+        });
+        internal static DeviceSupercell Embedded => Shipped.Value;
 
         private DeviceSupercell(string identity, Cell bare, Cell adjusterBare, Cell inner, Cell outer, Cell withdrawn, Cell empty, Cell full)
         {
@@ -85,13 +94,16 @@ namespace ReactorSim.Core
                 Read("adjusterEmpty"), Read("zoneEmpty"), Read("zoneFull"));
         }
 
-        internal DeviceField Map(SpatialStencil stencil, double fill, bool inserted)
+        internal DeviceField Map(SpatialStencil stencil, double fill, bool inserted) =>
+            Map(stencil, Candu6CoreTopologyFactory.Standard, Enumerable.Repeat(fill, 14).ToArray(), inserted);
+
+        internal DeviceField Map(SpatialStencil stencil, CoreLayout layout, IReadOnlyList<double>? zoneFills, bool inserted = true)
         {
             const double pitch = PracticeAdjusters.LatticePitchM, length = PracticeAdjusters.BundleLengthM;
             var field = new Cell[stencil.NodeCount];
             foreach (var node in stencil.Nodes)
             {
-                var pos = Candu6CoreTopologyFactory.GetPosition(node.Node.ChannelId.Value);
+                var pos = layout.GetPosition(node.Node.ChannelId.Value);
                 double x = (pos.Column - 10.5) * pitch, y = (10.5 - pos.DisplayRow) * pitch;
                 double z = (node.Node.Position.Value + 0.5) * length;
                 double Vertical(double bottom, double top) =>
@@ -117,6 +129,7 @@ namespace ReactorSim.Core
                     double area = Area(tube.HorizontalCentreM, tube.AxialCentreM);
                     double bottom = tube.VerticalMinimumM, top = tube.VerticalMaximumM;
                     if (area < 1e-12 || Vertical(bottom, top) < 1e-12) continue;
+                    double fill = zoneFills?[(int)tube.ZoneId] ?? 0;
                     delta = delta.Plus(_empty, area * Vertical(bottom, top))
                         .Plus(_water, area * Vertical(bottom, bottom + fill * (top - bottom)));
                 }

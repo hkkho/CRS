@@ -10,7 +10,10 @@
 
   <ItemGroup>
     <EmbeddedResource Include="../../data/profiles/bundle37-cycle.json" LogicalName="ReactorSim.Core.Bundle37Cycle" />
+    <EmbeddedResource Include="../../data/profiles/bundle37.json" LogicalName="ReactorSim.Core.Bundle37Profile" />
     <EmbeddedResource Include="../../data/comparisons/bundle37.json" LogicalName="ReactorSim.Core.Bundle37" />
+    <EmbeddedResource Include="../../data/comparisons/device-supercell.json" LogicalName="ReactorSim.Core.DeviceSupercells" />
+    <EmbeddedResource Include="../../data/comparisons/rouben-channel-half-mw.txt" LogicalName="ReactorSim.Core.RoubenChannelPowers" />
     <EmbeddedResource Include="EmbeddedData\candu6-two-group-diffusion-pack-v1.json"
                       LogicalName="ReactorSim.Core.Data.candu6-two-group-diffusion-pack-v1.json" />
     <EmbeddedResource Include="EmbeddedData\candu6-two-group-iqs-pack-v1.json"

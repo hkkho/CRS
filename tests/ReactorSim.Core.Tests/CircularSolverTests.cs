@@ -68,7 +68,7 @@ public sealed class CircularSolverTests
         Assert.Equal(0, fit.LossPerM);
         Assert.InRange(fit.BundlesPerDay, 14.99998, 15.00002);
         Assert.InRange(fit.ChannelRmsFraction, 0, .005);
-        Assert.InRange(fit.Reactivity, .005, .015);
+        Assert.InRange(fit.Reactivity, .001, .004);
         var replay = Require(model.TrySolvePracticeTimeAverage(target.ThermalPowerWatts, fit.Exposure,
             maximumPasses: 64, devices: devices, circular: boundary));
         Assert.Equal(fit.Reactivity, replay.Reactivity);
@@ -106,6 +106,11 @@ public sealed class CircularSolverTests
             absorption += b.FastCapture + b.ThermalCapture + b.FastEscape + b.ThermalEscape;
         }
         Assert.InRange(Math.Abs(production / absorption - raw.EffectiveK), 0, 1e-5);
+        var op = Require(SpatialOperator.TryCreate(model.Stencil, raw.Coefficients));
+        Assert.Equal(1.0, op.ComputeNeutronLossRate(raw.Group1Flux.ToArray(), raw.Group2Flux.ToArray()) / absorption, 11);
+        var balance = raw.SpatialSolve.Diagnostics.NeutronBalanceRelative!.Value;
+        Assert.Equal(Math.Abs(1 - absorption / (production / raw.EffectiveK)), balance, 11);
+        Assert.InRange(balance, 0, 1e-5);
         Assert.False(model.TrySolvePracticeTimeAverage(PracticeBurnupCalibration.NominalPowerWatts,
             cycle, devices: devices, frozen: raw).IsValid);
     }

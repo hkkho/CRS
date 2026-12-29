@@ -25,9 +25,17 @@ namespace ReactorSim.Core
         private const double Down = RadialReflector.S12, Up = RadialReflector.S21;
 
         internal CircularModerator(double radius, int subdivisions = 2)
+            : this(radius, subdivisions, BundleLibrary.FreshReferenceFuel) { }
+
+        private CircularModerator(double radius, int subdivisions, BundleLibrary.Cell fuel)
+            : this(radius, subdivisions, fuel.D1, fuel.D2) { }
+
+        internal CircularModerator(double radius, int subdivisions, double fuelD1, double fuelD2)
         {
             if (!(radius > 0 && radius <= 6)) throw new ArgumentOutOfRangeException(nameof(radius));
             if (subdivisions < 1 || subdivisions > 8) throw new ArgumentOutOfRangeException(nameof(subdivisions));
+            if (!ContractValidation.IsFinite(fuelD1) || fuelD1 <= 0) throw new ArgumentOutOfRangeException(nameof(fuelD1));
+            if (!ContractValidation.IsFinite(fuelD2) || fuelD2 <= 0) throw new ArgumentOutOfRangeException(nameof(fuelD2));
             double h = Pitch / subdivisions;
             int mid = (int)Math.Ceiling(radius / h) + 1;
             int width = 2 * mid;
@@ -85,8 +93,8 @@ namespace ReactorSim.Core
                     {
                         // Nominal fuel diffusion coefficients and a half pitch of fuel
                         // keep the response linear and independent of exposure.
-                        double fast = length / (Pitch / (2 * 0.015) + h / (2 * D1));
-                        double thermal = length / (Pitch / (2 * 0.0075) + h / (2 * D2));
+                        double fast = length / (Pitch / (2 * fuelD1) + h / (2 * D1));
+                        double thermal = length / (Pitch / (2 * fuelD2) + h / (2 * D2));
                         links.Add((-label - 1, i, fast, thermal));
                         matrix.Add(2 * i, 2 * i, fast);
                         matrix.Add(2 * i + 1, 2 * i + 1, thermal);

@@ -38,6 +38,46 @@ public sealed class DeviceMeshTests
     }
 
     [Fact]
+    public void SplitVacuumFacesUseSubcellAreaAndDistance()
+    {
+        var model = Model(new()
+        {
+            ["practice.refine_devices"] = 1,
+            ["increments.device1.first"] = 1,
+            ["increments.device1.last"] = 1,
+            ["increments.device1.row0"] = 256,
+            ["increments.device1.fast"] = 0,
+            ["increments.device1.thermal"] = .001,
+            ["increments.device1.scatter"] = 0
+        });
+        var mesh = model.Mesh!;
+        var parent = model.TryPrepareSolve(SyntheticGameCoreState.CreatePractice().EnumerateBundles()).Value.BaseCoefficients;
+        var fine = mesh.Bind(parent, null).Value;
+        var circle = model.DataPack.RadialBoundary!;
+        var coarse = model.Stencil.Nodes[0].Node;
+        Assert.Equal(4, mesh.Count(0));
+        Assert.True(parent.TryGetBoundary(new SpatialBoundaryKey(coarse, TopologyFace.EndA), out var axial));
+        for (int q = 0; q < 4; q++)
+        {
+            var child = fine.Nodes[mesh.Start(0) + q].Node;
+            Assert.True(fine.TryGetBoundary(new SpatialBoundaryKey(child, TopologyFace.EndA), out var childAxial));
+            Assert.Equal(axial.Group1 / 4, childAxial.Group1);
+            Assert.Equal(axial.Group2 / 4, childAxial.Group2);
+            if (q >= 2) continue;
+
+            Assert.True(fine.TryGetBoundary(new SpatialBoundaryKey(child, TopologyFace.North), out var radial));
+            var channel = model.Topology.GetChannel(coarse.ChannelId);
+            double x = (channel.CoordinateX - 10.5 + (q == 0 ? -.25 : .25)) * circle.PitchM;
+            double y = (channel.CoordinateY - 10.5 + .25) * circle.PitchM;
+            double radius = circle.ExtrapolatedRadiusM;
+            double distance = Math.Sqrt(radius * radius - x * x) - y;
+            var interior = model.DataPack.TransverseConductance;
+            Assert.Equal(interior.Group1M2 * circle.PitchM / (2 * distance), radial.Group1, 14);
+            Assert.Equal(interior.Group2M2 * circle.PitchM / (2 * distance), radial.Group2, 14);
+        }
+    }
+
+    [Fact]
     public void RetainedFineFluxConvergesFasterAndDoesNotDependOnOtherTrials()
     {
         var model = Model(new() { ["practice.refine_devices"] = 1 });

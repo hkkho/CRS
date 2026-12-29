@@ -19,6 +19,8 @@ namespace ReactorSim.Core
             }
             internal double this[int output, int zone] => _values[output, zone];
             internal string Provenance { get; }
+            internal double[][] Rows() => Enumerable.Range(0, _values.GetLength(0))
+                .Select(i => Enumerable.Range(0, _values.GetLength(1)).Select(j => _values[i, j]).ToArray()).ToArray();
         }
 
         internal MeasuredResponse? CustomResponse { get; private set; }
@@ -37,6 +39,8 @@ namespace ReactorSim.Core
             {
                 if (key != null && _lastResponse is { } hit && hit.Key == key && hit.Watts == watts &&
                     hit.Mapping.MappingDigestHex == MappingDigestHex) return hit.Mapping;
+                if (cycle?.MeasuredZoneResponse(MappingDigestHex, watts) is { } shipped)
+                    return WithResponse(shipped);
 
                 var inventory = cycle?.Snapshot(1001) ?? SyntheticGameCoreState.CreateAgedPractice(1001, layout: pack.Layout);
                 var solver = Require(EquilibriumCoreSolver.TryCreate(model, inventory.EnumerateBundles(), watts));
@@ -69,15 +73,18 @@ namespace ReactorSim.Core
                     }
                     response[count, column] = (upper.ControllerReactivity - lower.ControllerReactivity) / (2 * step);
                 }
-                var result = new PracticeLiquidZoneRrsMapping(_nodes, _nodeIndicesByZone, MappingDigest, MappingIdentity)
-                {
-                    CustomResponse = new MeasuredResponse(response, FormattableString.Invariant(
-                        $"custom-zone-v1; {pack.Descriptor.DataPackVersion}; seed 1001; {watts:R} W; frozen equilibrium xenon; centered 0.5 +/- {step:R}"))
-                };
+                var result = WithResponse(new MeasuredResponse(response, FormattableString.Invariant(
+                    $"custom-zone-v1; {pack.Descriptor.DataPackVersion}; seed 1001; {watts:R} W; frozen equilibrium xenon; centered 0.5 +/- {step:R}")));
                 if (key != null) _lastResponse = (key, watts, result);
                 return result;
             }
         }
+
+        private PracticeLiquidZoneRrsMapping WithResponse(MeasuredResponse response) =>
+            new PracticeLiquidZoneRrsMapping(_nodes, _nodeIndicesByZone, MappingDigest, MappingIdentity, _transport)
+            {
+                CustomResponse = response
+            };
 
         private static T Require<T>(ContractValidationResult<T> result)
         {

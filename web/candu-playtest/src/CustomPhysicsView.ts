@@ -180,6 +180,8 @@ export class CustomPhysicsView {
       this.showStatus("Loaded 37-element reference with local feedback at full power.");
     });
     bundle.append(branch, note, example);
+    this.addRow(bundle, "practice.device_supercells", "Transport devices (0 or 1)", 0, "geometry", 0, 1, "1");
+    this.addRow(bundle, "practice.radial_reflector_m", "Heavy-water radial reflector (m)", 0, "geometry", 0, 2);
     this.addRow(bundle, "practice.bundle37_fuel_zero_k", "Fuel at zero power (K)", 960.15, "geometry", 303.15, 2073.15);
     this.addRow(bundle, "practice.bundle37_fuel_double_k", "Fuel at 2× mean power (K)", 960.15, "geometry", 303.15, 2073.15);
     this.addRow(bundle, "practice.bundle37_density_zero", "Moderator at zero power (kg/m³)", 1082.88, "geometry", 758.016, 1191.168);
@@ -189,6 +191,10 @@ export class CustomPhysicsView {
         for (const [key, { input, baseline }] of this.fields) {
           if (key.startsWith("practice.bundle37_") && input !== branch) input.value = String(baseline);
         }
+      }
+      if (branch.value === "0") {
+        this.fields.get("practice.device_supercells")!.input.value = "0";
+        this.fields.get("practice.radial_reflector_m")!.input.value = "0";
       }
       this.updateCount();
     });
@@ -519,10 +525,12 @@ export class CustomPhysicsView {
     let changed = this.increments.layers.filter(l => l.cells.size).length;
     this.form.querySelector<HTMLElement>("#physics-mesh-note")!.hidden =
       this.fields.get("practice.refine_devices")!.input.value !== "1";
-    const reference = this.fields.get("practice.bundle37_branch")!.input.value === "1";
+    const branch = this.fields.get("practice.bundle37_branch")!.input.value;
     for (const [key, { input, baseline }] of this.fields) {
       if (key.startsWith("practice.bundle37_") && key !== "practice.bundle37_branch") {
-        input.disabled = !reference;
+        input.disabled = branch !== "1";
+      } else if (key === "practice.device_supercells" || key === "practice.radial_reflector_m") {
+        input.disabled = branch === "0";
       }
       const edited = !input.validity.valid || Number(input.value) !== baseline;
       input.classList.toggle("physics-edited", edited);

@@ -91,5 +91,42 @@ public sealed class CircularRadialBoundaryTests
         Assert.Equal(0, c.Group2);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ReflectorBindingPreservesReflectiveFaces(bool axial)
+    {
+        var pack = Require(FullCoreDiffusionDataPack.TryLoadPracticeOverrides(new Dictionary<string, double>
+        {
+            ["practice.bundle37_branch"] = 1
+        }));
+        var topology = Candu6CoreTopologyFactory.Create();
+        var face = topology.Channels.SelectMany(c => c.BoundaryFaces)
+            .GroupBy(b => new NodeKey(b.ChannelId, b.Position)).Where(g => g.Count() == 1)
+            .Select(g => g.Single()).First(b => axial ? b.Face == TopologyFace.EndA :
+                b.Face is not TopologyFace.EndA and not TopologyFace.EndB);
+        var node = new NodeKey(face.ChannelId, face.Position);
+        var reflected = Require(Candu6CoreTopologyFactory.TryCreate(new[] { new ReflectiveFaceOverride(node, face.Face) }));
+        var model = Require(FullCoreDiffusionModel.TryCreate(pack, reflected, Require(SpatialStencil.TryCreate(reflected))));
+        var original = Require(model.TryPrepareSolve(SyntheticGameCoreState.CreatePractice().EnumerateBundles())).BaseCoefficients;
+        var factors = Enumerable.Repeat((1.0, 1.0), original.NodeCount).ToArray();
+        var circular = new CircularBoundary(new CircularModerator(3.795), new AxialEndReflector(.22, .22));
+        var bound = Require(axial ? original.WithDiffusionFactors(factors, circular: circular) :
+            original.WithDiffusionFactors(factors, new RadialReflector(.68), PracticeAdjusters.LatticePitchM));
+        Assert.True(bound.TryGetBoundary(new SpatialBoundaryKey(node, face.Face), out var conductance));
+        Assert.Equal(0, conductance.Group1);
+        Assert.Equal(0, conductance.Group2);
+        int index = reflected.GetFlatIndex(node);
+        Assert.Equal(original.Nodes[index].DownscatterGroup1To2PerM, bound.Nodes[index].DownscatterGroup1To2PerM);
+        Assert.Equal(original.Nodes[index].UpscatterGroup2To1PerM, bound.Nodes[index].UpscatterGroup2To1PerM);
+
+        if (!axial)
+        {
+            var incompatible = original.WithDiffusionFactors(factors, circular: circular);
+            Assert.False(incompatible.IsValid);
+            Assert.Equal("SpatialCoefficients.Circular.ReflectiveRadialFace", incompatible.FirstDiagnostic.Code);
+        }
+    }
+
     private static T Require<T>(ContractValidationResult<T> result) => result.IsValid ? result.Value : throw new InvalidOperationException(result.FirstDiagnostic.ToString());
 }
