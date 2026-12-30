@@ -1,7 +1,7 @@
 """Run python -m unittest discover -s tools/DeviceSupercell."""
 import io
 import json
-from increments import ROOT, write_increments
+from increments import ROOT, interpolation_errors, write_increments
 import math
 from pathlib import Path
 import unittest
@@ -49,6 +49,20 @@ class DeviceTests(unittest.TestCase):
     def test_e6mlib_depletion_pair(self):
         self.assert_pair('device-e6-fresh.json', 'device-depleted.json', 'e6mlibSha256', 0.0002)
 
+    def test_late_e6mlib_depletion_pair(self):
+        self.assert_pair('device-depleted.json', 'device-e6-7200.json', 'e6mlibSha256', 0.0002, (3600, 7200))
+        self.assert_pair('device-e6-7200.json', 'device-e6-12000.json', 'e6mlibSha256', 0.0002, (7200, 12000))
+        self.assert_pair('device-depleted.json', 'device-e6-5400.json', 'e6mlibSha256', 0.0002, (3600, 5400))
+
+    def test_held_out_device_increments(self):
+        points = [json.loads((ROOT / name).read_bytes()) for name in
+                  ('device-depleted.json', 'device-e6-5400.json', 'device-e6-7200.json')]
+        errors = interpolation_errors(*points)
+        self.assertAlmostEqual(errors['innerSteel']['absorptionThermalPerM'], -6.17e-5, places=9)
+        self.assertAlmostEqual(errors['zoneWater']['absorptionFastPerM'], 4.67635e-5, places=9)
+        with self.assertRaises(ValueError):
+            interpolation_errors(points[0], points[2], points[1])
+
     def test_endpoint_inventory_requires_unique_original_checkpoint(self):
         from history import checkpoint_driver
         original = 'BFILE := BURNUP ;'
@@ -76,6 +90,9 @@ class DeviceTests(unittest.TestCase):
         self.assertEqual(result.count('FRESH := LIBR ;'), 1)
         self.assertIn('FRESH := LIBR ;', result.rsplit('  ELSE', 1)[1])
         self.assertLess(result.index('IF LEVEL 23 = THEN'), result.index(':= EVO:'))
+        late = checkpoint_flux(source, 7200)
+        self.assertIn('WHILE LEVEL 27 < DO', late)
+        self.assertIn('IF LEVEL 26 = THEN\n    EVALUATE FSTP := 7200.0 POW / ;', late)
         for bad in [source * 2, source.replace('LEVEL 1 >', 'LEVEL 2 >'),
                     source.replace('    CFLUX := FLU: SYST', '    CFLUX := FLU: OTHER'),
                     source.replace('WHILE LEVEL Nburn', 'WHILE LEVEL 42')]:
@@ -85,12 +102,12 @@ class DeviceTests(unittest.TestCase):
     def test_iaea69_depletion_pair(self):
         self.assert_pair('device-iaea-fresh.json', 'device-iaea-depleted.json', 'iaea69Sha256', 1e-5)
 
-    def assert_pair(self, first, last, digest, cutoff):
+    def assert_pair(self, first, last, digest, cutoff, burnups=(0, 3600)):
         fresh, depleted = [json.loads((ROOT / name).read_bytes()) for name in (first, last)]
         reference = json.loads((ROOT / 'independent-lattice.json').read_bytes())
         self.assertEqual(fresh[digest], reference[digest])
-        self.assertEqual(fresh['burnupMWdPerT'], 0)
-        self.assertAlmostEqual(depleted['burnupMWdPerT'], 3600, delta=0.01)
+        self.assertAlmostEqual(fresh['burnupMWdPerT'], burnups[0], delta=0.01)
+        self.assertAlmostEqual(depleted['burnupMWdPerT'], burnups[1], delta=0.01)
         self.assertNotEqual(fresh['inventorySha256'], depleted['inventorySha256'])
         for name in ('tracking', digest, 'powerMWPerT'):
             self.assertEqual(fresh[name], depleted[name])

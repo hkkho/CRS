@@ -9,7 +9,8 @@ namespace ReactorSim.Core
 {
     internal sealed class DeviceField
     {
-        private readonly Cell[] _increments;
+        private readonly Cell[]? _increments;
+        private readonly (double Burnup, DeviceField Field)[]? _series;
         internal bool ReplacesAdjusters { get; }
 
         internal DeviceField(Cell[] increments, bool replacesAdjusters)
@@ -18,14 +19,56 @@ namespace ReactorSim.Core
             ReplacesAdjusters = replacesAdjusters;
         }
 
-        internal Cell Apply(int index, in Cell lattice) => lattice.Plus(_increments[index]);
+        internal DeviceField((double Burnup, DeviceField Field)[] series)
+        {
+            _series = series;
+            ReplacesAdjusters = true;
+        }
+
+        internal Cell Apply(int index, in Cell lattice, double burnup = 0, double? endBurnup = null)
+        {
+            var series = _series;
+            if (series == null) return lattice.Plus(_increments![index]);
+            if (!endBurnup.HasValue || endBurnup.Value <= burnup) return lattice.Plus(At(burnup));
+            double end = endBurnup.Value;
+
+            // Integrate the piecewise-linear increment, splitting at every knot.
+            double left = burnup;
+            Cell leftValue = At(left), mean = default;
+            foreach (var knot in series)
+            {
+                if (knot.Burnup <= left || knot.Burnup >= end) continue;
+                Cell rightValue = knot.Field._increments![index];
+                mean = mean.Plus(Cell.Mix(leftValue, rightValue, .5), (knot.Burnup - left) / (end - burnup));
+                left = knot.Burnup;
+                leftValue = rightValue;
+            }
+            return lattice.Plus(mean.Plus(Cell.Mix(leftValue, At(end), .5), (end - left) / (end - burnup)));
+
+            Cell At(double at)
+            {
+                var first = series[0];
+                if (at <= first.Burnup) return first.Field._increments![index];
+                for (int i = 1; i < series.Length; i++)
+                {
+                    var next = series[i];
+                    if (at <= next.Burnup)
+                        return Cell.Mix(first.Field._increments![index], next.Field._increments![index],
+                            (at - first.Burnup) / (next.Burnup - first.Burnup));
+                    first = next;
+                }
+                return first.Field._increments![index];
+            }
+        }
     }
 
     // Each state is a whole-supercell homogenization.
     internal sealed class DeviceSupercell
     {
         private readonly Cell _inner, _outer, _withdrawn, _empty, _water;
+        private readonly (double Burnup, DeviceSupercell Sample)[]? _series;
         internal string Identity { get; }
+        internal bool UsesBurnupSeries => _series != null;
         private static readonly Lazy<DeviceSupercell> Shipped = new Lazy<DeviceSupercell>(() =>
         {
             using var stream = typeof(DeviceSupercell).Assembly.GetManifestResourceStream("ReactorSim.Core.DeviceSupercells")
@@ -34,6 +77,33 @@ namespace ReactorSim.Core
             return Parse(reader.ReadToEnd().Replace("\r\n", "\n"));
         });
         internal static DeviceSupercell Embedded => Shipped.Value;
+
+        private DeviceSupercell((double Burnup, DeviceSupercell Sample)[] series)
+        {
+            _series = series;
+            Identity = "device-burnup-v1-" + BitConverter.ToString(FullCoreDiffusionDataPack.BundleDigest(
+                string.Join("\n", series.Select(point => point.Sample.Identity)))).Replace("-", "");
+        }
+
+        internal static DeviceSupercell ParseBurnupSeries(params string[] inputs)
+        {
+            var series = new (double Burnup, DeviceSupercell Sample)[inputs.Length];
+            if (series.Length < 2) throw new InvalidDataException("Expected at least two device exposures.");
+            for (int i = 0; i < inputs.Length; i++)
+            {
+                var sample = Parse(inputs[i]);
+                var data = JObject.Parse(inputs[i]);
+                if (data["e6mlibSha256"] == null || data.Value<double>("powerMWPerT") != 31.9713 ||
+                    data.Value<string>("revision") != "d918abcd1d258e9841f1cb10d3d190d98325a762" ||
+                    data.Value<string>("tracking") != "EVALUATE NbAngles Density := 8 10.000 ;")
+                    throw new InvalidDataException("Expected matched E6MLIB device exposures.");
+                double burnup = data.Value<double>("burnupMWdPerT") * 8.64e7;
+                if (i == 0 ? burnup != 0 : burnup <= series[i - 1].Burnup)
+                    throw new InvalidDataException("Device exposures must start at zero and increase.");
+                series[i] = (burnup, sample);
+            }
+            return new DeviceSupercell(series);
+        }
 
         private DeviceSupercell(string identity, Cell bare, Cell adjusterBare, Cell inner, Cell outer, Cell withdrawn, Cell empty, Cell full)
         {
@@ -99,6 +169,9 @@ namespace ReactorSim.Core
 
         internal DeviceField Map(SpatialStencil stencil, CoreLayout layout, IReadOnlyList<double>? zoneFills, bool inserted = true)
         {
+            if (_series != null)
+                return new DeviceField(_series.Select(point =>
+                    (point.Burnup, point.Sample.Map(stencil, layout, zoneFills, inserted))).ToArray());
             const double pitch = PracticeAdjusters.LatticePitchM, length = PracticeAdjusters.BundleLengthM;
             var field = new Cell[stencil.NodeCount];
             foreach (var node in stencil.Nodes)

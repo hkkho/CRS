@@ -8,6 +8,9 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from BundleLibrary.generate import E6_HASH, read_procedures, deck
 
+# Final steps on the upstream 32-point schedule. Keep the original earlier knots.
+FINAL_STEP = {3600: 23, 5400: 25, 7200: 26, 12000: 28}
+
 
 def verify_iaea_history(work):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'BundleLibrary'))
@@ -22,7 +25,7 @@ def verify_iaea_history(work):
     print('History matches all 22 shared points. Final MWd/t and Xe-135 per cubic metre', rows[-1][0], rows[-1][15])
 
 
-def checkpoint_flux(text):
+def checkpoint_flux(text, burnup=3600):
     loop = 'WHILE LEVEL Nburn 1 + < DO'
     first = '    CFLUX := FLU: SYST LIBR'
     # The ELSE of IF LEVEL 1 > THEN is the fresh-only branch.
@@ -38,10 +41,11 @@ def checkpoint_flux(text):
     if (branch.count(':= EVO:') != 2 or branch.count('ENDIF ;') != 1
             or 'CFLUX := FLU: CFLUX SYST LIBR' not in branch):
         raise ValueError('Unexpected CFC-CELL depletion conditional')
-    return text.replace(loop, """SEQ_BINARY FRESH :: FILE './FRESH' ;
-WHILE LEVEL 24 < DO
-  IF LEVEL 23 = THEN
-    EVALUATE FSTP := 3600.0 POW / ;
+    final_step = FINAL_STEP[burnup]
+    return text.replace(loop, f"""SEQ_BINARY FRESH :: FILE './FRESH' ;
+WHILE LEVEL {final_step + 1} < DO
+  IF LEVEL {final_step} = THEN
+    EVALUATE FSTP := {burnup:.1f} POW / ;
   ENDIF ;""").replace(first, '    FRESH := LIBR ;\n' + first)
 
 
@@ -52,7 +56,7 @@ def checkpoint_driver(driver):
     return driver.replace(original, 'BFILE := LIBR ;')
 
 
-def checkpoint(base, iaea=False):
+def checkpoint(base, iaea=False, burnup=3600):
     library, digest = 'E6MLIB', E6_HASH
     if iaea:
         from IndependentLattice.generate_iaea import IAEA_HASH, adapt
@@ -66,7 +70,7 @@ def checkpoint(base, iaea=False):
         if iaea and name == 'LIBRY.c2m':
             text = adapt(text)
         if name == 'FLUX.c2m':
-            text = checkpoint_flux(text)
+            text = checkpoint_flux(text, burnup)
         (work / name).write_text(text, encoding='latin1')
     driver = checkpoint_driver(deck(1, 32))
     (work / 'history.x2m').write_text(driver)
@@ -84,5 +88,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('base', type=Path)
     parser.add_argument('--iaea', action='store_true')
+    parser.add_argument('--burnup', type=int, choices=FINAL_STEP, default=3600, help='History endpoint in MWd/tHM')
     args = parser.parse_args()
-    checkpoint(args.base.resolve(), args.iaea)
+    if args.iaea and args.burnup != 3600:
+        parser.error('The IAEA69 reference history verifies the 3600 MWd/tHM endpoint')
+    checkpoint(args.base.resolve(), args.iaea, args.burnup)

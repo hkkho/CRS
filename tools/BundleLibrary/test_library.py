@@ -33,6 +33,34 @@ class BundleLibraryTests(unittest.TestCase):
                     self.assertAlmostEqual(row[1], kinf, delta=1e-5)
                     self.assertAlmostEqual(1, k, delta=1e-5)
 
+    def test_burnup_poison_audit_keeps_capture_and_removal_diagnostics_distinct(self):
+        path = Path(__file__).resolve().parents[2] / 'data/comparisons/bundle37-poison-audit.json'
+        audit = json.loads(path.read_bytes())
+        self.assertEqual(audit['e6mlibSha256'], self.data['e6mlibSha256'])
+        rows = audit['rows']
+        self.assertEqual(len(rows), 32)
+        self.assertIsNone(rows[0]['removalDifferenceM2'])
+        early, reference, late = rows[1], rows[21], rows[26]
+        self.assertAlmostEqual(reference['b1ThermalToFast'], 1.90995, places=5)
+        self.assertGreater(reference['zeroBucklingThermalToFast'], reference['b1ThermalToFast'])
+        self.assertGreater(early['xeCaptureM2'][1], late['xeCaptureM2'][1])
+        self.assertGreater(late['xeCaptureM2'][1], late['removalDifferenceM2'][1])
+        self.assertGreater(late['xenonDirectYield'], early['xenonDirectYield'])
+        self.assertGreater(late['heatingMeVPerFission'], early['heatingMeVPerFission'])
+
+    def test_coolant_audit_retains_joint_response_and_independent_reference(self):
+        path = Path(__file__).resolve().parents[2] / 'data/comparisons/bundle37-coolant-audit.json'
+        audit = json.loads(path.read_bytes())
+        self.assertEqual(audit['e6mlibSha256'], self.data['e6mlibSha256'])
+        self.assertEqual(len(audit['branches']), 7)
+        rows = audit['diagnostics']
+        self.assertEqual(len(rows), 32)
+        self.assertAlmostEqual(rows[25]['outletMinusInletMk'], 2.7567213, places=6)
+        self.assertLess(rows[0]['fuelAtNominalCoolantMk'], 0)
+        self.assertGreater(rows[25]['fuelAtNominalCoolantMk'], 0)
+        self.assertGreater(rows[25]['jointMinusAdditiveMk'], 0)
+        self.assertLess(max(abs(row['nominalCoolantInterpolationErrorMk']) for row in rows), 0.01)
+
     def test_refined_cycle_grid_and_integral(self):
         from export import BRANCHES, CYCLE_GRID
         path = Path(__file__).resolve().parents[2] / 'data/comparisons/depletion-study.json'

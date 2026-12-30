@@ -105,6 +105,29 @@ def parse(text, *, energy_bounds=(1e7, 0.625, 1.99999995e-4)):
 CYCLE_GRID = {1, 2, 3, 10, 11, 19, 20, 21, 22, 23, 24, 25}
 
 
+def matched_results(data, root, cases, steps):
+    """Read a pinned reference history and selected perturbations at its exposure knots."""
+    original = read_procedures(data / 'CFC-CELL_proc')
+    results = {}
+    for case in (1, *cases):
+        work = root / str(case)
+        if (hashlib.sha256((work / 'E6MLIB').read_bytes()).hexdigest() != E6_HASH
+                or (work / 'cell.x2m').read_text() != deck(case, steps)
+                or 'normal end of execution for dragon' not in (work / 'log').read_text(errors='replace')
+                or any((work / name).read_text(encoding='latin1') != expected
+                       for name, expected in procedures(original, case))):
+            raise ValueError(f'Unexpected DRAGON inputs or termination in case {case}')
+        if case != 1 and any((work / name).read_bytes() != (root / '1' / name).read_bytes()
+                             for name in ('BFILE', 'EFILE')):
+            raise ValueError(f'Case {case} must use the reference history')
+        path = work / 'RESULT'
+        rows = list(parse(path.read_text(encoding='ascii')))
+        if len(rows) != steps or (case != 1 and [row[0] for row in rows] != [row[0] for row in results[1][1]]):
+            raise ValueError(f'Case {case} has unexpected exposure knots')
+        results[case] = (path, rows)
+    return results
+
+
 def export(root, original, cycle_grid=False):
     cases = {}
     for index, (name, coordinates) in enumerate(BRANCHES, 1):

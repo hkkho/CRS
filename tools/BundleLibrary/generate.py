@@ -11,6 +11,16 @@ E6_HASH = 'efe9d674bb051b07249fb60a07fb301ad0b64395da1c84db8d416246f7471a38'
 PROCEDURES_HASH = 'd87a3aeeaf3bd8373a9b9890f6018b7640dbaef5fe27567eb15a7300e883f6ad'
 HISTORIES = (1, 19, 20, 21)
 CREEP = {28: 3.3, 29: 5.1}
+# Matched perturbations for the offline coolant study. Keep them out of the
+# default library export. Coordinates use K and g/cm³, as in CFC-CELL.
+COOLANT_STUDY = {
+    31: ('coldDense', 960.15, 539.15, 0.845),
+    32: ('coldLight', 960.15, 539.15, 0.740),
+    33: ('warmDense', 960.15, 583.15, 0.845),
+    34: ('warmLight', 960.15, 583.15, 0.740),
+    35: ('hotFuelNominalCoolant', 1320.0, 562.15, 0.8064),
+    36: ('hotFuelWarmLight', 1320.0, 583.15, 0.740),
+}
 EXTRA = {
     22: ('TFuelP', 'TFuelD', 'DModeP', 'DModeD'),
     23: ('TFuelP', 'TFuelD', 'DModeP', 'DModeU'),
@@ -20,6 +30,8 @@ EXTRA = {
     27: ('GadP', '1.0E-6'),
     30: ('TFuelP', '1100.0', 'DModeP', '1.060'),
 }
+for case, (_, fuel, temperature, density) in COOLANT_STUDY.items():
+    EXTRA[case] = ('TFuelP', f'{fuel:.2f}', 'TCoolP', f'{temperature:.2f}', 'DCoolP', f'{density:.5f}')
 
 
 def deck(case, steps):
@@ -122,7 +134,7 @@ if __name__ == '__main__':
         parser.add_argument(name, type=Path)
     parser.add_argument('--steps', type=int, default=14)
     parser.add_argument('--workers', type=int, default=10)
-    parser.add_argument('--cases', type=int, nargs='+', choices=range(1, 31), default=list(range(1, 31)))
+    parser.add_argument('--cases', type=int, nargs='+', choices=range(1, 37), default=list(range(1, 31)))
     args = parser.parse_args()
     if not 3 <= args.steps <= 99 or args.workers < 1:
         parser.error('Choose 3 to 99 depletion points and at least one worker')

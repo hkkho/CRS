@@ -1544,7 +1544,8 @@ namespace ReactorSim.Core
         private ContractValidationResult<SpatialCoefficientSet> BuildCoefficientSet(
             BundleInventory inventory, BurnupCoefficientValues[]? averagedValues = null,
             FullCoreDiffusionSolveResult? previous = null, BundleLibrary.Cell[][][]? cycle = null,
-            DeviceField? deviceField = null, CircularBoundary? circular = null, IReadOnlyList<double>? zoneFills = null)
+            DeviceField? deviceField = null, CircularBoundary? circular = null, IReadOnlyList<double>? zoneFills = null,
+            (double Start, double End)[]? deviceExposure = null)
         {
 #if RUNTIME_PROFILE
             using var profileScope = ReactorSim.Core.RuntimeProfile.Measure("base-coefficients");
@@ -1616,7 +1617,11 @@ namespace ReactorSim.Core
                     var average = cycle?[node.FlatIndex];
                     var b = lookup.Value;
                     var c = library.Lookup(b.BracketLowerIndex, b.BracketUpperIndex, b.InterpolationFraction, relativePower, average);
-                    if (deviceField != null) c = deviceField.Apply(node.FlatIndex, c);
+                    if (deviceField != null)
+                    {
+                        var interval = deviceExposure?[node.FlatIndex];
+                        c = deviceField.Apply(node.FlatIndex, c, interval?.Start ?? burnup, interval?.End);
+                    }
                     // The geometry pack uses 15 and 7.5 mm as its two reference diffusion coefficients.
                     diffusion![node.FlatIndex] = (c.D1 / .015, c.D2 / .0075);
                     nodeCoefficients.Add(new SpatialNodeCoefficients(node.Node, _dataPack.NodeVolumeM3,

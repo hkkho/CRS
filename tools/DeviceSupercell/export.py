@@ -84,7 +84,8 @@ def export(work, matched=False, iaea=False):
         if len(timestamps) != 1 or len(inventories) != 1:
             raise ValueError('Device states must share a depletion checkpoint')
         time, burnup, _ = timestamps.pop()
-        if min(abs(burnup), abs(burnup - 3600)) > 0.1:
+        endpoints = (0, 3600) if iaea else (0, 3600, 5400, 7200, 12000)
+        if min(abs(burnup - endpoint) for endpoint in endpoints) > 0.1:
             raise ValueError('Unexpected history endpoint')
         return dict(source=f'DRAGON 5.1.0 CFC-CELL {library} + RegtestLZC_mccg geometry',
                     revision='d918abcd1d258e9841f1cb10d3d190d98325a762',
