@@ -211,7 +211,7 @@ namespace ReactorSim.Game
                     lastPoisonError = error;
                     if (error <= poisonTolerance && Math.Abs(acceptedRrs.State.CompensatedNetReactivity) <=
                         PracticeLiquidZoneRrsIdentity.CriticalityTolerance)
-                    { settled = true; break; }
+                    { settledXenon = next; settled = true; break; }
                 }
                 if (!settled) throw new InvalidOperationException("Startup xenon/RRS equilibrium did not settle: relative Xe error=" +
                     lastPoisonError + ", net reactivity=" + acceptedRrs.State.CompensatedNetReactivity + ".");
