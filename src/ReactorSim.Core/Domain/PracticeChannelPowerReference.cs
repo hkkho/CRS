@@ -169,6 +169,7 @@ namespace ReactorSim.Core
             var cycle = library == null ? null : new BundleLibrary.Cell[_stencil.NodeCount][][];
             var referenceXe = new double[_stencil.NodeCount];
             var values = new BurnupCoefficientValues[_stencil.NodeCount];
+            var deviceExposure = activeDevices?.UsesBurnupSeries == true ? new (double Start, double End)[_stencil.NodeCount] : null;
             var intervals = new Dictionary<(double, double), int>();
             foreach (var node in _stencil.Nodes)
             {
@@ -179,6 +180,7 @@ namespace ReactorSim.Core
                 if (reverse) k = 11 - k;
                 double lo = (exposure?.Start[n] ?? AgedCoreSnapshotGenerator.BundleBurnupMwDayPerKg(k, 0)) * 8.64e10;
                 double hi = (exposure?.End[n] ?? AgedCoreSnapshotGenerator.BundleBurnupMwDayPerKg(k, 1)) * 8.64e10;
+                if (deviceExposure != null) deviceExposure[n] = (lo, hi);
                 if (intervals.TryGetValue((lo, hi), out int prior))
                 {
                     values[n] = values[prior];
@@ -193,7 +195,7 @@ namespace ReactorSim.Core
             }
             var inventory = BundleInventory.TryCreate(_topology, state.EnumerateBundles());
             if (!inventory.IsValid) return InvalidSolve(inventory.FirstDiagnostic.Code, inventory.FirstDiagnostic.Path, inventory.FirstDiagnostic.Message);
-            var coefficients = BuildCoefficientSet(inventory.Value, values, frozen, cycle, deviceField, circular);
+            var coefficients = BuildCoefficientSet(inventory.Value, values, frozen, cycle, deviceField, circular, deviceExposure: deviceExposure);
             if (!coefficients.IsValid) return InvalidSolve(coefficients.FirstDiagnostic.Code, coefficients.FirstDiagnostic.Path, coefficients.FirstDiagnostic.Message);
             // Supercell liquid water is already in the group constants. The static
             // overlay then contains only the live-minus-tabulated xenon correction.
@@ -243,7 +245,7 @@ namespace ReactorSim.Core
                 if (!combined.IsValid) return InvalidSolve(combined.FirstDiagnostic.Code, combined.FirstDiagnostic.Path, combined.FirstDiagnostic.Message);
                 if (_dataPack.PracticePhysics.Local.HasFeedback)
                 {
-                    coefficients = BuildCoefficientSet(inventory.Value, values, solved.Value, cycle, deviceField, circular);
+                    coefficients = BuildCoefficientSet(inventory.Value, values, solved.Value, cycle, deviceField, circular, deviceExposure: deviceExposure);
                     if (!coefficients.IsValid) return InvalidSolve(coefficients.FirstDiagnostic.Code,
                         coefficients.FirstDiagnostic.Path, coefficients.FirstDiagnostic.Message);
                 }

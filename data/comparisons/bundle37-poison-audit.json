@@ -1,0 +1,590 @@
+{
+  "revision": "d918abcd1d258e9841f1cb10d3d190d98325a762",
+  "e6mlibSha256": "efe9d674bb051b07249fb60a07fb301ad0b64395da1c84db8d416246f7471a38",
+  "proceduresSha256": "d87a3aeeaf3bd8373a9b9890f6018b7640dbaef5fe27567eb15a7300e883f6ad",
+  "powerMWPerT": 31.9713,
+  "energyBoundsEv": [
+    10000000.0,
+    0.625,
+    0.0002
+  ],
+  "resultSha256": {
+    "reference": "588e11e060ee2a39d5181db84ec4acc754bae478f0ced99e826bea4b4c08e01f",
+    "withoutXe135": "17fc8c1fcc08585bc71d7b67c85f5a965725afd99cb1c560cd6336385c2a6dc0"
+  },
+  "rows": [
+    {
+      "burnupMWdPerT": 0.0,
+      "b1ThermalToFast": 2.061191772171634,
+      "zeroBucklingThermalToFast": 2.2294911057996103,
+      "xe135PerM3": 2.47569191,
+      "xeCaptureM2": [
+        2.28712341e-26,
+        1.30231862e-22
+      ],
+      "removalDifferenceM2": null,
+      "iodineChainYield": 0.06358402589953119,
+      "xenonDirectYield": 0.0008881574020922991,
+      "heatingMeVPerFission": 202.4532185561329,
+      "pu239FissionFraction": 0.0
+    },
+    {
+      "burnupMWdPerT": 31.9713001,
+      "b1ThermalToFast": 2.0784657529796178,
+      "zeroBucklingThermalToFast": 2.202608528625937,
+      "xe135PerM3": 8.87035168e+19,
+      "xeCaptureM2": [
+        2.3013119499999998e-26,
+        1.2870395e-22
+      ],
+      "removalDifferenceM2": [
+        1.9115251132974886e-24,
+        7.860308420197771e-23
+      ],
+      "iodineChainYield": 0.06358381434632174,
+      "xenonDirectYield": 0.0008919707447650392,
+      "heatingMeVPerFission": 202.46272413866473,
+      "pu239FissionFraction": 0.0010263071450558657
+    },
+    {
+      "burnupMWdPerT": 40.1641846,
+      "b1ThermalToFast": 2.0800407163513,
+      "zeroBucklingThermalToFast": 2.2013693823330622,
+      "xe135PerM3": 9.27977417e+19,
+      "xeCaptureM2": [
+        2.30193024e-26,
+        1.2857661200000001e-22
+      ],
+      "removalDifferenceM2": [
+        1.911361168404703e-24,
+        7.853082269610812e-23
+      ],
+      "iodineChainYield": 0.06358357888612572,
+      "xenonDirectYield": 0.0008940848022212168,
+      "heatingMeVPerFission": 202.46768910890722,
+      "pu239FissionFraction": 0.00158153717132359
+    },
+    {
+      "burnupMWdPerT": 50.4565582,
+      "b1ThermalToFast": 2.081424280546578,
+      "zeroBucklingThermalToFast": 2.2004771197236077,
+      "xe135PerM3": 9.52114221e+19,
+      "xeCaptureM2": [
+        2.30256302e-26,
+        1.28534125e-22
+      ],
+      "removalDifferenceM2": [
+        1.900076650582797e-24,
+        7.847725446421894e-23
+      ],
+      "iodineChainYield": 0.06358321008495521,
+      "xenonDirectYield": 0.0008972934779938305,
+      "heatingMeVPerFission": 202.47525577715496,
+      "pu239FissionFraction": 0.0024229174554198265
+    },
+    {
+      "burnupMWdPerT": 63.386425,
+      "b1ThermalToFast": 2.0825643692108966,
+      "zeroBucklingThermalToFast": 2.1996822885850618,
+      "xe135PerM3": 9.64119617e+19,
+      "xeCaptureM2": [
+        2.3030200199999997e-26,
+        1.28500888e-22
+      ],
+      "removalDifferenceM2": [
+        1.9055208167288812e-24,
+        7.844356516232875e-23
+      ],
+      "iodineChainYield": 0.06358264696703035,
+      "xenonDirectYield": 0.0009021105977315111,
+      "heatingMeVPerFission": 202.48655845968077,
+      "pu239FissionFraction": 0.00368494608223763
+    },
+    {
+      "burnupMWdPerT": 79.6296768,
+      "b1ThermalToFast": 2.083339007853122,
+      "zeroBucklingThermalToFast": 2.1986957767010256,
+      "xe135PerM3": 9.6871941e+19,
+      "xeCaptureM2": [
+        2.3033450300000002e-26,
+        1.28465575e-22
+      ],
+      "removalDifferenceM2": [
+        1.902243292523962e-24,
+        7.840613000664281e-23
+      ],
+      "iodineChainYield": 0.0635818049616548,
+      "xenonDirectYield": 0.0009092495157656671,
+      "heatingMeVPerFission": 202.5032653158531,
+      "pu239FissionFraction": 0.005554345991036806
+    },
+    {
+      "burnupMWdPerT": 100.035385,
+      "b1ThermalToFast": 2.0835466999819743,
+      "zeroBucklingThermalToFast": 2.1972107781361427,
+      "xe135PerM3": 9.69975766e+19,
+      "xeCaptureM2": [
+        2.30354034e-26,
+        1.2841773799999998e-22
+      ],
+      "removalDifferenceM2": [
+        1.9082950985912752e-24,
+        7.83180288242567e-23
+      ],
+      "iodineChainYield": 0.06358056959076024,
+      "xenonDirectYield": 0.0009196675943513762,
+      "heatingMeVPerFission": 202.5276531030568,
+      "pu239FissionFraction": 0.00828156527524801
+    },
+    {
+      "burnupMWdPerT": 125.670212,
+      "b1ThermalToFast": 2.0828712499668747,
+      "zeroBucklingThermalToFast": 2.194926082743692,
+      "xe135PerM3": 9.70394251e+19,
+      "xeCaptureM2": [
+        2.30355362e-26,
+        1.2834855e-22
+      ],
+      "removalDifferenceM2": [
+        1.9053183776645945e-24,
+        7.820747074934686e-23
+      ],
+      "iodineChainYield": 0.06357879314335742,
+      "xenonDirectYield": 0.0009345946793160261,
+      "heatingMeVPerFission": 202.56256460424765,
+      "pu239FissionFraction": 0.012188188480895552
+    },
+    {
+      "burnupMWdPerT": 157.87413,
+      "b1ThermalToFast": 2.080899841174871,
+      "zeroBucklingThermalToFast": 2.191522010060076,
+      "xe135PerM3": 9.71140598e+19,
+      "xeCaptureM2": [
+        2.3032517999999998e-26,
+        1.28250912e-22
+      ],
+      "removalDifferenceM2": [
+        1.9045748924712076e-24,
+        7.808598482710762e-23
+      ],
+      "iodineChainYield": 0.06357629544640615,
+      "xenonDirectYield": 0.0009555260524744036,
+      "heatingMeVPerFission": 202.6114504151117,
+      "pu239FissionFraction": 0.017664984808332982
+    },
+    {
+      "burnupMWdPerT": 198.330582,
+      "b1ThermalToFast": 2.077166762629924,
+      "zeroBucklingThermalToFast": 2.1867086348378106,
+      "xe135PerM3": 9.72708303e+19,
+      "xeCaptureM2": [
+        2.3024336199999998e-26,
+        1.28118e-22
+      ],
+      "removalDifferenceM2": [
+        1.9004258463803535e-24,
+        7.790388934350036e-23
+      ],
+      "iodineChainYield": 0.06357287179178099,
+      "xenonDirectYield": 0.0009841595452017042,
+      "heatingMeVPerFission": 202.6783671622557,
+      "pu239FissionFraction": 0.02515529357582085
+    },
+    {
+      "burnupMWdPerT": 249.154282,
+      "b1ThermalToFast": 2.071233606736284,
+      "zeroBucklingThermalToFast": 2.1801777467828845,
+      "xe135PerM3": 9.75373324e+19,
+      "xeCaptureM2": [
+        2.30081589e-26,
+        1.2794293799999997e-22
+      ],
+      "removalDifferenceM2": [
+        1.9076490552144935e-24,
+        7.767480218724386e-23
+      ],
+      "iodineChainYield": 0.06356830861764844,
+      "xenonDirectYield": 0.0010222683108669266,
+      "heatingMeVPerFission": 202.76735430907777,
+      "pu239FissionFraction": 0.03512134159718567
+    },
+    {
+      "burnupMWdPerT": 313.001953,
+      "b1ThermalToFast": 2.0627859377582682,
+      "zeroBucklingThermalToFast": 2.1716641446683953,
+      "xe135PerM3": 9.79322734e+19,
+      "xeCaptureM2": [
+        2.2980259699999998e-26,
+        1.27718838e-22
+      ],
+      "removalDifferenceM2": [
+        1.9077980477170687e-24,
+        7.73660687840351e-23
+      ],
+      "iodineChainYield": 0.06356240391630733,
+      "xenonDirectYield": 0.0010715321936088046,
+      "heatingMeVPerFission": 202.8824057249827,
+      "pu239FissionFraction": 0.04799934630944787
+    },
+    {
+      "burnupMWdPerT": 393.210999,
+      "b1ThermalToFast": 2.051694324275151,
+      "zeroBucklingThermalToFast": 2.1609933497921947,
+      "xe135PerM3": 9.84647155e+19,
+      "xeCaptureM2": [
+        2.29358459e-26,
+        1.2744046200000001e-22
+      ],
+      "removalDifferenceM2": [
+        1.912025023837497e-24,
+        7.697467018061977e-23
+      ],
+      "iodineChainYield": 0.06355498607488728,
+      "xenonDirectYield": 0.0011333880092943144,
+      "heatingMeVPerFission": 203.02687037816838,
+      "pu239FissionFraction": 0.06415883331649223
+    },
+    {
+      "burnupMWdPerT": 493.974335,
+      "b1ThermalToFast": 2.038077691663221,
+      "zeroBucklingThermalToFast": 2.1480723717704207,
+      "xe135PerM3": 9.91348947e+19,
+      "xeCaptureM2": [
+        2.28685089e-26,
+        1.2710431200000002e-22
+      ],
+      "removalDifferenceM2": [
+        1.9099026692263424e-24,
+        7.653508911268209e-23
+      ],
+      "iodineChainYield": 0.06354592048195906,
+      "xenonDirectYield": 0.001208970600763382,
+      "heatingMeVPerFission": 203.2034512929449,
+      "pu239FissionFraction": 0.08388430607229884
+    },
+    {
+      "burnupMWdPerT": 620.55896,
+      "b1ThermalToFast": 2.0222584155918404,
+      "zeroBucklingThermalToFast": 2.1329350611869913,
+      "xe135PerM3": 9.99269695e+19,
+      "xeCaptureM2": [
+        2.27697617e-26,
+        1.2670688799999998e-22
+      ],
+      "removalDifferenceM2": [
+        1.926456901117544e-24,
+        7.601418353871516e-23
+      ],
+      "iodineChainYield": 0.06353510251590848,
+      "xenonDirectYield": 0.0012991732951376294,
+      "heatingMeVPerFission": 203.41426318198802,
+      "pu239FissionFraction": 0.10738606193001758
+    },
+    {
+      "burnupMWdPerT": 779.581909,
+      "b1ThermalToFast": 2.0047138084364766,
+      "zeroBucklingThermalToFast": 2.1157236656310894,
+      "xe135PerM3": 1.00810811e+20,
+      "xeCaptureM2": [
+        2.26290115e-26,
+        1.2625178799999998e-22
+      ],
+      "removalDifferenceM2": [
+        1.941438602265061e-24,
+        7.541656420202961e-23
+      ],
+      "iodineChainYield": 0.0635224431771553,
+      "xenonDirectYield": 0.001404764959546759,
+      "heatingMeVPerFission": 203.66124529314965,
+      "pu239FissionFraction": 0.13482242122540525
+    },
+    {
+      "burnupMWdPerT": 979.355713,
+      "b1ThermalToFast": 1.9860510794146276,
+      "zeroBucklingThermalToFast": 2.0966685162281697,
+      "xe135PerM3": 1.01757741e+20,
+      "xeCaptureM2": [
+        2.24339203e-26,
+        1.25741362e-22
+      ],
+      "removalDifferenceM2": [
+        1.965806218133944e-24,
+        7.473214249164498e-23
+      ],
+      "iodineChainYield": 0.06350786178024863,
+      "xenonDirectYield": 0.0015264524801637163,
+      "heatingMeVPerFission": 203.94620108067937,
+      "pu239FissionFraction": 0.16630300988672
+    },
+    {
+      "burnupMWdPerT": 1230.32312,
+      "b1ThermalToFast": 1.9670267039909828,
+      "zeroBucklingThermalToFast": 2.076113004260459,
+      "xe135PerM3": 1.02721547e+20,
+      "xeCaptureM2": [
+        2.2172172499999998e-26,
+        1.2518214999999999e-22
+      ],
+      "removalDifferenceM2": [
+        2.0162760983446198e-24,
+        7.400375307859744e-23
+      ],
+      "iodineChainYield": 0.0634912903803826,
+      "xenonDirectYield": 0.001664844294877019,
+      "heatingMeVPerFission": 204.27091713015605,
+      "pu239FissionFraction": 0.20186036162982585
+    },
+    {
+      "burnupMWdPerT": 1545.60254,
+      "b1ThermalToFast": 1.9486074497530765,
+      "zeroBucklingThermalToFast": 2.0545932051985014,
+      "xe135PerM3": 1.03637848e+20,
+      "xeCaptureM2": [
+        2.18345383e-26,
+        1.24584975e-22
+      ],
+      "removalDifferenceM2": [
+        2.0637055296738866e-24,
+        7.319625162459073e-23
+      ],
+      "iodineChainYield": 0.06347268272916455,
+      "xenonDirectYield": 0.0018203740315284444,
+      "heatingMeVPerFission": 204.63685955878415,
+      "pu239FissionFraction": 0.24140463471817036
+    },
+    {
+      "burnupMWdPerT": 1941.6748,
+      "b1ThermalToFast": 1.9319737870183995,
+      "zeroBucklingThermalToFast": 2.03282510583478,
+      "xe135PerM3": 1.04420382e+20,
+      "xeCaptureM2": [
+        2.14184479e-26,
+        1.2396653799999999e-22
+      ],
+      "removalDifferenceM2": [
+        2.1413348210233634e-24,
+        7.236364065435591e-23
+      ],
+      "iodineChainYield": 0.06345201824016083,
+      "xenonDirectYield": 0.001993272747483272,
+      "heatingMeVPerFission": 205.0453955943284,
+      "pu239FissionFraction": 0.28468736198157907
+    },
+    {
+      "burnupMWdPerT": 2439.2439,
+      "b1ThermalToFast": 1.9185483430376633,
+      "zeroBucklingThermalToFast": 2.011712667798047,
+      "xe135PerM3": 1.0495954100000001e+20,
+      "xeCaptureM2": [
+        2.0930177299999998e-26,
+        1.2334945e-22
+      ],
+      "removalDifferenceM2": [
+        2.2319266811692315e-24,
+        7.153096258336453e-23
+      ],
+      "iodineChainYield": 0.06342929750022858,
+      "xenonDirectYield": 0.0021836041943952777,
+      "heatingMeVPerFission": 205.49765572351907,
+      "pu239FissionFraction": 0.33128159385724226
+    },
+    {
+      "burnupMWdPerT": 3064.31885,
+      "b1ThermalToFast": 1.9099484291715885,
+      "zeroBucklingThermalToFast": 1.9922941443822613,
+      "xe135PerM3": 1.05124812e+20,
+      "xeCaptureM2": [
+        2.0384428399999997e-26,
+        1.22762138e-22
+      ],
+      "removalDifferenceM2": [
+        2.3363941901865394e-24,
+        7.07142001836611e-23
+      ],
+      "iodineChainYield": 0.06340453745660687,
+      "xenonDirectYield": 0.0023912990776856404,
+      "heatingMeVPerFission": 205.99506078959496,
+      "pu239FissionFraction": 0.3805696650199846
+    },
+    {
+      "burnupMWdPerT": 3849.573,
+      "b1ThermalToFast": 1.9079551978944989,
+      "zeroBucklingThermalToFast": 1.9756303839801959,
+      "xe135PerM3": 1.04774502e+20,
+      "xeCaptureM2": [
+        1.98010605e-26,
+        1.2223771200000002e-22
+      ],
+      "removalDifferenceM2": [
+        2.4552061340391794e-24,
+        6.994130117685747e-23
+      ],
+      "iodineChainYield": 0.06337777054410355,
+      "xenonDirectYield": 0.0026161601260496236,
+      "heatingMeVPerFission": 206.538939059431,
+      "pu239FissionFraction": 0.43173643341924217
+    },
+    {
+      "burnupMWdPerT": 4836.05518,
+      "b1ThermalToFast": 1.914338868517892,
+      "zeroBucklingThermalToFast": 1.9625902902591115,
+      "xe135PerM3": 1.03774864e+20,
+      "xeCaptureM2": [
+        1.91994492e-26,
+        1.2180783799999998e-22
+      ],
+      "removalDifferenceM2": [
+        2.573089375490567e-24,
+        6.927828881603662e-23
+      ],
+      "iodineChainYield": 0.06334906964973863,
+      "xenonDirectYield": 0.002857633635931211,
+      "heatingMeVPerFission": 207.13017449802248,
+      "pu239FissionFraction": 0.4837277802671146
+    },
+    {
+      "burnupMWdPerT": 6075.33057,
+      "b1ThermalToFast": 1.9305723072347716,
+      "zeroBucklingThermalToFast": 1.9536494758623084,
+      "xe135PerM3": 1.02035928e+20,
+      "xeCaptureM2": [
+        1.8595195e-26,
+        1.214937e-22
+      ],
+      "removalDifferenceM2": [
+        2.7095848042999516e-24,
+        6.873980702205871e-23
+      ],
+      "iodineChainYield": 0.06331861608061383,
+      "xenonDirectYield": 0.0031142095724499656,
+      "heatingMeVPerFission": 207.767591409872,
+      "pu239FissionFraction": 0.5351680468012888
+    },
+    {
+      "burnupMWdPerT": 7632.17871,
+      "b1ThermalToFast": 1.9571320074591536,
+      "zeroBucklingThermalToFast": 1.9484726037428854,
+      "xe135PerM3": 9.958432e+19,
+      "xeCaptureM2": [
+        1.7999321e-26,
+        1.21296338e-22
+      ],
+      "removalDifferenceM2": [
+        2.857528173125438e-24,
+        6.82909116619607e-23
+      ],
+      "iodineChainYield": 0.06328685880929674,
+      "xenonDirectYield": 0.0033820379357050252,
+      "heatingMeVPerFission": 208.4442320330189,
+      "pu239FissionFraction": 0.5842020686640603
+    },
+    {
+      "burnupMWdPerT": 9587.98047,
+      "b1ThermalToFast": 1.9924844089426694,
+      "zeroBucklingThermalToFast": 1.945525457593951,
+      "xe135PerM3": 9.66085337e+19,
+      "xeCaptureM2": [
+        1.74189789e-26,
+        1.2116768799999998e-22
+      ],
+      "removalDifferenceM2": [
+        3.012321881473546e-24,
+        6.794101668511572e-23
+      ],
+      "iodineChainYield": 0.06325479643727423,
+      "xenonDirectYield": 0.003652498728837295,
+      "heatingMeVPerFission": 209.1402425269377,
+      "pu239FissionFraction": 0.6283090639682116
+    },
+    {
+      "burnupMWdPerT": 12044.9717,
+      "b1ThermalToFast": 2.0320498317574023,
+      "zeroBucklingThermalToFast": 1.941969283951265,
+      "xe135PerM3": 9.35129404e+19,
+      "xeCaptureM2": [
+        1.68592361e-26,
+        1.210039e-22
+      ],
+      "removalDifferenceM2": [
+        3.194573913769555e-24,
+        6.754839461807781e-23
+      ],
+      "iodineChainYield": 0.06322428441226709,
+      "xenonDirectYield": 0.003909602164365064,
+      "heatingMeVPerFission": 209.81567480378348,
+      "pu239FissionFraction": 0.6643531129182468
+    },
+    {
+      "burnupMWdPerT": 15131.5869,
+      "b1ThermalToFast": 2.0686280454092985,
+      "zeroBucklingThermalToFast": 1.9344659060375256,
+      "xe135PerM3": 9.083680340000001e+19,
+      "xeCaptureM2": [
+        1.6323876999999998e-26,
+        1.20655862e-22
+      ],
+      "removalDifferenceM2": [
+        3.360829405868113e-24,
+        6.695577973228967e-23
+      ],
+      "iodineChainYield": 0.06319795011952549,
+      "xenonDirectYield": 0.004130800917246039,
+      "heatingMeVPerFission": 210.41057739004788,
+      "pu239FissionFraction": 0.6893845976792892
+    },
+    {
+      "burnupMWdPerT": 19009.1699,
+      "b1ThermalToFast": 2.0956262783370203,
+      "zeroBucklingThermalToFast": 1.9209539508155142,
+      "xe135PerM3": 8.90254467e+19,
+      "xeCaptureM2": [
+        1.58160355e-26,
+        1.19995162e-22
+      ],
+      "removalDifferenceM2": [
+        3.530428789208721e-24,
+        6.598416764849797e-23
+      ],
+      "iodineChainYield": 0.06317819254051017,
+      "xenonDirectYield": 0.0042956014175207086,
+      "heatingMeVPerFission": 210.86666520398308,
+      "pu239FissionFraction": 0.70234344802415
+    },
+    {
+      "burnupMWdPerT": 23880.4121,
+      "b1ThermalToFast": 2.1115573245448753,
+      "zeroBucklingThermalToFast": 1.9022423420708545,
+      "xe135PerM3": 8.8173871e+19,
+      "xeCaptureM2": [
+        1.53394653e-26,
+        1.190004e-22
+      ],
+      "removalDifferenceM2": [
+        3.686511619774051e-24,
+        6.476775869389425e-23
+      ],
+      "iodineChainYield": 0.06316569269671984,
+      "xenonDirectYield": 0.004398200119512357,
+      "heatingMeVPerFission": 211.1618636166407,
+      "pu239FissionFraction": 0.7053289631419203
+    },
+    {
+      "burnupMWdPerT": 29999.9492,
+      "b1ThermalToFast": 2.120980488979807,
+      "zeroBucklingThermalToFast": 1.881553037798573,
+      "xe135PerM3": 8.79774656e+19,
+      "xeCaptureM2": [
+        1.49003357e-26,
+        1.177893e-22
+      ],
+      "removalDifferenceM2": [
+        3.823103992689401e-24,
+        6.333557078545625e-23
+      ],
+      "iodineChainYield": 0.06315901014004498,
+      "xenonDirectYield": 0.004450722161220529,
+      "heatingMeVPerFission": 211.3219704913897,
+      "pu239FissionFraction": 0.7026547366412502
+    }
+  ]
+}

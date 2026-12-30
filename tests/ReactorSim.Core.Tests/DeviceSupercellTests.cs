@@ -86,6 +86,39 @@ public sealed class DeviceSupercellTests
     }
 
     [Fact]
+    public void BurnupSeriesInterpolatesAndAveragesMappedDeviceIncrements()
+    {
+        string Point(double burnup, double water)
+        {
+            var data = Fixture();
+            data["energyBoundsEv"]![2] = .0002;
+            data["e6mlibSha256"] = "efe9d674bb051b07249fb60a07fb301ad0b64395da1c84db8d416246f7471a38";
+            data["burnupMWdPerT"] = burnup;
+            data["powerMWPerT"] = 31.9713;
+            data["revision"] = "d918abcd1d258e9841f1cb10d3d190d98325a762";
+            data["tracking"] = "EVALUATE NbAngles Density := 8 10.000 ;";
+            data["states"]!["zoneFull"]!["absorptionThermalPerM"] = water;
+            return data.ToString();
+        }
+        const double knot = 3600 * 8.64e7;
+        var points = new[] { Point(0, .388), Point(3600, .390), Point(7200, .398) };
+        var stencil = Model().Stencil;
+        var curve = DeviceSupercell.ParseBurnupSeries(points).Map(stencil, 1, true);
+        var fixedMaps = points.Select(point => DeviceSupercell.Parse(point).Map(stencil, 1, true)).ToArray();
+        var node = stencil.Nodes.First(n => fixedMaps[0].Apply(n.FlatIndex, default).A2 !=
+            fixedMaps[2].Apply(n.FlatIndex, default).A2).FlatIndex;
+        double a = fixedMaps[0].Apply(node, default).A2;
+        double b = fixedMaps[1].Apply(node, default).A2;
+        double c = fixedMaps[2].Apply(node, default).A2;
+        Assert.Equal(a, curve.Apply(node, default).A2, 13);
+        Assert.Equal(b, curve.Apply(node, default, knot).A2, 13);
+        Assert.Equal(c, curve.Apply(node, default, 3 * knot).A2, 13);
+        Assert.Equal((b + c) / 2, curve.Apply(node, default, 1.5 * knot).A2, 13);
+        Assert.Equal((a + 2 * b + 3 * c) / 6, curve.Apply(node, default, 0, 3 * knot).A2, 13);
+        Assert.Throws<InvalidDataException>(() => DeviceSupercell.ParseBurnupSeries(points[0], points[2], points[1]));
+    }
+
+    [Fact]
     public void TwoChannelSupportConservesIntegratedIncrementAndWaterVolume()
     {
         var model = Model();

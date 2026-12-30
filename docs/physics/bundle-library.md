@@ -2,6 +2,8 @@
 
 [Load the playable profile](../../data/profiles/bundle37.json) or inspect the [transport dataset](../../data/comparisons/bundle37.json). Core embeds the two-group data. Generating it still requires an offline DRAGON run.
 
+The [DRAGON and DONJON issue audit](dragon-donjon-issue-audit.md) documents separate burnup-resolved xenon, heating and device comparisons.
+
 ## Use in the game
 
 **Start game** uses the calibrated DRAGON reference. To edit its settings, open **Custom physics → Geometry and adjusters → Load DRAGON example · full power**, then choose **Build custom core**. The same settings are available through **Import file** using `data/profiles/bundle37.json`. Selecting **Reference** enables the temperature and density controls. Selecting a named perturbation uses its own depletion table with fixed conditions.

@@ -42,3 +42,5 @@ Each irradiated EDI state records 3600.00073 MWd/t at 112.600990 days. The bare 
 | Outer segment minus withdrawn | 0.0254832 | 0.0270503 |
 
 All fourteen cases completed with reported external convergence. The largest absolute difference between flux k and k reconstructed from the condensed rates was 0.0000391 for fresh full water and below 0.0000013 in the irradiated set. The export checks common timestamps and inventory hashes within each set. Re-exporting the same raw files produced identical JSON. Sensitivity to transport mesh, angular order and intermediate exposures remains unquantified.
+
+The [follow-up device audit](dragon-donjon-issue-audit.md#burnup-dependent-device-supercells) adds matched exposures and an offline interpolation comparison.
