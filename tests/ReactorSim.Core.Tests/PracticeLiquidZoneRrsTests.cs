@@ -14,6 +14,17 @@ public sealed class PracticeLiquidZoneRrsTests
             false, Enumerable.Repeat(0.5, 14).ToArray(), Enumerable.Repeat(0.02, 14).ToArray(), correctionTested: true));
     }
 
+    [Fact]
+    public void DurationScaledFillMovementKeepsShortCapAndRelaxesMultiHourSteps()
+    {
+        Assert.Equal(0.08, PracticeLiquidZoneRrsIdentity.MaxFillMovementForInterval(0), 12);
+        Assert.Equal(0.08, PracticeLiquidZoneRrsIdentity.MaxFillMovementForInterval(180), 12);
+        Assert.Equal(0.16, PracticeLiquidZoneRrsIdentity.MaxFillMovementForInterval(360), 12);
+        Assert.Equal(1.0, PracticeLiquidZoneRrsIdentity.MaxFillMovementForInterval(10_800), 12);
+        Assert.Equal("command-applied", PracticeLiquidZoneRrs.DescribeControllerDecision(false, true, false,
+            false, Enumerable.Repeat(0.5, 14).ToArray(), Enumerable.Repeat(0.20, 14).ToArray(), maxFillMovement: 1.0));
+    }
+
     [Theory]
     [InlineData(true, false, false, true, 0.5, 0, "already-balanced")]
     [InlineData(false, false, false, false, 0.5, 0, "retained-best")]
@@ -339,7 +350,8 @@ public sealed class PracticeLiquidZoneRrsTests
             state.BaseCandidateSolveCount +
             state.ControlledBaselineCandidateSolveCount +
             state.VerificationCandidateSolveCount +
-            state.CorrectionCandidateSolveCount,
+            state.CorrectionCandidateSolveCount +
+            state.FeedbackCandidateSolveCount,
             state.TotalCandidateSolveCount);
         Assert.InRange(
             state.TotalCandidateSolveCount,

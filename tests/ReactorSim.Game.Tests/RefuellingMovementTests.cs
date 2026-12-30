@@ -7,16 +7,22 @@ namespace ReactorSim.Game.Tests;
 public sealed class RefuellingMovementTests
 {
     [Fact]
-    public void FourBundleOrdersAreRejectedAtomicallyAndOnlyEightBundlePlansArePublished()
+    public void UnsupportedShiftCountsAreRejectedAndFourAndEightBundlePlansArePublished()
     {
         var session = PracticeGameSessionFactory.CreateBrowserPlaytest(dailyTurns: false);
         var before = session.CoreState;
-        var rejected = session.RefuelChannel(210, "toward-end-b", 4, "NAT-U-SYNTHETIC");
+        var rejected = session.RefuelChannel(210, "toward-end-b", 6, "NAT-U-SYNTHETIC");
         Assert.False(rejected.Accepted);
         Assert.Equal("GameRefuelling.ShiftCount.Unsupported", rejected.DiagnosticCode);
         Assert.Same(before, session.CoreState);
-        Assert.Equal(2, rejected.Snapshot.RefuellingPlans.Count);
-        Assert.All(rejected.Snapshot.RefuellingPlans, p => Assert.Equal(8, p.ShiftCount));
+        Assert.Equal(4, rejected.Snapshot.RefuellingPlans.Count);
+        Assert.Equal(2, rejected.Snapshot.RefuellingPlans.Count(p => p.ShiftCount == 4));
+        Assert.Equal(2, rejected.Snapshot.RefuellingPlans.Count(p => p.ShiftCount == 8));
+
+        var fourBundle = session.RefuelChannel(210, "toward-end-b", 4, "NAT-U-SYNTHETIC");
+        Assert.True(fourBundle.Accepted, fourBundle.DiagnosticMessage);
+        Assert.NotSame(before, session.CoreState);
+        Assert.Equal(4, fourBundle.Snapshot.LastFuelMovement!.Plan.ShiftCount);
     }
 
     [Fact]

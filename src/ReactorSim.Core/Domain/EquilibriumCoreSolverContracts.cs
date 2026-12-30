@@ -409,7 +409,8 @@ namespace ReactorSim.Core
         }
 
         internal ContractValidationResult<EquilibriumCorePreparedCandidates>
-            TryPrepareCandidates(IEnumerable<BundleState> bundles, StaticAbsorptionOverlay? backgroundOverlay = null)
+            TryPrepareCandidates(IEnumerable<BundleState> bundles, StaticAbsorptionOverlay? backgroundOverlay = null,
+                double powerFraction = 1.0, FullCoreDiffusionSolveResult? feedbackPowerSolve = null)
         {
 #if RUNTIME_PROFILE
             using var profileScope = RuntimeProfile.Measure("equilibrium-prepare");
@@ -417,7 +418,7 @@ namespace ReactorSim.Core
             // Freeze one accepted power field across every zone trial. A trial
             // warm start must never change the equations of the next trial.
             ContractValidationResult<FullCoreDiffusionPreparedSolve> prepared =
-                _spatialModel.TryPrepareSolve(bundles, _current.SpatialSolve);
+                _spatialModel.TryPrepareSolve(bundles, feedbackPowerSolve ?? _current.SpatialSolve, powerFraction);
             if (!prepared.IsValid)
             {
                 return ContractValidationResult<EquilibriumCorePreparedCandidates>.Invalid(

@@ -75,15 +75,15 @@ it("restores and submits the DRAGON profile and resets the library selector", ()
   editor.element.querySelector<HTMLButtonElement>("[data-bundle-example]")!.click();
   expect(branch.value).toBe("1");
   expect(editor.element.querySelector<HTMLInputElement>('[name="practice.thermal_power_multiplier"]')!.value).toBe("1");
-  expect(editor.element.querySelector<HTMLInputElement>('[name="practice.bundle37_density_zero"]')!.value).toBe("1087");
-  expect(editor.element.querySelector<HTMLInputElement>('[name="practice.device_supercells"]')!.value).toBe("1");
+  expect(editor.element.querySelector<HTMLInputElement>('[name="practice.bundle37_coolant_feedback"]')!.value).toBe("1");
+  expect(editor.element.querySelector<HTMLInputElement>('[name="practice.device_supercells"]')!.value).toBe("2");
   expect(editor.element.querySelector<HTMLInputElement>('[name="practice.radial_reflector_m"]')!.value).toBe("0.68");
   branch.value = "5";
   branch.dispatchEvent(new Event("change"));
   editor.element.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
   expect(build).toHaveBeenLastCalledWith(1001, {
     "practice.bundle37_branch": 5,
-    "practice.device_supercells": 1,
+    "practice.device_supercells": 2,
     "practice.radial_reflector_m": .68,
   });
 });

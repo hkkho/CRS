@@ -8,14 +8,14 @@ These targets and benchmarks describe the default CRS game profile. The equilibr
 | --- | --- | --- |
 | Core thermal power | 2,064 MWₜₕ | 2,064 MWₜₕ |
 | Heavy-metal mass | 19.1 kg per bundle | 19.1 kg per bundle |
-| Relative channel-power RMS error | ≤0.4% | 0.392% |
-| Maximum absolute relative channel-power error | ≤3.2% | 3.185% |
-| Reactivity magnitude | ≤0.01 mk | +0.00588 mk signed reactivity |
+| Relative channel-power RMS error | ≤0.4% | 0.396% |
+| Maximum absolute relative channel-power error | ≤3.2% | 3.058% |
+| Reactivity magnitude | ≤0.01 mk | +0.00158 mk signed reactivity |
 | Added thermal absorption (`gameThermalLossPerM`) | 0 m⁻¹ | 0 m⁻¹ |
-| Peak channel power | ≤6.6 MW | 6.518 MW |
-| Peak bundle power | ≤820 kW | 807.0 kW |
-| Mean discharge burnup | Throughput-weighted fit output | 8.8665 MWd/kg heavy metal |
-| Refuelling throughput | Fit output at full power | 12.1878 bundles/day |
+| Peak channel power | ≤6.6 MW | 6.515 MW |
+| Peak bundle power | ≤820 kW | 807.8 kW |
+| Mean discharge burnup | Throughput-weighted fit output | 8.8400 MWd/kg heavy metal |
+| Refuelling throughput | Fit output at full power | 12.2243 bundles/day |
 
 Channel errors divide each channel's power by its own target and subtract one. The fit mirrors the scanned Rouben CANDU 6 half-core channel map and normalizes it to 2,064 MW. The source is a calculated channel-power map with 0.1 MW transcription granularity (2.5–3% on 3–4 MW peripheral channels) and no axial bundle targets. A mk is 0.001 in dimensionless reactivity, with reactivity defined as 1 − 1/k. [Channel map and provenance](../../physics/channel-power-study.md) · [Fit and acceptance checks](../../../src/ReactorSim.Core/Domain/PracticeBurnupCalibration.cs) · [Generator](../../../tools/BundleCycle/Program.cs)
 
@@ -25,32 +25,32 @@ The published typical CANDU 6 figures are 7.5 MWd/kg and 15 bundles per full-pow
 
 | Audit quantity | Shipped slab cycle | Earlier offline circular fit |
 | --- | ---: | ---: |
-| Adjuster withdrawal worth | +15.332 mk | +14.872 mk |
-| Liquid-zone span, empty minus full | +6.088 mk | +5.623 mk |
-| Axial escape per 1,000 produced | 7.957 | — |
-| Radial escape per 1,000 produced | 15.820 | — |
-| Radial reflector capture per 1,000 produced | 1.527 | — |
-| Total escape per 1,000 produced | 23.777 | 23.097 |
-| Solver k | 1.00000588 | 1.00000086 |
-| k reconstructed from neutron balance | 1.00000592 | 1.00000072 |
+| Adjuster withdrawal worth | +15.436 mk | +14.872 mk |
+| Liquid-zone span, empty minus full | +6.040 mk | +5.623 mk |
+| Axial escape per 1,000 produced | 7.880 | — |
+| Radial escape per 1,000 produced | 15.798 | — |
+| Radial reflector capture per 1,000 produced | 1.525 | — |
+| Total escape per 1,000 produced | 23.678 | 23.097 |
+| Solver k | 1.00000158 | 1.00000086 |
+| k reconstructed from neutron balance | 1.00000162 | 1.00000072 |
 
-Worth is the change in reactivity between two solves with fuel exposure, local feedback and xenon held fixed. An earlier offline study used approximately 17 mk for adjusters and 7 mk for the zone span as tuning targets. The shipped profile uses the matched 89-group E6MLIB depleted transport supercell increments at 3,600 MWd/tHM (`device-depleted.json`), and its worths are audit outputs (re-equilibrated liquid-zone span is +6.083 mk). The circular comparison above used its own exposure fit and earlier fuel-side interface coefficients. [Offline worth targets](../../physics/bundle-library.md#fit-against-a-specified-calculation-target) · [Depleted supercells](../../physics/device-depleted.md) · [Circular fit](../../physics/circular-time-average.md)
+Worth is the change in reactivity between two solves with fuel exposure, local feedback and xenon held fixed. An earlier offline study used approximately 17 mk for adjusters and 7 mk for the zone span as tuning targets. The shipped profile uses the four-point burnup-interpolated 89-group E6MLIB transport supercell series (fresh, 3,600, 7,200, and 12,000 MWd/tHM) with 1D bidirectional pressure-tube coolant/fuel feedback, and its worths are audit outputs (re-equilibrated liquid-zone span is +6.041 mk). The circular comparison above used its own exposure fit and earlier fuel-side interface coefficients. [Offline worth targets](../../physics/bundle-library.md#fit-against-a-specified-calculation-target) · [Depleted supercells](../../physics/device-depleted.md) · [Circular fit](../../physics/circular-time-average.md)
 
-The net radial loss is 17.347 per 1,000, combining escape and capture. The balance divides neutron production by active-core absorption plus net radial and axial losses. The audit permits a difference of up to 0.00001 in k between the independent balance and solver. The published CANDU 6 balance gives about 29 escapes per 1,000 produced, a comparison with different geometry and group definitions. [Reflector model](../../physics/reflector.md) · [Audit implementation](../../../tools/BundleCycle/CycleAudit.cs) · [Published leakage comparison](../../physics/bundle-library.md#fit-against-a-specified-calculation-target)
+The net radial loss is 17.323 per 1,000, combining escape and capture. The balance divides neutron production by active-core absorption plus net radial and axial losses. The audit permits a difference of up to 0.00001 in k between the independent balance and solver. The published CANDU 6 balance gives about 29 escapes per 1,000 produced, a comparison with different geometry and group definitions. [Reflector model](../../physics/reflector.md) · [Audit implementation](../../../tools/BundleCycle/CycleAudit.cs) · [Published leakage comparison](../../physics/bundle-library.md#fit-against-a-specified-calculation-target)
 
 ## Xenon calibration
 
 | Equilibrium audit at nominal power | Shipped cycle |
 | --- | ---: |
-| Mean DRAGON reference Xe-135 density | 1.01779 × 10²⁰ atoms/m³ |
-| Mean live Bateman equilibrium Xe-135 density | 9.73169 × 10¹⁹ atoms/m³ |
-| Largest relative drift after three hours at fixed equilibrium flux | 5.30 × 10⁻¹⁶ |
-| Capture change from reference replacement, per 1,000 neutrons produced | −0.514 |
-| Equilibrium xenon worth, with minus without live Xe-135 | −27.411 mk |
+| Mean DRAGON reference Xe-135 density | 1.01795 × 10²⁰ atoms/m³ |
+| Mean live Bateman equilibrium Xe-135 density | 9.70054 × 10¹⁹ atoms/m³ |
+| Largest relative drift after three hours at fixed equilibrium flux | 5.35 × 10⁻¹⁶ |
+| Capture change from reference replacement, per 1,000 neutrons produced | −0.484 |
+| Equilibrium xenon worth, with minus without live Xe-135 | −25.716 mk |
 
-The audit averages DRAGON's tabulated density over each bundle position's exposure interval and weights both density summaries by fuel-node volume. The live equilibrium uses the same solved fission rates and fluxes as the three-hour Bateman check. Core derives the thermal Xe-135 capture coefficient (`≈ 1.294 × 10⁻²² m²`, worth scale 1.0) from DRAGON's own B1 critical-buckling equilibrium balance at 3.064 MWd/kg so live Bateman xenon reproduces DRAGON's homogenized inventory at reference power (`31.97 MW/tHM`); the 4.4% lower core-wide mean reflects the lower core-average specific power (`23.70 MW/tHM`) and flux shape. The frozen worth calculation removes live Xe-135 absorption from both groups while holding the remaining coefficients fixed and solving for the new flux. [Reference data and capture coefficients](../../physics/bundle-library.md#starting-conditions) · [Bateman integration](../../../src/ReactorSim.Core/Domain/PracticeXenonContracts.cs) · [Audit implementation](../../../tools/BundleCycle/CycleAudit.cs)
+The audit averages DRAGON's tabulated density over each bundle position's exposure interval and weights both density summaries by fuel-node volume. The live equilibrium uses the same solved fission rates and fluxes as the three-hour Bateman check. Core interpolates burnup-tabulated DRAGON EDI microscopic Xe-135 capture, fission yields, and fission heating (`bundle37-poison-audit.json`, worth scale 1.0) across 0–30 MWd/kgHM; the 4.7% lower core-wide mean reflects the lower core-average specific power (`23.70 MW/tHM`) and flux shape relative to DRAGON's `31.97 MW/tHM` reference. The frozen worth calculation removes live Xe-135 absorption from both groups while holding the remaining coefficients fixed and solving for the new flux. [Reference data and capture coefficients](../../physics/bundle-library.md#starting-conditions) · [Bateman integration](../../../src/ReactorSim.Core/Domain/PracticeXenonContracts.cs) · [Audit implementation](../../../tools/BundleCycle/CycleAudit.cs)
 
-The spatial oscillation benchmark below used seed 1001 in the historical synthetic v11 model. The step-size comparison gives the sensitivity of that experiment. The KNS natural-uranium study reports damping of −0.02635 h⁻¹ for a different perturbation and regional power metric. A corresponding oscillation period and damping measurement for the shipped DRAGON profile remains open. [Historical xenon benchmark and literature](../../physics/xenon-calibration.md)
+The spatial oscillation benchmark below used seed 1001 in the historical synthetic v11 model. The step-size comparison gives the sensitivity of that experiment. The KNS natural-uranium study reports damping of −0.02635 h⁻¹ for a different perturbation and regional power metric. On the shipped DRAGON profile, `ShippedDragonProfileSpatialXenonTransientStaysDamped` verifies that an off-centre refuelling perturbation over 24 hours (eight 3-hour steps) stays damped under RRS regulation (<3% peak zone tilt, <1.5% at 24 h). [Historical xenon benchmark and literature](../../physics/xenon-calibration.md)
 
 | Historical seed 1001 result | Hourly steps | 15-minute steps |
 | --- | ---: | ---: |
