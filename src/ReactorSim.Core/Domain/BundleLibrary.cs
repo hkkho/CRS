@@ -64,21 +64,28 @@ namespace ReactorSim.Core
             using var stream = typeof(BundleLibrary).Assembly.GetManifestResourceStream("ReactorSim.Core.Bundle37CoolantAudit")
                 ?? throw new InvalidDataException("Missing embedded DRAGON coolant audit.");
             using var reader = new StreamReader(stream, Encoding.UTF8);
-            var json = JObject.Parse(reader.ReadToEnd());
+            string text = reader.ReadToEnd().Replace("\r\n", "\n");
+            var json = JObject.Parse(text);
             var branches = (JObject)json["branches"]!;
             string[] names = { "reference", "coldDense", "coldLight", "warmDense", "warmLight", "hotFuelNominalCoolant" };
             var refRows = branches["reference"]!["rows"]!.ToObject<double[][]>()!;
             var burnups = refRows.Select(r => r[0] * 8.64e7).ToArray();
             var cells = names.Select(name => branches[name]!["rows"]!.ToObject<double[][]>()!
                 .Select(r => new Cell(r)).ToArray()).ToArray();
-            return new CoolantAudit(burnups, cells);
+            return new CoolantAudit(burnups, cells, BitConverter.ToString(FullCoreDiffusionDataPack.BundleDigest(text)));
         });
 
         private sealed class CoolantAudit
         {
             internal readonly double[] Burnups;
             internal readonly Cell[][] Cells; // 0:ref, 1:coldDense, 2:coldLight, 3:warmDense, 4:warmLight, 5:hotFuelNominal
-            internal CoolantAudit(double[] burnups, Cell[][] cells) { Burnups = burnups; Cells = cells; }
+            internal readonly string Digest;
+            internal CoolantAudit(double[] burnups, Cell[][] cells, string digest)
+            {
+                Burnups = burnups;
+                Cells = cells;
+                Digest = digest;
+            }
         }
 
         private static readonly int[] GridIds = { 22, 3, 23, 11, 1, 10, 24, 2, 25 };
@@ -239,7 +246,8 @@ namespace ReactorSim.Core
             };
 
             string library = Data.Value["iaea69Sha256"] == null ? "E6MLIB" : "IAEA69";
-            root["source_provenance"] = "DRAGON CFC-CELL " + library + " " + Branches[_branch - 1] + " SHA256 " + Data.Value["digest"];
+            root["source_provenance"] = "DRAGON CFC-CELL " + library + " " + Branches[_branch - 1] + " SHA256 " + Data.Value["digest"] +
+                (_coolant == null ? "" : " coolant audit SHA256 " + _coolant.Digest);
         }
     }
 }

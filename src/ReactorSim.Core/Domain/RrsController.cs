@@ -49,7 +49,8 @@ namespace ReactorSim.Core
             int verificationCandidateSolveCount,
             int correctionCandidateSolveCount,
             bool correctionApplied,
-            string decisionCode = "initial-reference")
+            string decisionCode = "initial-reference",
+            int feedbackCandidateSolveCount = 0)
         {
             Mapping = mapping;
             _zoneFills = Copy(zoneFills);
@@ -79,11 +80,13 @@ namespace ReactorSim.Core
             ControlledBaselineCandidateSolveCount = controlledBaselineCandidateSolveCount;
             VerificationCandidateSolveCount = verificationCandidateSolveCount;
             CorrectionCandidateSolveCount = correctionCandidateSolveCount;
+            FeedbackCandidateSolveCount = feedbackCandidateSolveCount;
             TotalCandidateSolveCount =
                 baseCandidateSolveCount +
                 controlledBaselineCandidateSolveCount +
                 verificationCandidateSolveCount +
-                correctionCandidateSolveCount;
+                correctionCandidateSolveCount +
+                feedbackCandidateSolveCount;
             CorrectionApplied = correctionApplied;
             DecisionCode = LowExhaustion ? "exhausted-empty" : HighExhaustion ? "exhausted-full" : decisionCode;
             StateDigest = ComputeStateDigest();
@@ -315,6 +318,8 @@ namespace ReactorSim.Core
             get { return CorrectionCandidateSolveCount; }
         }
 
+        public int FeedbackCandidateSolveCount { get; }
+
         public int TotalCandidateSolveCount { get; }
 
         public int CandidateSolveCount
@@ -537,15 +542,15 @@ namespace ReactorSim.Core
                     ControlledBaselineCandidateSolveCount,
                     VerificationCandidateSolveCount,
                     CorrectionCandidateSolveCount,
-                    CorrectionApplied, DecisionCode));
+                    CorrectionApplied, DecisionCode, FeedbackCandidateSolveCount));
         }
 
         /// <summary>
         /// Runs one bounded static RRS/equilibrium event. The event evaluates
         /// an uncompensated solve and a controlled baseline, computes one
         /// fourteen-variable response command in memory, verifies it once,
-        /// and may perform one bounded correction. Full-core candidate solves
-        /// are therefore explicit and never exceed four. Short gameplay ticks
+        /// and may perform one bounded correction. A thermal feedback refresh
+        /// can add one final solve, for at most five candidates. Short gameplay ticks
         /// do not call this method and reuse the accepted projection.
         /// </summary>
         public static ContractValidationResult<PracticeLiquidZoneRrsEquilibriumResult> TryRunEquilibrium(
@@ -631,6 +636,7 @@ namespace ReactorSim.Core
             int controlledBaselineCandidateSolveCount = 0;
             int verificationCandidateSolveCount = 0;
             int correctionCandidateSolveCount = 0;
+            int feedbackCandidateSolveCount = 0;
 
             var initial = warmStart ?? equilibriumSolver.CurrentSpatialSolve;
             EquilibriumCoreProjection? uncompensated = null;
@@ -744,7 +750,7 @@ namespace ReactorSim.Core
                     controlledBaseline.Value.ControllerReactivity,
                     previousFills,
                     previousFills,
-                    fillMovementLimit);
+                    fillMovementLimit, baselineOverlay.Value.TransportZoneFills != null);
                 if (!command.IsValid)
                 {
                     return InvalidRun(
@@ -834,7 +840,7 @@ namespace ReactorSim.Core
                                 finalCandidate.Projection.ControllerReactivity,
                                 finalCandidate.Fills,
                                 previousFills,
-                                fillMovementLimit);
+                                fillMovementLimit, baselineOverlay.Value.TransportZoneFills != null);
                         if (!correctionCommand.IsValid)
                         {
                             return InvalidRun(
@@ -935,34 +941,24 @@ namespace ReactorSim.Core
                         bundleRecords, backgroundOverlay,
                         powerFraction: powerFraction,
                         feedbackPowerSolve: finalCandidate.Projection.SpatialSolve);
-                    if (refreshedPrepared.IsValid)
-                    {
-                        var refreshedSolve = equilibriumSolver.TrySolveCandidate(
-                            refreshedPrepared.Value,
-                            finalCandidate.Projection.SpatialSolve,
-                            finalCandidate.Overlay);
-                        if (refreshedSolve.IsValid)
-                        {
-                            var refreshedMeasurement = MeasureZonalPower(
-                                previousState.Mapping,
-                                refreshedSolve.Value.ShapeNodePowerWatts,
-                                previousState.TargetZonalPowerFractions);
-                            if (refreshedMeasurement.IsValid)
-                            {
-                                double refreshedResidual = ComputeWeightedResidual(
-                                    correctionResponseModel ?? responseModel.Value,
-                                    refreshedMeasurement.Value.Errors,
-                                    refreshedSolve.Value.ControllerReactivity);
-                                finalCandidate = new RrsCandidate(
-                                    refreshedSolve.Value,
-                                    refreshedMeasurement.Value,
-                                    finalCandidate.Fills,
-                                    finalCandidate.Overlay,
-                                    refreshedResidual,
-                                    finalCandidate.CorrectionApplied);
-                            }
-                        }
-                    }
+                    if (!refreshedPrepared.IsValid) return InvalidRun(refreshedPrepared.FirstDiagnostic);
+
+                    var refreshedSolve = equilibriumSolver.TrySolveCandidate(
+                        refreshedPrepared.Value, finalCandidate.Projection.SpatialSolve, finalCandidate.Overlay);
+                    feedbackCandidateSolveCount++;
+                    if (!refreshedSolve.IsValid) return InvalidRun(refreshedSolve.FirstDiagnostic);
+
+                    var refreshedMeasurement = MeasureZonalPower(
+                        previousState.Mapping, refreshedSolve.Value.ShapeNodePowerWatts,
+                        previousState.TargetZonalPowerFractions);
+                    if (!refreshedMeasurement.IsValid) return InvalidRun(refreshedMeasurement.FirstDiagnostic);
+
+                    double refreshedResidual = ComputeWeightedResidual(
+                        correctionResponseModel ?? responseModel.Value,
+                        refreshedMeasurement.Value.Errors, refreshedSolve.Value.ControllerReactivity);
+                    finalCandidate = new RrsCandidate(
+                        refreshedSolve.Value, refreshedMeasurement.Value, finalCandidate.Fills,
+                        finalCandidate.Overlay, refreshedResidual, finalCandidate.CorrectionApplied);
                 }
             }
 
@@ -999,7 +995,8 @@ namespace ReactorSim.Core
                 finalCandidate.CorrectionApplied,
                 DescribeControllerDecision(baselineConverged, commandAccepted, finalCandidate.CorrectionApplied,
                     IsControllerConverged(finalCandidate.Measurement.Errors, finalCandidate.Projection.ControllerReactivity),
-                    finalCandidate.Fills, Difference(finalCandidate.Fills, previousFills), correctionCandidateSolveCount > 0, fillMovementLimit));
+                    finalCandidate.Fills, Difference(finalCandidate.Fills, previousFills), correctionCandidateSolveCount > 0, fillMovementLimit),
+                feedbackCandidateSolveCount);
 
             return ContractValidationResult<PracticeLiquidZoneRrsEquilibriumResult>.Valid(
                 new PracticeLiquidZoneRrsEquilibriumResult(state, finalCandidate.Projection));
@@ -1265,6 +1262,9 @@ namespace ReactorSim.Core
         {
             return ContractValidationResult<PracticeLiquidZoneRrs>.Invalid(code, path, message);
         }
+
+        private static ContractValidationResult<PracticeLiquidZoneRrsEquilibriumResult> InvalidRun(ContractDiagnostic diagnostic)
+            => InvalidRun(diagnostic.Code, diagnostic.Path, diagnostic.Message);
 
         private static ContractValidationResult<PracticeLiquidZoneRrsEquilibriumResult> InvalidRun(
             string code,

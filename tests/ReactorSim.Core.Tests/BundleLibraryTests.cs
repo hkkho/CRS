@@ -35,6 +35,18 @@ public sealed class BundleLibraryTests
     }
 
     [Fact]
+    public void CoolantFeedbackBindsTheEmbeddedAuditToPackProvenance()
+    {
+        using var stream = typeof(BundleLibrary).Assembly.GetManifestResourceStream("ReactorSim.Core.Bundle37CoolantAudit");
+        using var reader = new System.IO.StreamReader(stream!);
+        string text = reader.ReadToEnd().Replace("\r\n", "\n");
+        string digest = System.BitConverter.ToString(FullCoreDiffusionDataPack.BundleDigest(text));
+        var reference = Require(FullCoreDiffusionDataPack.TryLoadReferencePractice());
+        Assert.Contains("coolant audit SHA256 " + digest, reference.SourceProvenance, System.StringComparison.Ordinal);
+        Assert.DoesNotContain(digest, Pack(1).SourceProvenance, System.StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TransportXenonUsesOneCaptureCrossSectionPerGroup()
     {
         var pack = Pack(1);
@@ -290,6 +302,25 @@ public sealed class BundleLibraryTests
         // Operating at 50% power changes fuel temperature and coolant enthalpy in the prepared coefficients.
         Assert.NotEqual(fullPower.Nodes[(int)(chA * 12 + 6)].AbsorptionGroup1PerM,
             halfPower.Nodes[(int)(chA * 12 + 6)].AbsorptionGroup1PerM);
+    }
+
+    [Fact]
+    public void TransportFeedbackRefreshCountsAsASolveAndSurvivesClockUpdates()
+    {
+        var pack = Require(FullCoreDiffusionDataPack.TryLoadReferencePractice());
+        var model = Require(FullCoreDiffusionModel.TryCreateCandu6(pack));
+        var bundles = SyntheticGameCoreState.CreatePractice().EnumerateBundles().ToArray();
+        var solver = Require(EquilibriumCoreSolver.TryCreate(model, bundles, PracticeBurnupCalibration.NominalPowerWatts));
+        var initial = Require(PracticeLiquidZoneRrs.TryCreate(pack.CreatePracticeZoneMapping(), solver.CurrentProjection));
+        var state = Require(PracticeLiquidZoneRrs.TryRunEquilibrium(solver, bundles, initial, 180)).State;
+
+        Assert.Equal(1, state.FeedbackCandidateSolveCount);
+        Assert.Equal(state.BaseCandidateSolveCount + state.ControlledBaselineCandidateSolveCount +
+            state.VerificationCandidateSolveCount + state.CorrectionCandidateSolveCount + 1,
+            state.TotalCandidateSolveCount);
+        var timed = Require(state.TryWithSimulationTime(360));
+        Assert.Equal(state.FeedbackCandidateSolveCount, timed.FeedbackCandidateSolveCount);
+        Assert.Equal(state.TotalCandidateSolveCount, timed.TotalCandidateSolveCount);
     }
 
     [Fact]

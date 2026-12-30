@@ -298,7 +298,8 @@ public sealed class LiquidZoneRrsGameSessionTests
                 source.VerificationCandidateSolveCount,
                 source.CorrectionCandidateSolveCount,
                 source.CorrectionApplied,
-                source.DecisionCode
+                source.DecisionCode,
+                source.FeedbackCandidateSolveCount
             });
     }
 

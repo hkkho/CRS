@@ -14,7 +14,7 @@ namespace ReactorSim.Core
             double reactivity,
             double[] currentFills,
             double[] eventOriginFills,
-            double maxFillMovement)
+            double maxFillMovement, bool transport)
         {
 #if RUNTIME_PROFILE
             using var profileScope = ReactorSim.Core.RuntimeProfile.Measure("rrs-command");
@@ -153,9 +153,13 @@ namespace ReactorSim.Core
                 }
             }
 
+            // Larger travel bounds allow a single linearized shape command to overshoot
+            // between widely spaced measurements. Penalize differential motion without
+            // restricting the common move required to reach the reactivity target.
+            double travel = transport ? maxFillMovement / PracticeLiquidZoneRrsIdentity.MaxFillMovementPerEvent : 1;
             for (int diagonal = 0; diagonal < variableCount; diagonal++)
             {
-                normalMatrix[diagonal, diagonal] += responseModel.Regularization;
+                normalMatrix[diagonal, diagonal] += responseModel.Regularization * travel * travel;
             }
 
             // Start at the closest feasible modeled reactivity, then minimize shape error

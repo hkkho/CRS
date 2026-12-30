@@ -169,8 +169,8 @@ public sealed class PracticeXenonGameTests
     [Fact]
     public void SixHourFastStepMatchesTwoThreeHourStepsBitForBit()
     {
-        var oneX = PracticeGameSessionFactory.CreateSingleOrderPlaytest(1001, threeHour: true);
-        var twoX = PracticeGameSessionFactory.CreateSingleOrderPlaytest(1001, threeHour: true);
+        var oneX = PracticeGameSessionFactory.CreateSingleOrderPlaytest(1001, threeHour: true, referencePhysics: true);
+        var twoX = PracticeGameSessionFactory.CreateSingleOrderPlaytest(1001, threeHour: true, referencePhysics: true);
 
         var first = oneX.CommitDay(0, new uint[] { 210 }, stepHours: 3);
         Assert.True(first.Accepted, first.Message);
@@ -189,12 +189,15 @@ public sealed class PracticeXenonGameTests
         Assert.Equal(oneX.Snapshot.ScoreTotal, twoX.Snapshot.ScoreTotal);
     }
 
-    [Fact]
-    public void ShippedDragonProfileSpatialXenonTransientStaysDamped()
+    [Theory]
+    [InlineData(null)]
+    [InlineData(210)]
+    [InlineData(194)] // Off-centre channel at column 4, display row 11.
+    public void ShippedDragonProfileSpatialXenonTransientStaysDamped(int? channelIndex)
     {
-        var session = PracticeGameSessionFactory.CreateSingleOrderPlaytest(1001, threeHour: true);
-        Assert.True(Candu6CoreTopologyFactory.TryGetChannelIndex(4, 11, out uint offCentreChannel));
-        var move = session.CommitDay(0, new[] { offCentreChannel }, stepHours: 3);
+        var session = PracticeGameSessionFactory.CreateSingleOrderPlaytest(1001, threeHour: true, referencePhysics: true);
+        uint[] order = channelIndex.HasValue ? new[] { checked((uint)channelIndex.Value) } : Array.Empty<uint>();
+        var move = session.CommitDay(0, order, stepHours: 3);
         Assert.True(move.Accepted, move.Message);
 
         static double MaxZoneTilt(PracticeLiquidZoneRrs rrs) =>
@@ -212,6 +215,7 @@ public sealed class PracticeXenonGameTests
             maxTilt = Math.Max(maxTilt, finalTilt);
         }
 
+        Assert.Equal(86_400, session.Snapshot.SimulationTimeSeconds);
         Assert.True(maxTilt < 0.03, $"Peak spatial xenon zone tilt {maxTilt:P3} exceeded 3%.");
         Assert.True(finalTilt < 0.015, $"24-hour spatial xenon zone tilt {finalTilt:P3} did not remain damped.");
     }

@@ -350,7 +350,8 @@ public sealed class PracticeLiquidZoneRrsTests
             state.BaseCandidateSolveCount +
             state.ControlledBaselineCandidateSolveCount +
             state.VerificationCandidateSolveCount +
-            state.CorrectionCandidateSolveCount,
+            state.CorrectionCandidateSolveCount +
+            state.FeedbackCandidateSolveCount,
             state.TotalCandidateSolveCount);
         Assert.InRange(
             state.TotalCandidateSolveCount,

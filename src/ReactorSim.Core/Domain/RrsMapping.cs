@@ -56,7 +56,7 @@ namespace ReactorSim.Core
         public const double CriticalityToleranceMk = 0.05;
         public const double CriticalityTolerance = CriticalityToleranceMk * 1.0e-3;
         public const double ResidualAcceptanceTolerance = 1.0e-10;
-        public const int MaximumCandidateSolveCount = 4;
+        public const int MaximumCandidateSolveCount = 5;
         public const int MaximumControllerPasses = 1;
         public const int MaximumControllerIterations = MaximumControllerPasses;
         public const string ControllerIdentity = "synthetic-practice-liquid-zone-criticality-shape-rrs-v5";
