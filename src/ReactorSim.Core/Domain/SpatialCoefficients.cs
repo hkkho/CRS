@@ -882,6 +882,67 @@ namespace ReactorSim.Core
                     edges, boundaries, _xenonBasis, _referenceXeNumberDensityM3, responses?.ToArray(), circular));
         }
 
+        /// <summary>
+        /// Updates only the specified interior nodes and their incident edges from
+        /// an already diffusion-scaled base coefficient set, avoiding a full
+        /// 4,560-node / 12,000-edge / 1,500-boundary rebuild on each LZC trial.
+        /// Returns null when any modified node lies on a boundary face so the
+        /// caller can fall back to the full <see cref="WithDiffusionFactors"/> path.
+        /// </summary>
+        internal ContractValidationResult<SpatialCoefficientSet>? TryWithIncrementalInteriorUpdates(
+            SpatialCoefficientSet unscaledTemplate,
+            SpatialNodeCoefficients[] updatedNodes,
+            (double Fast, double Thermal)[] updatedFactors,
+            int[] modifiedNodeIndices)
+        {
+            static double Harmonic(double a, double b) => 2 * a * b / (a + b);
+
+            for (int m = 0; m < modifiedNodeIndices.Length; m++)
+            {
+                int idx = modifiedNodeIndices[m];
+                if (_stencil.Nodes[idx].BoundaryTerms.Count > 0)
+                    return null;
+
+                ContractDiagnostic? nodeError = ValidateNodeCoefficients(updatedNodes[idx]);
+                if (nodeError != null)
+                    return ContractValidationResult<SpatialCoefficientSet>.Invalid(
+                        nodeError.Code, nodeError.Path, nodeError.Message);
+            }
+
+            var edges = new Dictionary<SpatialEdgeKey, SpatialConductancePair>(_edges);
+            for (int m = 0; m < modifiedNodeIndices.Length; m++)
+            {
+                int idx = modifiedNodeIndices[m];
+                SpatialNodeStencil nodeStencil = _stencil.Nodes[idx];
+                var a = updatedFactors[idx];
+                for (int n = 0; n < nodeStencil.NeighborTerms.Count; n++)
+                {
+                    SpatialNeighborTerm link = nodeStencil.NeighborTerms[n];
+                    var edgeKey = new SpatialEdgeKey(nodeStencil.Node, link.TargetNode);
+                    var basePair = unscaledTemplate._edges[edgeKey];
+                    var b = updatedFactors[link.TargetFlatIndex];
+                    double fast = basePair.Group1 * Harmonic(a.Fast, b.Fast);
+                    double thermal = basePair.Group2 * Harmonic(a.Thermal, b.Thermal);
+                    var error = ValidatePositiveConductances(fast, thermal, "diffusion.edge");
+                    if (error != null)
+                        return ContractValidationResult<SpatialCoefficientSet>.Invalid(
+                            error.Code, error.Path, error.Message);
+                    edges[edgeKey] = new SpatialConductancePair(fast, thermal);
+                }
+            }
+
+            return ContractValidationResult<SpatialCoefficientSet>.Valid(
+                new SpatialCoefficientSet(
+                    _stencil,
+                    updatedNodes,
+                    edges,
+                    _boundaries,
+                    _xenonBasis,
+                    _referenceXeNumberDensityM3,
+                    _reflectorFaces,
+                    Circular));
+        }
+
         private static ContractDiagnostic? ValidateNodeCoefficients(SpatialNodeCoefficients record)
         {
             string path = ContractValidation.NodePath(record.Node, ".coefficients");
@@ -1059,586 +1120,6 @@ namespace ReactorSim.Core
             }
 
             return null;
-        }
-    }
-
-    /// <summary>
-    /// Matrix-free application of the approved removal-plus-leakage operator.
-    /// The caller owns and reuses the input/output arrays.
-    /// </summary>
-    public sealed class SpatialOperator
-    {
-        private readonly SpatialStencil _stencil;
-        private readonly CompiledNode[] _nodes;
-        private readonly CircularBoundary? _circular;
-        private readonly ParallelOptions _parallelOptions;
-#if CPU_PARALLEL
-        public const int DefaultWorkerCount = 2;
-#else
-        public const int DefaultWorkerCount = 1;
-#endif
-
-        private SpatialOperator(SpatialStencil stencil, CompiledNode[] nodes, int workerCount, CircularBoundary? circular)
-        {
-            _stencil = stencil;
-            _nodes = nodes;
-            _circular = circular;
-            WorkerCount = Math.Min(workerCount, nodes.Length);
-            _parallelOptions = new ParallelOptions { MaxDegreeOfParallelism = WorkerCount };
-        }
-
-        public int WorkerCount { get; }
-
-        public int NodeCount
-        {
-            get { return _nodes.Length; }
-        }
-
-        public static ContractValidationResult<SpatialOperator> TryCreate(
-            SpatialStencil stencil,
-            SpatialCoefficientSet coefficients,
-            int workerCount = DefaultWorkerCount)
-        {
-            if (workerCount < 1 || workerCount > 8)
-            {
-                return ContractValidationResult<SpatialOperator>.Invalid(
-                    "SpatialOperator.WorkerCount.Invalid", "worker_count",
-                    "CPU operator execution requires between one and eight partitions.");
-            }
-            if (stencil == null)
-            {
-                return ContractValidationResult<SpatialOperator>.Invalid(
-                    "SpatialOperator.Stencil.Missing",
-                    "stencil",
-                    "Operator construction requires an assembled stencil.");
-            }
-
-            if (coefficients == null)
-            {
-                return ContractValidationResult<SpatialOperator>.Invalid(
-                    "SpatialOperator.Coefficients.Missing",
-                    "coefficients",
-                    "Operator construction requires validated coefficients.");
-            }
-
-            if (!ReferenceEquals(stencil, coefficients.Stencil))
-            {
-                return ContractValidationResult<SpatialOperator>.Invalid(
-                    "SpatialOperator.Binding.Mismatch",
-                    "coefficients",
-                    "Coefficients must be bound to the exact stencil used to build the operator.");
-            }
-
-            var compiledNodes = new CompiledNode[stencil.NodeCount];
-            for (int nodeIndex = 0; nodeIndex < stencil.NodeCount; nodeIndex++)
-            {
-                SpatialNodeStencil node = stencil.Nodes[nodeIndex];
-                var compiledNeighbors = new CompiledNeighbor[node.NeighborTerms.Count];
-                for (int termIndex = 0; termIndex < node.NeighborTerms.Count; termIndex++)
-                {
-                    SpatialNeighborTerm term = node.NeighborTerms[termIndex];
-                    SpatialConductancePair conductance;
-                    if (!coefficients.TryGetEdge(
-                            new SpatialEdgeKey(node.Node, term.TargetNode),
-                            out conductance))
-                    {
-                        return ContractValidationResult<SpatialOperator>.Invalid(
-                            "SpatialOperator.EdgeBinding.Missing",
-                            ContractValidation.NodePath(node.Node, ".neighbors"),
-                            "Every stencil neighbor must have a bound conductance.");
-                    }
-
-                    compiledNeighbors[termIndex] = new CompiledNeighbor(
-                        term.TargetFlatIndex,
-                        conductance.Group1,
-                        conductance.Group2);
-                }
-
-                var compiledBoundaries = new CompiledBoundary[node.BoundaryTerms.Count];
-                for (int termIndex = 0; termIndex < node.BoundaryTerms.Count; termIndex++)
-                {
-                    SpatialBoundaryTerm term = node.BoundaryTerms[termIndex];
-                    SpatialConductancePair conductance;
-                    if (!coefficients.TryGetBoundary(
-                            new SpatialBoundaryKey(node.Node, term.Face),
-                            out conductance))
-                    {
-                        return ContractValidationResult<SpatialOperator>.Invalid(
-                            "SpatialOperator.BoundaryBinding.Missing",
-                            ContractValidation.NodePath(node.Node, ".boundary_faces"),
-                            "Every stencil boundary face must have a bound conductance.");
-                    }
-
-                    compiledBoundaries[termIndex] = new CompiledBoundary(
-                        conductance.Group1,
-                        conductance.Group2);
-                }
-
-                compiledNodes[nodeIndex] = new CompiledNode(
-                    coefficients.Nodes[nodeIndex],
-                    compiledNeighbors,
-                    compiledBoundaries);
-            }
-
-            return ContractValidationResult<SpatialOperator>.Valid(
-                new SpatialOperator(stencil, compiledNodes, workerCount, coefficients.Circular));
-        }
-
-        public bool TryApply(
-            SpatialEnergyGroup group,
-            double[] flux,
-            double[] destination,
-            out ContractDiagnostic diagnostic)
-        {
-#if RUNTIME_PROFILE
-            using var profileScope = ReactorSim.Core.RuntimeProfile.Measure("operator-apply");
-#endif
-            if (group != SpatialEnergyGroup.Group1 && group != SpatialEnergyGroup.Group2)
-            {
-                ClearIfSupplied(destination);
-                diagnostic = new ContractDiagnostic(
-                    "SpatialOperator.Group.Invalid",
-                    "group",
-                    "The energy group must be Group1 or Group2.");
-                return false;
-            }
-
-            if (flux == null)
-            {
-                ClearIfSupplied(destination);
-                diagnostic = new ContractDiagnostic(
-                    "SpatialOperator.Flux.Missing",
-                    "flux",
-                    "A flux vector is required.");
-                return false;
-            }
-
-            if (destination == null)
-            {
-                diagnostic = new ContractDiagnostic(
-                    "SpatialOperator.Destination.Missing",
-                    "destination",
-                    "A destination vector is required.");
-                return false;
-            }
-
-            if (flux.Length != NodeCount)
-            {
-                ClearIfSupplied(destination);
-                diagnostic = new ContractDiagnostic(
-                    "SpatialOperator.Flux.DimensionMismatch",
-                    "flux",
-                    "The flux vector length must equal the stencil node count.");
-                return false;
-            }
-
-            if (destination.Length != NodeCount)
-            {
-                ClearIfSupplied(destination);
-                diagnostic = new ContractDiagnostic(
-                    "SpatialOperator.Destination.DimensionMismatch",
-                    "destination",
-                    "The destination vector length must equal the stencil node count.");
-                return false;
-            }
-
-            if (ReferenceEquals(flux, destination))
-            {
-                diagnostic = new ContractDiagnostic(
-                    "SpatialOperator.Buffers.Alias",
-                    "destination",
-                    "The input and destination buffers must be distinct for deterministic application.");
-                Array.Clear(destination, 0, destination.Length);
-                return false;
-            }
-
-            for (int nodeIndex = 0; nodeIndex < flux.Length; nodeIndex++)
-            {
-                if (!ContractValidation.IsFinite(flux[nodeIndex]) || flux[nodeIndex] < 0)
-                {
-                    diagnostic = new ContractDiagnostic(
-                        "SpatialOperator.Flux.Invalid",
-                        ContractValidation.NodePath(_stencil.Nodes[nodeIndex].Node, ".flux"),
-                        "Flux values must be finite and componentwise nonnegative.");
-                    Array.Clear(destination, 0, destination.Length);
-                    return false;
-                }
-            }
-
-            return TryApplyValidated(group, flux, destination, out diagnostic);
-        }
-
-        // Only for solver-owned, distinct, stencil-sized buffers whose flux was
-        // already checked for finiteness and nonnegativity during construction.
-        internal bool TryApplyValidated(SpatialEnergyGroup group, double[] flux,
-            double[] destination, out ContractDiagnostic diagnostic)
-        {
-            bool success = WorkerCount == 1
-                ? TryApplyRange(group, flux, destination, 0, _nodes.Length, out diagnostic)
-                : TryApplyParallel(group, flux, destination, out diagnostic);
-            if (!success) Array.Clear(destination, 0, destination.Length);
-            return success;
-        }
-
-        // Sum physical losses directly. Internal face currents cancel in pairs,
-        // and downscatter transfers neutrons between groups without removing them.
-        internal double ComputeNeutronLossRate(double[] fast, double[] thermal)
-        {
-            double loss = 0;
-            for (int i = 0; i < _nodes.Length; i++)
-            {
-                CompiledNode node = _nodes[i];
-                SpatialNodeCoefficients c = node.Coefficients;
-                loss += c.VolumeM3 * (c.AbsorptionGroup1PerM * fast[i] +
-                                     c.AbsorptionGroup2PerM * thermal[i]);
-                foreach (CompiledBoundary face in node.Boundaries)
-                    loss += face.Group1 * fast[i] + face.Group2 * thermal[i];
-            }
-
-            // Compiled faces hold the diagonal current. Return currents remain in the core.
-            return _circular == null ? loss : loss - _circular.TotalReturnRate(fast, thermal);
-        }
-
-        private bool TryApplyParallel(SpatialEnergyGroup group, double[] flux,
-            double[] destination, out ContractDiagnostic diagnostic)
-        {
-            // Contiguous, disjoint rows; preserve the arithmetic order within each row.
-            // Join before inspecting errors or clearing output. The earliest canonical
-            // partition supplies the same first failure as serial execution.
-            // Keep the capturing lambda here so serial applications allocate no closure.
-            var failures = new ContractDiagnostic?[WorkerCount];
-            Parallel.For(0, WorkerCount, _parallelOptions, partition =>
-            {
-                TryApplyRange(group, flux, destination,
-                    partition * _nodes.Length / WorkerCount,
-                    (partition + 1) * _nodes.Length / WorkerCount,
-                    out ContractDiagnostic failure);
-                failures[partition] = failure;
-            });
-            diagnostic = null!;
-            for (int partition = 0; partition < WorkerCount; partition++)
-            {
-                if (failures[partition] != null) { diagnostic = failures[partition]!; break; }
-            }
-            return diagnostic == null;
-        }
-
-        private bool TryApplyRange(SpatialEnergyGroup group, double[] flux,
-            double[] destination, int first, int end, out ContractDiagnostic diagnostic)
-        {
-            for (int nodeIndex = first; nodeIndex < end; nodeIndex++)
-            {
-                CompiledNode node = _nodes[nodeIndex];
-                double removal = group == SpatialEnergyGroup.Group1
-                    ? node.Coefficients.AbsorptionGroup1PerM + node.Coefficients.DownscatterGroup1To2PerM
-                    : node.Coefficients.AbsorptionGroup2PerM + node.Coefficients.UpscatterGroup2To1PerM;
-                double result = removal * flux[nodeIndex];
-                double leakage = 0.0;
-
-                if (!ContractValidation.IsFinite(removal) || !ContractValidation.IsFinite(result))
-                {
-                    return FailRow(
-                        ContractValidation.NodePath(_stencil.Nodes[nodeIndex].Node, ".operator"),
-                        "SpatialOperator.Result.NonFinite",
-                        "The removal contribution became non-finite.",
-                        out diagnostic);
-                }
-
-                // IEEE non-finite terms propagate through the ordered sum.
-                // Check once per face set to retain the failing category.
-                foreach (CompiledNeighbor neighbor in node.Neighbors)
-                {
-                    double difference = flux[nodeIndex] - flux[neighbor.TargetFlatIndex];
-                    double conductance = group == SpatialEnergyGroup.Group1
-                        ? neighbor.Group1
-                        : neighbor.Group2;
-                    double term = conductance * difference;
-                    leakage += term;
-                }
-                if (!ContractValidation.IsFinite(leakage))
-                {
-                    return FailRow(
-                        ContractValidation.NodePath(_stencil.Nodes[nodeIndex].Node, ".operator"),
-                        "SpatialOperator.Leakage.NonFinite",
-                        "The interior leakage contribution became non-finite.",
-                        out diagnostic);
-                }
-
-                foreach (CompiledBoundary boundary in node.Boundaries)
-                {
-                    double conductance = group == SpatialEnergyGroup.Group1
-                        ? boundary.Group1
-                        : boundary.Group2;
-                    double term = conductance * flux[nodeIndex];
-                    leakage += term;
-                }
-                if (!ContractValidation.IsFinite(leakage))
-                {
-                    return FailRow(
-                        ContractValidation.NodePath(_stencil.Nodes[nodeIndex].Node, ".operator"),
-                        "SpatialOperator.BoundaryLeakage.NonFinite",
-                        "The boundary leakage contribution became non-finite.",
-                        out diagnostic);
-                }
-
-                double leakageContribution = leakage / node.Coefficients.VolumeM3;
-                result += leakageContribution;
-                if (!ContractValidation.IsFinite(leakageContribution) || !ContractValidation.IsFinite(result))
-                {
-                    return FailRow(
-                        ContractValidation.NodePath(_stencil.Nodes[nodeIndex].Node, ".operator"),
-                        "SpatialOperator.Result.NonFinite",
-                        "The removal-plus-leakage result became non-finite.",
-                        out diagnostic);
-                }
-
-                destination[nodeIndex] = result;
-            }
-
-            diagnostic = null!;
-            return true;
-        }
-
-        private static bool FailRow(string path, string code, string message,
-            out ContractDiagnostic diagnostic)
-        {
-            diagnostic = new ContractDiagnostic(code, path, message);
-            return false;
-        }
-
-        /// <summary>
-        /// Applies the Euclidean transpose of the removal-plus-leakage
-        /// operator.  The primal operator stores conductances divided by the
-        /// destination row volume, so the transpose accumulates each
-        /// off-diagonal contribution into its target using the source row
-        /// volume.  This is intentionally a separate API from
-        /// <see cref="TryApply"/> so an adjoint solve cannot silently use the
-        /// primal operator.
-        /// </summary>
-        public bool TryApplyTranspose(
-            SpatialEnergyGroup group,
-            double[] importance,
-            double[] destination,
-            out ContractDiagnostic diagnostic)
-        {
-            if (group != SpatialEnergyGroup.Group1 && group != SpatialEnergyGroup.Group2)
-            {
-                ClearIfSupplied(destination);
-                diagnostic = new ContractDiagnostic(
-                    "SpatialOperator.Group.Invalid",
-                    "group",
-                    "The energy group must be Group1 or Group2.");
-                return false;
-            }
-
-            if (importance == null)
-            {
-                ClearIfSupplied(destination);
-                diagnostic = new ContractDiagnostic(
-                    "SpatialOperator.TransposeImportance.Missing",
-                    "importance",
-                    "An adjoint importance vector is required.");
-                return false;
-            }
-
-            if (destination == null)
-            {
-                diagnostic = new ContractDiagnostic(
-                    "SpatialOperator.Destination.Missing",
-                    "destination",
-                    "A destination vector is required.");
-                return false;
-            }
-
-            if (importance.Length != NodeCount)
-            {
-                ClearIfSupplied(destination);
-                diagnostic = new ContractDiagnostic(
-                    "SpatialOperator.TransposeImportance.DimensionMismatch",
-                    "importance",
-                    "The adjoint importance vector length must equal the stencil node count.");
-                return false;
-            }
-
-            if (destination.Length != NodeCount)
-            {
-                ClearIfSupplied(destination);
-                diagnostic = new ContractDiagnostic(
-                    "SpatialOperator.Destination.DimensionMismatch",
-                    "destination",
-                    "The destination vector length must equal the stencil node count.");
-                return false;
-            }
-
-            if (ReferenceEquals(importance, destination))
-            {
-                diagnostic = new ContractDiagnostic(
-                    "SpatialOperator.Buffers.Alias",
-                    "destination",
-                    "The input and destination buffers must be distinct for deterministic application.");
-                Array.Clear(destination, 0, destination.Length);
-                return false;
-            }
-
-            for (int nodeIndex = 0; nodeIndex < importance.Length; nodeIndex++)
-            {
-                if (!ContractValidation.IsFinite(importance[nodeIndex]) || importance[nodeIndex] < 0)
-                {
-                    diagnostic = new ContractDiagnostic(
-                        "SpatialOperator.TransposeImportance.Invalid",
-                        ContractValidation.NodePath(_stencil.Nodes[nodeIndex].Node, ".importance"),
-                        "Adjoint importance values must be finite and componentwise nonnegative.");
-                    Array.Clear(destination, 0, destination.Length);
-                    return false;
-                }
-            }
-
-            Array.Clear(destination, 0, destination.Length);
-            for (int nodeIndex = 0; nodeIndex < _nodes.Length; nodeIndex++)
-            {
-                CompiledNode node = _nodes[nodeIndex];
-                double removal = group == SpatialEnergyGroup.Group1
-                    ? node.Coefficients.AbsorptionGroup1PerM + node.Coefficients.DownscatterGroup1To2PerM
-                    : node.Coefficients.AbsorptionGroup2PerM + node.Coefficients.UpscatterGroup2To1PerM;
-                double conductanceSum = 0.0;
-                foreach (CompiledNeighbor neighbor in node.Neighbors)
-                {
-                    conductanceSum += group == SpatialEnergyGroup.Group1
-                        ? neighbor.Group1
-                        : neighbor.Group2;
-                }
-
-                foreach (CompiledBoundary boundary in node.Boundaries)
-                {
-                    conductanceSum += group == SpatialEnergyGroup.Group1
-                        ? boundary.Group1
-                        : boundary.Group2;
-                }
-
-                double diagonal = removal + conductanceSum / node.Coefficients.VolumeM3;
-                double diagonalContribution = diagonal * importance[nodeIndex];
-                if (!ContractValidation.IsFinite(diagonal) ||
-                    !ContractValidation.IsFinite(diagonalContribution))
-                {
-                    return FailAndClear(
-                        destination,
-                        ContractValidation.NodePath(_stencil.Nodes[nodeIndex].Node, ".transpose_operator"),
-                        "SpatialOperator.Transpose.Result.NonFinite",
-                        "The transpose diagonal contribution became non-finite.",
-                        out diagnostic);
-                }
-
-                destination[nodeIndex] += diagonalContribution;
-                if (!ContractValidation.IsFinite(destination[nodeIndex]))
-                {
-                    return FailAndClear(
-                        destination,
-                        ContractValidation.NodePath(_stencil.Nodes[nodeIndex].Node, ".transpose_operator"),
-                        "SpatialOperator.Transpose.Result.NonFinite",
-                        "The transpose result became non-finite.",
-                        out diagnostic);
-                }
-
-                double inverseVolume = 1.0 / node.Coefficients.VolumeM3;
-                foreach (CompiledNeighbor neighbor in node.Neighbors)
-                {
-                    double conductance = group == SpatialEnergyGroup.Group1
-                        ? neighbor.Group1
-                        : neighbor.Group2;
-                    double contribution = -conductance * inverseVolume * importance[nodeIndex];
-                    if (!ContractValidation.IsFinite(contribution))
-                    {
-                        return FailAndClear(
-                            destination,
-                            ContractValidation.NodePath(_stencil.Nodes[nodeIndex].Node, ".transpose_operator"),
-                            "SpatialOperator.Transpose.Leakage.NonFinite",
-                            "The transpose leakage contribution became non-finite.",
-                            out diagnostic);
-                    }
-
-                    destination[neighbor.TargetFlatIndex] += contribution;
-                    if (!ContractValidation.IsFinite(destination[neighbor.TargetFlatIndex]))
-                    {
-                        return FailAndClear(
-                            destination,
-                            ContractValidation.NodePath(_stencil.Nodes[nodeIndex].Node, ".transpose_operator"),
-                            "SpatialOperator.Transpose.Result.NonFinite",
-                            "The transpose result became non-finite.",
-                            out diagnostic);
-                    }
-                }
-            }
-
-            diagnostic = null!;
-            return true;
-        }
-
-        private static bool FailAndClear(
-            double[] destination,
-            string path,
-            string code,
-            string message,
-            out ContractDiagnostic diagnostic)
-        {
-            Array.Clear(destination, 0, destination.Length);
-            diagnostic = new ContractDiagnostic(code, path, message);
-            return false;
-        }
-
-        private static void ClearIfSupplied(double[] destination)
-        {
-            if (destination != null)
-            {
-                Array.Clear(destination, 0, destination.Length);
-            }
-        }
-
-        private sealed class CompiledNode
-        {
-            public CompiledNode(
-                SpatialNodeCoefficients coefficients,
-                CompiledNeighbor[] neighbors,
-                CompiledBoundary[] boundaries)
-            {
-                Coefficients = coefficients;
-                Neighbors = neighbors;
-                Boundaries = boundaries;
-            }
-
-            public SpatialNodeCoefficients Coefficients { get; }
-
-            public CompiledNeighbor[] Neighbors { get; }
-
-            public CompiledBoundary[] Boundaries { get; }
-        }
-
-        private readonly struct CompiledNeighbor
-        {
-            public CompiledNeighbor(int targetFlatIndex, double group1, double group2)
-            {
-                TargetFlatIndex = targetFlatIndex;
-                Group1 = group1;
-                Group2 = group2;
-            }
-
-            public int TargetFlatIndex { get; }
-
-            public double Group1 { get; }
-
-            public double Group2 { get; }
-        }
-
-        private readonly struct CompiledBoundary
-        {
-            public CompiledBoundary(double group1, double group2)
-            {
-                Group1 = group1;
-                Group2 = group2;
-            }
-
-            public double Group1 { get; }
-
-            public double Group2 { get; }
         }
     }
 

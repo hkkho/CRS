@@ -21,6 +21,8 @@ namespace ReactorSim.Core
             if (!zone.IsValid) return Invalid(zone.FirstDiagnostic);
             var candidate = solver.TrySolveCandidate(core.EnumerateBundles(), zone.Value);
             if (!candidate.IsValid) return Invalid(candidate.FirstDiagnostic);
+            bool hasFeedback = solver.DataPack.PracticePhysics.Local.HasFeedback;
+            IReadOnlyList<double>? previousPower = null;
             for (int pass = 0; pass < 16; pass++)
             {
                 var poison = PracticeXenonState.CreateEquilibrium(core, candidate.Value, simulationTimeSeconds);
@@ -30,11 +32,16 @@ namespace ReactorSim.Core
                         e.DeltaAbsorptionGroup2PerM + poison.Overlay.GetDeltaAbsorptionGroup2PerM(e.Node))),
                     solver.DataPack.PracticePhysics.Local.RefineDevices || zone.Value.TransportZoneFills != null ? zone.Value : null);
                 if (!combined.IsValid) return Invalid(combined.FirstDiagnostic);
+                previousPower = candidate.Value.ShapeNodePowerWatts;
                 candidate = solver.TrySolveCandidate(core.EnumerateBundles(), combined.Value, candidate.Value.SpatialSolve);
                 if (!candidate.IsValid) return Invalid(candidate.FirstDiagnostic);
                 var next = PracticeXenonState.CreateEquilibrium(core, candidate.Value, simulationTimeSeconds);
                 double error = next.Xenon.Select((x, n) => Math.Abs(x - poison.Xenon[n]) / Math.Max(1, x)).Max();
-                if (error <= Math.Max(1e-7, 4 * candidate.Value.DataPack.ConvergencePolicy.SourceShapeTolerance))
+                double tolerance = Math.Max(1e-7, 4 * candidate.Value.DataPack.ConvergencePolicy.SourceShapeTolerance);
+                bool shapeSettled = !hasFeedback || (previousPower != null &&
+                    candidate.Value.ShapeNodePowerWatts.Select((w, i) => Math.Abs(w - previousPower[i])).Max()
+                        <= tolerance * candidate.Value.ShapePowerWatts);
+                if (error <= tolerance && shapeSettled)
                     return ContractValidationResult<PracticeXenonEquilibrium>.Valid(
                         new PracticeXenonEquilibrium(candidate.Value, next));
             }

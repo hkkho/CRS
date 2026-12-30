@@ -10,7 +10,7 @@ namespace ReactorSim.Core
         internal static readonly (string Key, double Default, double Max)[] Fields =
         {
             ("refine_devices", 0, 1), ("bundle37_branch", 0, 29), ("radial_reflector_m", 0, 2),
-            ("device_supercells", 0, 1),
+            ("device_supercells", 0, 2), ("bundle37_coolant_feedback", 0, 1),
             ("bundle37_fuel_zero_k", 960.15, 2073.15), ("bundle37_fuel_double_k", 960.15, 2073.15),
             ("bundle37_density_zero", 1082.88, 1191.168), ("bundle37_density_double", 1082.88, 1191.168),
             ("left_rod_fraction", 0, 1), ("right_rod_fraction", 0, 1),
@@ -46,7 +46,9 @@ namespace ReactorSim.Core
             double Read(string key) => values.Value<double?>(key) ??
                 Array.Find(Fields, field => field.Key == key).Default;
             if (Read("bundle37_branch") > 0) Library = new BundleLibrary(values);
-            if (Read("device_supercells") == 1) DeviceSupercells = DeviceSupercell.Embedded;
+            double deviceMode = Read("device_supercells");
+            if (deviceMode == 1) DeviceSupercells = DeviceSupercell.Embedded;
+            else if (deviceMode == 2) DeviceSupercells = DeviceSupercell.EmbeddedSeries;
             RefineDevices = Read("refine_devices") == 1;
             double thickness = Read("radial_reflector_m");
             if (thickness > 0) Reflector = new RadialReflector(thickness);

@@ -63,7 +63,7 @@ internal static class CycleAudit
             ? (Frozen(0.5, false) - raw.Reactivity, Frozen(0) - Frozen(1))
             : Worth(model, raw);
         double Frozen(double fill, bool inserted = true) => Require(model.TrySolvePracticeTimeAverage(power,
-            cycle, fill, 64, DeviceSupercell.Embedded, inserted, raw)).Reactivity;
+            cycle, fill, 64, pack.PracticePhysics.Local.DeviceSupercells, inserted, raw)).Reactivity;
         Console.WriteLine(FormattableString.Invariant($"Frozen adjuster worth {1000 * adjusterWorth:F3} mk, zone span {1000 * zoneWorth:F3} mk"));
 
         var legacy = Require(FullCoreDiffusionModel.TryCreateCandu6(Require(FullCoreDiffusionDataPack.TryLoadEmbeddedCandu6())));
@@ -124,18 +124,20 @@ internal static class CycleAudit
         {
             int i = node.FlatIndex;
             var c = raw.Coefficients.Nodes[i];
+            double midBurnup = 0.5 * (cycle.Start[i] + cycle.End[i]) * joulesPerMwDay;
+            var kin = physics.KineticsAt(midBurnup);
             double fast = raw.Group1Flux[i], thermal = raw.Group2Flux[i];
             double fission = PracticeXenonData.FissionRateDensity(c, fast, thermal, raw.NodePowerWatts[i]);
-            double iodine = physics.GammaI * fission / physics.LambdaI;
-            double live = (physics.GammaI + physics.GammaXe) * fission /
-                (physics.LambdaXe + physics.SigmaFast * fast + physics.SigmaThermalCapture * thermal);
+            double iodine = kin.GammaI * fission / kin.LambdaI;
+            double live = (kin.GammaI + kin.GammaXe) * fission /
+                (kin.LambdaXe + kin.SigmaFast * fast + kin.SigmaThermalCapture * thermal);
             double reference = pack.XenonReference!.Average(cycle.Start[i] * joulesPerMwDay, cycle.End[i] * joulesPerMwDay);
-            var advanced = PracticeXenonData.Advance(iodine, live, fission, fast, thermal, 3 * 3600, physics);
+            var advanced = PracticeXenonData.Advance(iodine, live, fission, fast, thermal, 3 * 3600, kin);
             maximumDrift = Math.Max(maximumDrift, Math.Abs(advanced.Xenon - live) / live);
             volume += c.VolumeM3;
             referenceAtoms += reference * c.VolumeM3;
             liveAtoms += live * c.VolumeM3;
-            entries.Add(new StaticAbsorptionOverlayEntry(node.Node, -physics.SigmaFast * live, -physics.SigmaThermal * live));
+            entries.Add(new StaticAbsorptionOverlayEntry(node.Node, -kin.SigmaFast * live, -kin.SigmaThermal * live));
         }
         var remove = Require(StaticAbsorptionOverlay.TryCreate("xenon-audit", entries.ToArray()));
         double worth = raw.Reactivity - FrozenReactivity(model, raw, remove);

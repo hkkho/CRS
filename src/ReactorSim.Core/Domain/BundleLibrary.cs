@@ -59,14 +59,38 @@ namespace ReactorSim.Core
             internal static Cell Mix(in Cell a, in Cell b, double t) => t == 0 ? a : t == 1 ? b : new Cell(a, b, t);
         }
 
+        private static readonly Lazy<CoolantAudit> CoolantData = new Lazy<CoolantAudit>(() =>
+        {
+            using var stream = typeof(BundleLibrary).Assembly.GetManifestResourceStream("ReactorSim.Core.Bundle37CoolantAudit")
+                ?? throw new InvalidDataException("Missing embedded DRAGON coolant audit.");
+            using var reader = new StreamReader(stream, Encoding.UTF8);
+            var json = JObject.Parse(reader.ReadToEnd());
+            var branches = (JObject)json["branches"]!;
+            string[] names = { "reference", "coldDense", "coldLight", "warmDense", "warmLight", "hotFuelNominalCoolant" };
+            var refRows = branches["reference"]!["rows"]!.ToObject<double[][]>()!;
+            var burnups = refRows.Select(r => r[0] * 8.64e7).ToArray();
+            var cells = names.Select(name => branches[name]!["rows"]!.ToObject<double[][]>()!
+                .Select(r => new Cell(r)).ToArray()).ToArray();
+            return new CoolantAudit(burnups, cells);
+        });
+
+        private sealed class CoolantAudit
+        {
+            internal readonly double[] Burnups;
+            internal readonly Cell[][] Cells; // 0:ref, 1:coldDense, 2:coldLight, 3:warmDense, 4:warmLight, 5:hotFuelNominal
+            internal CoolantAudit(double[] burnups, Cell[][] cells) { Burnups = burnups; Cells = cells; }
+        }
+
         private static readonly int[] GridIds = { 22, 3, 23, 11, 1, 10, 24, 2, 25 };
         private readonly double _t0, _t2, _d0, _d2;
         private readonly Cell[][] _grid;
         private readonly double[][] _rows;
         private readonly int _branch;
+        private readonly CoolantAudit? _coolant;
         internal static Cell FreshReferenceFuel => new Cell(Data.Value["branches"]!["reference"]!["rows"]![0]!.ToObject<double[]>()!);
         internal bool IsReference => _branch == 1;
-        internal bool HasFeedback => _t0 != _t2 || _d0 != _d2;
+        internal bool UsesCoolantFeedback => _coolant != null;
+        internal bool HasFeedback => _coolant != null || _t0 != _t2 || _d0 != _d2;
         internal double Buckling(int rowIndex) => _rows[rowIndex][2];
 
         internal BundleLibrary(JObject values)
@@ -76,31 +100,37 @@ namespace ReactorSim.Core
             _t2 = values.Value<double?>("bundle37_fuel_double_k") ?? 960.15;
             _d0 = values.Value<double?>("bundle37_density_zero") ?? 1082.88;
             _d2 = values.Value<double?>("bundle37_density_double") ?? 1082.88;
+            if (_branch == 1 && values.Value<double?>("bundle37_coolant_feedback") == 1)
+                _coolant = CoolantData.Value;
             double[][] Rows(int id) => Data.Value["branches"]![Branches[id - 1]]!["rows"]!.ToObject<double[][]>()!;
             _rows = Rows(_branch);
             // A reference-only transport export can serve a uniform-state
             // comparison. Never synthesize missing feedback branches.
             bool uniformReference = !HasFeedback && _t0 == 960.15 && _d0 == 1082.88;
-            if (_branch == 1 && !uniformReference && Data.Value["branches"]!["hotFuel"] == null)
+            if (_branch == 1 && _coolant == null && !uniformReference && Data.Value["branches"]!["hotFuel"] == null)
                 throw new InvalidDataException("Reference-only lattice data requires --fixed-lattice-state.");
-            _grid = _branch == 1 && !uniformReference
-                ? GridIds.Select(id => Rows(id).Select(r => new Cell(r)).ToArray()).ToArray()
-                : new[] { _rows.Select(r => new Cell(r)).ToArray() };
+            _grid = _coolant != null
+                ? _coolant.Cells
+                : _branch == 1 && !uniformReference
+                    ? GridIds.Select(id => Rows(id).Select(r => new Cell(r)).ToArray()).ToArray()
+                    : new[] { _rows.Select(r => new Cell(r)).ToArray() };
         }
 
         // Prescribed cycle exposures are averaged over every intersecting segment.
         internal Cell[][] Average(double start, double end)
         {
             var result = new Cell[_grid.Length][];
+            int count = _coolant != null ? _coolant.Burnups.Length : _rows.Length;
             for (int g = 0; g < _grid.Length; g++)
             {
                 Cell mean = default;
-                for (int i = 1; i < _rows.Length; i++)
+                for (int i = 1; i < count; i++)
                 {
-                    double x = _rows[i-1][0] * 8.64e7, y = _rows[i][0] * 8.64e7;
+                    double x = _coolant != null ? _coolant.Burnups[i - 1] : _rows[i - 1][0] * 8.64e7;
+                    double y = _coolant != null ? _coolant.Burnups[i] : _rows[i][0] * 8.64e7;
                     double lo = Math.Max(x, start), hi = Math.Min(y, end);
                     if (hi <= lo) continue;
-                    var midpoint = Cell.Mix(_grid[g][i-1], _grid[g][i], ((lo + hi) * .5 - x) / (y - x));
+                    var midpoint = Cell.Mix(_grid[g][i - 1], _grid[g][i], ((lo + hi) * .5 - x) / (y - x));
                     mean = Cell.Mix(mean, midpoint, (hi - lo) / (hi - start));
                 }
                 result[g] = new[] { mean };
@@ -110,6 +140,11 @@ namespace ReactorSim.Core
 
         internal Cell Lookup(int lo, int hi, double w, double power, Cell[][]? average = null)
         {
+            if (_coolant != null)
+            {
+                double burnup = average != null ? 0 : (_rows[lo][0] + w * (_rows[hi][0] - _rows[lo][0])) * 8.64e7;
+                return LookupCoolant(burnup, power, 0.5, average);
+            }
             var grid = average ?? _grid;
             if (average != null) { lo = hi = 0; w = 0; }
             Cell At(int i) => Cell.Mix(grid[i][lo], grid[i][hi], w);
@@ -119,7 +154,48 @@ namespace ReactorSim.Core
             int i = (t < 960.15 ? 0 : 3) + (d < 1082.88 ? 0 : 1);
             double u = t < 960.15 ? (t - 303.15) / 657 : (t - 960.15) / 1113;
             double v = d < 1082.88 ? (d - 758.016) / 324.864 : (d - 1082.88) / 108.288;
-            return Cell.Mix(Cell.Mix(At(i), At(i+1), v), Cell.Mix(At(i+3), At(i+4), v), u);
+            return Cell.Mix(Cell.Mix(At(i), At(i + 1), v), Cell.Mix(At(i + 3), At(i + 4), v), u);
+        }
+
+        /// <summary>
+        /// CANDU-6 1D pressure-tube coolant temperature/density and UO2 fuel temperature
+        /// lookup over the 6-branch E6MLIB coolant audit (moderator fixed at calandria nominal).
+        /// </summary>
+        internal Cell LookupCoolant(double burnupJPerKgHm, double relativePower, double enthalpyFraction,
+            Cell[][]? average = null)
+        {
+            var audit = _coolant!;
+            Cell[][] grid = average ?? audit.Cells;
+            int lo = 0, hi = 0;
+            double w = 0;
+            if (average == null)
+            {
+                var burnups = audit.Burnups;
+                if (burnupJPerKgHm >= burnups[burnups.Length - 1]) { lo = hi = burnups.Length - 1; }
+                else if (burnupJPerKgHm > burnups[0])
+                {
+                    int idx = Array.BinarySearch(burnups, burnupJPerKgHm);
+                    if (idx >= 0) { lo = hi = idx; }
+                    else { hi = ~idx; lo = hi - 1; w = (burnupJPerKgHm - burnups[lo]) / (burnups[hi] - burnups[lo]); }
+                }
+            }
+            Cell At(int b) => Cell.Mix(grid[b][lo], grid[b][hi], w);
+
+            // 1D channel flow: inlet 539.15 K / 845 kg/m^3 -> nominal mean 561 K / 806.4 kg/m^3
+            // -> high-power saturated outlet 583.15 K / 740 kg/m^3 (2-4% boiling quality).
+            double h = Math.Min(1.35, Math.Max(0.0, enthalpyFraction));
+            double coolantK = 539.15 + Math.Min(1.0, h) * (583.15 - 539.15);
+            double coolantKgM3 = Math.Max(740.0, 845.0 - h * 77.2);
+            // UO2 volume-averaged temperature: equals coolant at zero power (~562 K),
+            // 960.15 K at nominal mean power, ~1360 K at 2x mean bundle power.
+            double fuelK = Math.Min(1600.0, Math.Max(539.15, coolantK + 398.0 * Math.Max(0.0, relativePower)));
+
+            double u = (coolantK - 539.15) / (583.15 - 539.15);
+            double v = (845.0 - coolantKgM3) / (845.0 - 740.0);
+            Cell coolantCell = Cell.Mix(Cell.Mix(At(1), At(2), v), Cell.Mix(At(3), At(4), v), u);
+            double s = (fuelK - 960.15) / (1320.0 - 960.15);
+            Cell fuelDelta = At(5).Plus(At(0), -1);
+            return coolantCell.Plus(fuelDelta, s);
         }
 
         internal void Bind(JObject root)
@@ -127,7 +203,7 @@ namespace ReactorSim.Core
             var fuel = new JArray();
             var xe = new JArray();
             var table = root["coefficient_tables"]![0]!;
-            double energy = (double)table["rows"]![0]!["energy_per_fission_j"]!;
+            var poison = PracticeXenonBurnupTable.Embedded;
             for (int i = 0; i < _rows.Length; i++)
             {
                 var r = _rows[i];
@@ -138,7 +214,7 @@ namespace ReactorSim.Core
                     ["absorption_group2_per_m"] = c.A2, ["fission_group1_per_m"] = c.F1,
                     ["fission_group2_per_m"] = c.F2, ["nu_fission_group1_per_m"] = c.N1,
                     ["nu_fission_group2_per_m"] = c.N2, ["downscatter_group1_to_2_per_m"] = c.Down,
-                    ["chi_group1"] = r[13], ["energy_per_fission_j"] = energy });
+                    ["chi_group1"] = r[13], ["energy_per_fission_j"] = poison.EnergyPerFissionJ(exposure) });
                 xe.Add(new JObject { ["burnup_j_per_kg_hm"] = exposure,
                     ["xe135_number_density_m3"] = i == 0 || _branch == 14 ? 0 : r[15] });
             }
@@ -149,48 +225,16 @@ namespace ReactorSim.Core
             reference["reference_specific_power_w_per_kg_hm"] = 1000 *
                 (Data.Value["branches"]![Branches[_branch - 1]]!["changes"]!.Value<double?>("powerMWPerT") ?? 31.9713);
 
-            // Derive the cell-homogenized thermal capture cross section from the
-            // reference lattice's own equilibrium balance nearest 3 MWd/kg so live
-            // Bateman xenon matches DRAGON's tabulated N_Xe with zero bias at
-            // reference power.  Fast capture comes from the paired withoutXe135
-            // branch when present.  Both capture and diffusion use worth scale 1.0.
-            var branches = Data.Value["branches"]!;
-            var withXe = (JArray)branches["reference"]!["rows"]!;
-            int refIdx = Enumerable.Range(1, withXe.Count - 1)
-                .OrderBy(k => Math.Abs((double)withXe[k][0]! - 3000)).First();
-            double refXeDensity = (double)withXe[refIdx][15]!;
-            double fastCapture = 0;
-            if (branches["withoutXe135"]?["rows"] is JArray withoutXe)
-            {
-                double deltaDensity = refXeDensity - (double)withoutXe[refIdx][15]!;
-                if (deltaDensity > 0)
-                    fastCapture = Math.Max(0, ((double)withXe[refIdx][5]! - (double)withoutXe[refIdx][5]!) / deltaDensity);
-            }
-            double nodeVolume = (double)root["geometry"]!["node_volume_m3"]!;
-            double refPowerWPerKg = 1000 *
-                (Data.Value["reference"]!.Value<double?>("powerMWPerT") ?? 31.9713);
-            double fissionRateRef = refPowerWPerKg * SyntheticGameCoreState.DefaultHeavyMetalMassKg /
-                (nodeVolume * energy);
-            double b2Ref = (double)withXe[refIdx][2]!;
-            double d2Ref = (double)withXe[refIdx][4]!;
-            double a2Ref = (double)withXe[refIdx][6]!;
-            double f1Ref = (double)withXe[refIdx][7]!;
-            double f2Ref = (double)withXe[refIdx][8]!;
-            double s12Ref = (double)withXe[refIdx][11]!;
-            double s21Ref = (double)withXe[refIdx][12]!;
-            double fluxRatio = s12Ref / (a2Ref + s21Ref + d2Ref * b2Ref);
-            double phi1Ref = fissionRateRef / (f1Ref + f2Ref * fluxRatio);
-            double phi2Ref = phi1Ref * fluxRatio;
-            double gammaI = (double)root["xenon_kinetics"]!["iodine_yield"]!;
-            double gammaXe = (double)root["xenon_kinetics"]!["xenon_yield"]!;
-            double thermalCapture = ((gammaI + gammaXe) * fissionRateRef / refXeDensity
-                - PracticeXenonData.LambdaXe - fastCapture * phi1Ref) / phi2Ref;
+            // Bind the ~3 MWd/kg DRAGON EDI microscopic capture and fission yields as
+            // the pack's nominal xenon_kinetics scalars; live Bateman steps and overlays
+            // interpolate the full 32-point burnup table from bundle37-poison-audit.json.
+            var refKinetics = poison.At(3064.31885 * 8.64e7);
             root["xenon_kinetics"] = new JObject
             {
-                ["iodine_yield"] = gammaI,
-                ["xenon_yield"] = gammaXe,
-                ["fast_capture_m2"] = fastCapture,
-                ["thermal_capture_m2"] = thermalCapture,
+                ["iodine_yield"] = refKinetics.GammaI,
+                ["xenon_yield"] = refKinetics.GammaXe,
+                ["fast_capture_m2"] = refKinetics.SigmaFast,
+                ["thermal_capture_m2"] = refKinetics.SigmaThermalCapture,
                 ["thermal_worth_scale"] = 1.0
             };
 

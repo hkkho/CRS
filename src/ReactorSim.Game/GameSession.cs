@@ -277,9 +277,11 @@ namespace ReactorSim.Game
                 var afterFuel = next._practiceRrs.ZoneFills;
                 var afterFuelProjection = next._demo && movements.Count > 0 ? next.CurrentEquilibriumProjection : null;
                 double afterFuelAmplitude = next.CurrentPowerFraction();
-                if (!next.IsRunTerminal && next._runtime.SimulationTimeSeconds < end)
+                while (!next.IsRunTerminal && next._runtime.SimulationTimeSeconds < end)
                 {
-                    var planned = next._runtime.TryPlanSimulationStep(end - next._runtime.SimulationTimeSeconds);
+                    double remaining = end - next._runtime.SimulationTimeSeconds;
+                    double stepSeconds = next._threeHour ? Math.Min(10_800, remaining) : remaining;
+                    var planned = next._runtime.TryPlanSimulationStep(stepSeconds);
                     if (!planned.IsValid) { Result = live.Rejected(planned.FirstDiagnostic.Code, planned.FirstDiagnostic.Message); return; }
                     var transaction = next.TryBuildDailyAdvance(planned.Value);
                     if (predicted && (!transaction.IsValid ||
@@ -671,8 +673,8 @@ namespace ReactorSim.Game
                     RefuellingIneligibilityReason(channelIndex));
             }
 
-            if (shiftCount != 8)
-                return Rejected("GameRefuelling.ShiftCount.Unsupported", "Refuelling uses eight fresh bundles per move.");
+            if (shiftCount != 4 && shiftCount != 8)
+                return Rejected("GameRefuelling.ShiftCount.Unsupported", "Refuelling uses four or eight fresh bundles per move.");
             if (channelIndex >= CurrentSpatialCandidate.DataPack.Layout.ChannelCount)
                 return Rejected("GameRefuelling.Channel.OutOfRange", "Choose a channel from 0 through " + (CurrentSpatialCandidate.DataPack.Layout.ChannelCount - 1) + ".");
             ContractValidationResult<GameRefuellingResult> result = TryRefuel(
@@ -1057,7 +1059,9 @@ namespace ReactorSim.Game
                 double simulationTimeSeconds,
                 FullCoreDiffusionSolveResult? warmStart = null,
                 PracticeXenonState? xenon = null,
-                bool predictRefuel = false)
+                bool predictRefuel = false,
+                double? maxFillMovement = null,
+                double? powerFraction = null)
         {
             if (coreState == null)
             {
@@ -1081,7 +1085,9 @@ namespace ReactorSim.Game
                 previousRrs,
                 simulationTimeSeconds,
                 warmStart,
-                (xenon ?? _xenon).BuildOverlay(_nonfuelNodes), settleReferenceShape: true, predictRefuel: predictRefuel);
+                (xenon ?? _xenon).BuildOverlay(_nonfuelNodes), settleReferenceShape: true, predictRefuel: predictRefuel,
+                maxFillMovement: maxFillMovement,
+                powerFraction: powerFraction ?? CurrentPowerFraction());
         }
 
         /// <summary>One frozen-power/flux exposure interval and one end-of-day
@@ -1120,7 +1126,8 @@ namespace ReactorSim.Game
             var version = TryNextPowerProjectionVersion(transaction.PowerProjectionVersion);
             if (!version.IsValid) return InvalidTransaction(version.FirstDiagnostic.Code, version.FirstDiagnostic.Path, version.FirstDiagnostic.Message);
             transaction.PowerProjectionVersion = version.Value;
-            var solved = TryBuildScheduledShape(transaction, segment.SimulationTimeEndSeconds);
+            var solved = TryBuildScheduledShape(transaction, segment.SimulationTimeEndSeconds,
+                PracticeLiquidZoneRrsIdentity.MaxFillMovementForInterval(seconds), amplitude);
             if (!solved.IsValid) return InvalidTransaction(solved.FirstDiagnostic.Code, solved.FirstDiagnostic.Path, solved.FirstDiagnostic.Message);
             return ContractValidationResult<PracticeCandidate>.Valid(transaction.Freeze(advance, amplitude));
         }
@@ -1376,7 +1383,9 @@ namespace ReactorSim.Game
 
         private ContractValidationResult<bool> TryBuildScheduledShape(
             PracticeAdvanceBuilder transaction,
-            double simulationTimeSeconds)
+            double simulationTimeSeconds,
+            double? maxFillMovement = null,
+            double? powerFraction = null)
         {
             if (!AreSameSimulationTime(
                     transaction.Rrs.SimulationTimeSeconds,
@@ -1394,7 +1403,9 @@ namespace ReactorSim.Game
                     transaction.Rrs,
                     simulationTimeSeconds,
                     transaction.SpatialCandidate.SpatialSolve,
-                    transaction.Xenon);
+                    transaction.Xenon,
+                    maxFillMovement: maxFillMovement,
+                    powerFraction: powerFraction);
             if (!regulated.IsValid)
             {
                 return InvalidTransactionBoolean(

@@ -177,13 +177,17 @@ namespace ReactorSim.Core
             FullCoreDiffusionModel owner,
             BundleInventory inventory,
             SpatialCoefficientSet baseCoefficients,
-            Digest32 inventoryBindingDigest, FullCoreDiffusionSolveResult? feedbackReference)
+            Digest32 inventoryBindingDigest, FullCoreDiffusionSolveResult? feedbackReference,
+            double powerFraction = 1.0,
+            (double Fast, double Thermal)[]? baseDiffusion = null)
         {
             Owner = owner;
             Inventory = inventory;
             BaseCoefficients = baseCoefficients;
             InventoryBindingDigest = inventoryBindingDigest;
             FeedbackReference = feedbackReference;
+            PowerFraction = powerFraction;
+            BaseDiffusion = baseDiffusion;
         }
 
         internal FullCoreDiffusionModel Owner { get; }
@@ -194,6 +198,8 @@ namespace ReactorSim.Core
 
         internal Digest32 InventoryBindingDigest { get; }
         internal FullCoreDiffusionSolveResult? FeedbackReference { get; }
+        internal double PowerFraction { get; }
+        internal (double Fast, double Thermal)[]? BaseDiffusion { get; }
     }
 
     /// <summary>
@@ -204,6 +210,38 @@ namespace ReactorSim.Core
     /// </summary>
     public sealed partial class FullCoreDiffusionModel
     {
+        private readonly struct LzcCompartmentOverlap
+        {
+            public readonly int ZoneId;
+            public readonly double Area;
+            public readonly double YMin;
+            public readonly double YMax;
+            public readonly double Bottom;
+            public readonly double Top;
+
+            public LzcCompartmentOverlap(int zoneId, double area, double yMin, double yMax, double bottom, double top)
+            {
+                ZoneId = zoneId;
+                Area = area;
+                YMin = yMin;
+                YMax = yMax;
+                Bottom = bottom;
+                Top = top;
+            }
+        }
+
+        private readonly struct LzcNodeOverlapGroup
+        {
+            public readonly int FlatIndex;
+            public readonly LzcCompartmentOverlap[] Compartments;
+
+            public LzcNodeOverlapGroup(int flatIndex, LzcCompartmentOverlap[] compartments)
+            {
+                FlatIndex = flatIndex;
+                Compartments = compartments;
+            }
+        }
+
         private readonly PracticeLatticeGrid? _grid;
         private readonly CoreTopology _topology;
         private readonly SpatialStencil _stencil;
@@ -215,6 +253,8 @@ namespace ReactorSim.Core
         private readonly HashSet<NodeKey> _nonfuelNodeSet;
         private SpatialCoefficientSet? _validatedTopologyConductanceTemplate;
         private readonly DeviceField? _dryDevices;
+        private readonly LzcNodeOverlapGroup[]? _lzcNodeOverlaps;
+        private readonly int[]? _lzcModifiedIndices;
 
         // Project-authored synthetic heavy-water moderator row.  These are
         // explicit practice-model constants: transport and downscatter are
@@ -264,6 +304,47 @@ namespace ReactorSim.Core
             if (dataPack.PracticePhysics.Local.RefineDevices)
                 Mesh = new DeviceMesh(stencil, dataPack, _edgeConductances, _boundaryConductances);
             _dryDevices = dataPack.PracticePhysics.Local.DeviceSupercells?.Map(stencil, dataPack.Layout, null);
+            if (dataPack.PracticePhysics.Local.DeviceSupercells != null)
+            {
+                BuildLzcOverlapTable(stencil, dataPack.Layout, _nonfuelNodeSet, out _lzcNodeOverlaps, out _lzcModifiedIndices);
+            }
+        }
+
+        private static void BuildLzcOverlapTable(
+            SpatialStencil stencil,
+            CoreLayout layout,
+            HashSet<NodeKey> nonfuelNodes,
+            out LzcNodeOverlapGroup[] groups,
+            out int[] modifiedIndices)
+        {
+            const double pitch = PracticeAdjusters.LatticePitchM, length = PracticeAdjusters.BundleLengthM;
+            var groupList = new List<LzcNodeOverlapGroup>();
+            var indexList = new List<int>();
+            var compList = new List<LzcCompartmentOverlap>(4);
+            foreach (var node in stencil.Nodes)
+            {
+                if (nonfuelNodes.Contains(node.Node)) continue;
+                var pos = layout.GetPosition(node.Node.ChannelId.Value);
+                double x = (pos.Column - 10.5) * pitch, y = (10.5 - pos.DisplayRow) * pitch;
+                double z = (node.Node.Position.Value + 0.5) * length;
+                double yMin = y - pitch / 2, yMax = y + pitch / 2;
+                compList.Clear();
+                foreach (var tube in PracticeLiquidZoneTubes.Compartments)
+                {
+                    double area = PracticeLiquidZoneTubes.Overlap(x - pitch / 2, x + pitch / 2, tube.HorizontalCentreM - pitch, tube.HorizontalCentreM + pitch) / pitch *
+                        Math.Max(0, 1 - Math.Abs(z - tube.AxialCentreM) / length);
+                    double bottom = tube.VerticalMinimumM, top = tube.VerticalMaximumM;
+                    if (area < 1e-12 || PracticeLiquidZoneTubes.Overlap(yMin, yMax, bottom, top) / pitch < 1e-12) continue;
+                    compList.Add(new LzcCompartmentOverlap((int)tube.ZoneId, area, yMin, yMax, bottom, top));
+                }
+                if (compList.Count > 0)
+                {
+                    groupList.Add(new LzcNodeOverlapGroup(node.FlatIndex, compList.ToArray()));
+                    indexList.Add(node.FlatIndex);
+                }
+            }
+            groups = groupList.ToArray();
+            modifiedIndices = indexList.ToArray();
         }
 
         public FullCoreDiffusionDataPack DataPack
@@ -516,7 +597,8 @@ namespace ReactorSim.Core
         }
 
         internal ContractValidationResult<FullCoreDiffusionPreparedSolve> TryPrepareSolve(
-            IEnumerable<BundleState> bundles, FullCoreDiffusionSolveResult? previous = null)
+            IEnumerable<BundleState> bundles, FullCoreDiffusionSolveResult? previous = null,
+            double powerFraction = 1.0)
         {
             if (bundles == null)
             {
@@ -537,7 +619,8 @@ namespace ReactorSim.Core
             }
 
             ContractValidationResult<SpatialCoefficientSet> coefficientResult =
-                BuildCoefficientSet(inventoryResult.Value, previous: previous);
+                BuildCoefficientSet(inventoryResult.Value, previous: previous, powerFraction: powerFraction,
+                    diffusionOut: out (double Fast, double Thermal)[]? baseDiffusion);
             if (!coefficientResult.IsValid)
             {
                 return ContractValidationResult<FullCoreDiffusionPreparedSolve>.Invalid(
@@ -554,7 +637,7 @@ namespace ReactorSim.Core
                     this,
                     inventoryResult.Value,
                     coefficientResult.Value,
-                    inventoryDigest, previous));
+                    inventoryDigest, previous, powerFraction, baseDiffusion));
         }
 
         internal ContractValidationResult<FullCoreDiffusionSolveResult> TrySolveFrom(
@@ -617,8 +700,10 @@ namespace ReactorSim.Core
 
                 if (staticAbsorptionOverlay.TransportZoneFills is { } fills)
                 {
-                    var deviceCoefficients = BuildCoefficientSet(prepared.Inventory,
-                        previous: prepared.FeedbackReference, zoneFills: fills);
+                    var deviceCoefficients = TryApplyTransportZoneFillsIncremental(prepared, fills) ??
+                        BuildCoefficientSet(prepared.Inventory,
+                            previous: prepared.FeedbackReference, zoneFills: fills,
+                            powerFraction: prepared.PowerFraction);
                     if (!deviceCoefficients.IsValid) return InvalidSolve(deviceCoefficients.FirstDiagnostic.Code,
                         deviceCoefficients.FirstDiagnostic.Path, deviceCoefficients.FirstDiagnostic.Message);
                     coefficients = deviceCoefficients.Value;
@@ -1541,15 +1626,88 @@ namespace ReactorSim.Core
             return value == 0.0 ? 0.0 : value;
         }
 
+        private ContractValidationResult<SpatialCoefficientSet>? TryApplyTransportZoneFillsIncremental(
+            FullCoreDiffusionPreparedSolve prepared,
+            IReadOnlyList<double> zoneFills)
+        {
+            if (_lzcNodeOverlaps == null || _lzcModifiedIndices == null || prepared.BaseDiffusion == null)
+                return null;
+            var supercells = _dataPack.PracticePhysics.Local.DeviceSupercells;
+            var unscaledTemplate = System.Threading.Volatile.Read(ref _validatedTopologyConductanceTemplate);
+            if (supercells == null || unscaledTemplate == null)
+                return null;
+
+            const double pitch = PracticeAdjusters.LatticePitchM;
+            var baseNodes = prepared.BaseCoefficients.Nodes;
+            var nodes = new SpatialNodeCoefficients[baseNodes.Count];
+            for (int i = 0; i < baseNodes.Count; i++)
+                nodes[i] = baseNodes[i];
+
+            var factors = ((double Fast, double Thermal)[])prepared.BaseDiffusion.Clone();
+            var slots = prepared.Inventory.Slots;
+            for (int g = 0; g < _lzcNodeOverlaps.Length; g++)
+            {
+                ref readonly var group = ref _lzcNodeOverlaps[g];
+                int idx = group.FlatIndex;
+                var comps = group.Compartments;
+                double weight = 0;
+                for (int c = 0; c < comps.Length; c++)
+                {
+                    ref readonly var comp = ref comps[c];
+                    double fill = zoneFills[comp.ZoneId];
+                    double v = PracticeLiquidZoneTubes.Overlap(
+                        comp.YMin, comp.YMax, comp.Bottom, comp.Bottom + fill * (comp.Top - comp.Bottom)) / pitch;
+                    weight += comp.Area * v;
+                }
+
+                if (weight == 0) continue;
+                double burnup = slots[idx]!.CurrentBurnupJPerKgHm;
+                var w = supercells.GetWaterIncrement(burnup);
+                var baseNode = nodes[idx];
+                nodes[idx] = new SpatialNodeCoefficients(
+                    baseNode.Node,
+                    baseNode.VolumeM3,
+                    baseNode.AbsorptionGroup1PerM + w.A1 * weight,
+                    baseNode.AbsorptionGroup2PerM + w.A2 * weight,
+                    baseNode.DownscatterGroup1To2PerM + w.Down * weight,
+                    baseNode.FissionGroup1PerM + w.F1 * weight,
+                    baseNode.FissionGroup2PerM + w.F2 * weight,
+                    baseNode.NuFissionGroup1PerM + w.N1 * weight,
+                    baseNode.NuFissionGroup2PerM + w.N2 * weight,
+                    baseNode.ChiGroup1,
+                    baseNode.ChiGroup2,
+                    baseNode.EnergyPerFissionJ,
+                    baseNode.PowerResponse,
+                    baseNode.HasFissionCrossSections,
+                    baseNode.UpscatterGroup2To1PerM + w.Up * weight);
+                factors[idx] = (
+                    factors[idx].Fast + (w.D1 * weight) / 0.015,
+                    factors[idx].Thermal + (w.D2 * weight) / 0.0075);
+            }
+
+            return prepared.BaseCoefficients.TryWithIncrementalInteriorUpdates(
+                unscaledTemplate, nodes, factors, _lzcModifiedIndices);
+        }
+
         private ContractValidationResult<SpatialCoefficientSet> BuildCoefficientSet(
             BundleInventory inventory, BurnupCoefficientValues[]? averagedValues = null,
             FullCoreDiffusionSolveResult? previous = null, BundleLibrary.Cell[][][]? cycle = null,
             DeviceField? deviceField = null, CircularBoundary? circular = null, IReadOnlyList<double>? zoneFills = null,
-            (double Start, double End)[]? deviceExposure = null)
+            (double Start, double End)[]? deviceExposure = null, double powerFraction = 1.0)
+            => BuildCoefficientSet(inventory, out _, averagedValues, previous, cycle, deviceField, circular,
+                zoneFills, deviceExposure, powerFraction);
+
+        private ContractValidationResult<SpatialCoefficientSet> BuildCoefficientSet(
+            BundleInventory inventory, out (double Fast, double Thermal)[]? diffusionOut,
+            BurnupCoefficientValues[]? averagedValues = null,
+            FullCoreDiffusionSolveResult? previous = null, BundleLibrary.Cell[][][]? cycle = null,
+            DeviceField? deviceField = null, CircularBoundary? circular = null, IReadOnlyList<double>? zoneFills = null,
+            (double Start, double End)[]? deviceExposure = null, double powerFraction = 1.0)
         {
 #if RUNTIME_PROFILE
             using var profileScope = ReactorSim.Core.RuntimeProfile.Measure("base-coefficients");
 #endif
+            diffusionOut = null;
             var tables = _dataPack.CoefficientTables.ToDictionary(
                 table => table.MaterialVariantId,
                 table => table);
@@ -1561,8 +1719,33 @@ namespace ReactorSim.Core
             deviceField ??= zoneFills == null ? _dryDevices : response.DeviceSupercells!.Map(_stencil, _dataPack.Layout, zoneFills);
             var library = response.Library;
             var diffusion = library == null ? null : new (double Fast, double Thermal)[_stencil.NodeCount];
+            diffusionOut = diffusion;
+            double clampedPowerFraction = Math.Max(0.0, powerFraction);
             double powerScale = previous == null || !response.HasFeedback ? 0 :
-                _stencil.NodeCount * _dataPack.PracticeThermalPowerMultiplier / previous.TotalPowerWatts;
+                _stencil.NodeCount * _dataPack.PracticeThermalPowerMultiplier * clampedPowerFraction / previous.TotalPowerWatts;
+
+            double[]? enthalpy = null;
+            if (library?.UsesCoolantFeedback == true)
+            {
+                enthalpy = new double[_stencil.NodeCount];
+                int bundleCount = (int)_topology.BundlePositionCount;
+                for (uint ch = 0; ch < _topology.ChannelCount; ch++)
+                {
+                    bool reverse = Candu6CoreTopologyFactory.GetFlowDirection(
+                        _dataPack.Layout.GetPosition(ch)) == FlowDirection.EndBtoEndA;
+                    int offset = checked((int)ch * bundleCount);
+                    double cumulative = 0;
+                    for (int step = 0; step < bundleCount; step++)
+                    {
+                        int pos = reverse ? bundleCount - 1 - step : step;
+                        int flat = offset + pos;
+                        double pRel = powerScale == 0 ? clampedPowerFraction : previous!.NodePowerWatts[flat] * powerScale;
+                        double dH = pRel / bundleCount;
+                        enthalpy[flat] = cumulative + 0.5 * dH;
+                        cumulative += dH;
+                    }
+                }
+            }
 
             foreach (SpatialNodeStencil node in _stencil.Nodes)
             {
@@ -1611,12 +1794,14 @@ namespace ReactorSim.Core
 
                 BurnupCoefficientValues values = averagedValues == null
                     ? lookup.Value.Coefficients : averagedValues[node.FlatIndex];
-                double relativePower = powerScale == 0 ? 1 : previous!.NodePowerWatts[node.FlatIndex] * powerScale;
+                double relativePower = powerScale == 0 ? clampedPowerFraction : previous!.NodePowerWatts[node.FlatIndex] * powerScale;
                 if (library != null)
                 {
                     var average = cycle?[node.FlatIndex];
                     var b = lookup.Value;
-                    var c = library.Lookup(b.BracketLowerIndex, b.BracketUpperIndex, b.InterpolationFraction, relativePower, average);
+                    var c = library.UsesCoolantFeedback
+                        ? library.LookupCoolant(burnup, relativePower, enthalpy![node.FlatIndex], average)
+                        : library.Lookup(b.BracketLowerIndex, b.BracketUpperIndex, b.InterpolationFraction, relativePower, average);
                     if (deviceField != null)
                     {
                         var interval = deviceExposure?[node.FlatIndex];

@@ -95,6 +95,8 @@ namespace ReactorSim.Game
         public ShiftProgress Shift { get; }
         public RefuellingMovement? LastFuelMovement { get; }
         public IReadOnlyList<GameRefuellingPlan> RefuellingPlans { get; } = System.Array.AsReadOnly(new[] {
+            new GameRefuellingPlan(GameRefuellingDirection.TowardEndA, 4),
+            new GameRefuellingPlan(GameRefuellingDirection.TowardEndB, 4),
             new GameRefuellingPlan(GameRefuellingDirection.TowardEndA, 8),
             new GameRefuellingPlan(GameRefuellingDirection.TowardEndB, 8) });
 

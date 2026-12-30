@@ -39,13 +39,22 @@ public sealed class BundleLibraryTests
     {
         var pack = Pack(1);
         var physics = pack.PracticePhysics;
-        Assert.InRange(physics.SigmaFast, 2.33e-24, 2.34e-24);
-        Assert.InRange(physics.SigmaThermalCapture, 1.28e-22, 1.30e-22);
+        Assert.InRange(physics.SigmaFast, 2.0e-26, 2.1e-26);
+        Assert.InRange(physics.SigmaThermalCapture, 1.22e-22, 1.24e-22);
         Assert.Equal(physics.SigmaThermalCapture, physics.SigmaThermal);
 
-        // At the ~3 MWd/kg reference knot and reference specific power, Bateman
-        // equilibrium N_Xe must match DRAGON's tabulated homogenized inventory.
+        // Burnup-dependent heating and xenon kinetics vary from fresh to discharge fuel.
         var table = pack.CoefficientTables.Single();
+        Assert.True(table.Rows[table.Rows.Count - 1].Coefficients.EnergyPerFissionJ >
+            table.Rows[0].Coefficients.EnergyPerFissionJ * 1.04);
+        var freshK = physics.KineticsAt(0);
+        var dischargeK = physics.KineticsAt(9588 * 8.64e7);
+        Assert.True(dischargeK.GammaXe > freshK.GammaXe * 3.5);
+        Assert.True(dischargeK.SigmaThermalCapture < freshK.SigmaThermalCapture);
+
+        // At the ~3 MWd/kg reference knot and reference specific power, Bateman
+        // equilibrium N_Xe with DRAGON EDI capture and B1 flux ratio matches DRAGON's
+        // tabulated homogenized inventory within 1%.
         int idx = Enumerable.Range(1, table.Rows.Count - 1)
             .OrderBy(k => System.Math.Abs(table.Rows[k].BurnupJPerKgHm - 3000 * 8.64e7)).First();
         var row = table.Rows[idx];
@@ -61,7 +70,7 @@ public sealed class BundleLibraryTests
         double phi2 = phi1 * ratio;
         double batemanXe = (physics.GammaI + physics.GammaXe) * fissionRate /
             (PracticeXenonData.LambdaXe + physics.SigmaFast * phi1 + physics.SigmaThermalCapture * phi2);
-        Assert.InRange(System.Math.Abs(batemanXe - refXe) / refXe, 0, 1e-6);
+        Assert.InRange(System.Math.Abs(batemanXe - refXe) / refXe, 0, 0.01);
 
         var scaled = Require(FullCoreDiffusionDataPack.TryLoadPracticeOverrides(new Dictionary<string, double>
         {
@@ -70,6 +79,7 @@ public sealed class BundleLibraryTests
         })).PracticePhysics;
         Assert.Equal(physics.SigmaThermal * 1.5, scaled.SigmaThermalCapture);
         Assert.Equal(scaled.SigmaThermalCapture, scaled.SigmaThermal);
+        Assert.Equal(freshK.SigmaThermalCapture * 1.5, scaled.KineticsAt(0).SigmaThermalCapture);
     }
 
     [Fact]
@@ -255,5 +265,49 @@ public sealed class BundleLibraryTests
         Assert.NotEqual(uniform.Coefficients.Nodes[0].AbsorptionGroup1PerM,
             withFeedback.Coefficients.Nodes[0].AbsorptionGroup1PerM);
         Assert.NotEqual(uniform.EffectiveK, withFeedback.EffectiveK);
+    }
+
+    [Fact]
+    public void CoolantFeedbackFollowsBidirectionalChannelFlowAndPowerFraction()
+    {
+        var pack = Pack(1, ("coolant_feedback", 1));
+        var model = Require(FullCoreDiffusionModel.TryCreateCandu6(pack));
+        var bundles = SyntheticGameCoreState.CreatePractice().EnumerateBundles().ToArray();
+        var fullPower = Require(model.TryPrepareSolve(bundles, powerFraction: 1.0)).BaseCoefficients;
+        var halfPower = Require(model.TryPrepareSolve(bundles, powerFraction: 0.5)).BaseCoefficients;
+
+        // Adjacent channels with opposite flow directions have mirrored inlet/outlet coolant density.
+        Assert.True(Candu6CoreTopologyFactory.TryGetChannelIndex(10, 10, out uint chA));
+        Assert.True(Candu6CoreTopologyFactory.TryGetChannelIndex(11, 10, out uint chB));
+        Assert.NotEqual(
+            Candu6CoreTopologyFactory.GetFlowDirection(pack.Layout.GetPosition(chA)),
+            Candu6CoreTopologyFactory.GetFlowDirection(pack.Layout.GetPosition(chB)));
+
+        var aEnd0 = fullPower.Nodes[(int)(chA * 12)];
+        var aEnd11 = fullPower.Nodes[(int)(chA * 12 + 11)];
+        Assert.NotEqual(aEnd0.DownscatterGroup1To2PerM, aEnd11.DownscatterGroup1To2PerM);
+
+        // Operating at 50% power changes fuel temperature and coolant enthalpy in the prepared coefficients.
+        Assert.NotEqual(fullPower.Nodes[(int)(chA * 12 + 6)].AbsorptionGroup1PerM,
+            halfPower.Nodes[(int)(chA * 12 + 6)].AbsorptionGroup1PerM);
+    }
+
+    [Fact]
+    public void TrySolvePreparedWithTransportZoneFillsPreservesPowerFraction()
+    {
+        var pack = Require(FullCoreDiffusionDataPack.TryLoadReferencePractice());
+        var model = Require(FullCoreDiffusionModel.TryCreateCandu6(pack));
+        var bundles = SyntheticGameCoreState.CreatePractice().EnumerateBundles().ToArray();
+        var zoneOverlay = Require(pack.CreatePracticeZoneMapping()
+            .TryBuildOverlay(Enumerable.Repeat(0.5, 14).ToArray()));
+
+        var preparedFull = Require(model.TryPrepareSolve(bundles, powerFraction: 1.0));
+        var preparedHalf = Require(model.TryPrepareSolve(bundles, powerFraction: 0.5));
+        var solveFull = Require(model.TrySolvePrepared(preparedFull, PracticeBurnupCalibration.NominalPowerWatts,
+            1.0, null, null, zoneOverlay));
+        var solveHalf = Require(model.TrySolvePrepared(preparedHalf, PracticeBurnupCalibration.NominalPowerWatts,
+            1.0, null, null, zoneOverlay));
+
+        Assert.NotEqual(solveFull.EffectiveK, solveHalf.EffectiveK);
     }
 }

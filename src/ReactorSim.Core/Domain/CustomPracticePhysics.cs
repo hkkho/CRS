@@ -33,11 +33,23 @@ namespace ReactorSim.Core
             SigmaThermalCapture = thermalCaptureM2 * Scale("xenon_thermal_absorption_multiplier");
             // Legacy synthetic packs can fit the compact group's worth separately.
             SigmaThermal = SigmaThermalCapture * thermalWorthScale;
+            if (Local.Library != null)
+            {
+                BurnupTable = PracticeXenonBurnupTable.Embedded.Scale(
+                    Scale("iodine_yield_multiplier"),
+                    Scale("xenon_yield_multiplier"),
+                    LambdaI,
+                    LambdaXe,
+                    values.Value<double?>("xenon_fast_absorption_m2"),
+                    Scale("xenon_thermal_absorption_multiplier"),
+                    thermalWorthScale);
+            }
         }
 
         internal PracticeIncrements? Increments { get; }
         internal CoreLayout Layout { get; }
         internal PracticeLocalResponse Local { get; }
+        internal PracticeXenonBurnupTable? BurnupTable { get; }
         public double ThermalPowerMultiplier { get; }
         public double ZoneFastAbsorption { get; }
         public double ZoneThermalAbsorption { get; }
@@ -48,6 +60,11 @@ namespace ReactorSim.Core
         public double SigmaFast { get; }
         public double SigmaThermal { get; }
         public double SigmaThermalCapture { get; }
+
+        internal XenonKineticsPoint KineticsAt(double burnupJPerKgHm) =>
+            BurnupTable != null
+                ? BurnupTable.At(burnupJPerKgHm)
+                : new XenonKineticsPoint(GammaI, GammaXe, LambdaI, LambdaXe, SigmaFast, SigmaThermalCapture, SigmaThermal);
     }
 
     public sealed partial class FullCoreDiffusionDataPack
@@ -225,15 +242,18 @@ namespace ReactorSim.Core
                     "The explicit reflector requires bundle diffusion coefficients.");
             if (practice["device_supercells"] != null)
             {
-                if (practice.Value<double>("device_supercells") != 1 || branch == 0)
+                double deviceMode = practice.Value<double>("device_supercells");
+                if ((deviceMode != 1 && deviceMode != 2) || branch == 0)
                     return Invalid("CustomPhysics.Devices.Lattice", "practice.device_supercells",
-                        "Transport device supercells require a DRAGON bundle branch and a setting of 1.");
+                        "Transport device supercells require a DRAGON bundle branch and a setting of 1 or 2.");
                 if (practice.Value<double>("lzc_fast_absorption_multiplier") != 1 ||
                     practice.Value<double>("lzc_thermal_absorption_multiplier") != 1 ||
                     overrides.Keys.Any(k => k.StartsWith("adjusters.", StringComparison.Ordinal)))
                     return Invalid("CustomPhysics.Devices.Conflict", "practice.device_supercells",
                         "Reset synthetic adjuster and liquid-zone absorption settings to use transport device supercells.");
-                root["device_supercell_identity"] = DeviceSupercell.Embedded.Identity;
+                root["device_supercell_identity"] = deviceMode == 2
+                    ? DeviceSupercell.EmbeddedSeries.Identity
+                    : DeviceSupercell.Embedded.Identity;
             }
             if (branch > 0)
             {

@@ -63,7 +63,7 @@ public sealed partial class PlaytestBridgeTests
     public void FuelMovementAndPlansSurviveFullCompactAndRejectedResponses()
     {
         var start = Parse(PlaytestBridge.Initialize(PlayRequest));
-        Assert.Equal(2, start.GetProperty("snapshot").GetProperty("refuellingPlans").GetArrayLength());
+        Assert.Equal(4, start.GetProperty("snapshot").GetProperty("refuellingPlans").GetArrayLength());
         var moved = Parse(PlaytestBridge.Dispatch(CompactCommand(start.GetProperty("sequence").GetUInt64(), "commit-refuel",
             "\"request\":{\"channelIndex\":210,\"directionId\":\"toward-end-a\",\"shiftCount\":8,\"fuelTypeId\":\"NAT-U-SYNTHETIC\"}")));
         AssertAccepted(moved);

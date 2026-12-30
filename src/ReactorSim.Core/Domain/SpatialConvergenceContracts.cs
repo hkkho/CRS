@@ -259,6 +259,10 @@ namespace ReactorSim.Core
         private const string InvalidStateReason = "invalid_state";
         private const string InnerSolveReason = "inner_solve_failed";
         private const string CounterOverflowReason = "iteration_counter_overflow";
+        private const int AndersonHistoryDepth = 3;
+        private const double AndersonMaxGammaL1 = 10.0;
+        private const double AndersonMaxResidualGrowth = 5.0;
+        private const double AndersonPivotTolerance = 1e-14;
 
         private readonly SpatialEigenIteration _iteration;
         private readonly SpatialConvergencePolicy _policy;
@@ -380,6 +384,7 @@ namespace ReactorSim.Core
             }
 
             SpatialEigenIterationState current = _iteration.InitialState;
+            AndersonAccelerator? anderson = null;
             double? lastDeltaKAbsolute = null;
             double? lastDeltaKRelative = null;
             double? lastResidualAbsolute = null;
@@ -567,6 +572,29 @@ namespace ReactorSim.Core
                             diagnostics));
                 }
 
+                if (outerIteration + 1 < _policy.MaximumIterations)
+                {
+                    anderson ??= new AndersonAccelerator(_stencil.NodeCount, AndersonHistoryDepth);
+                    if (anderson.TryExtrapolate(
+                            current,
+                            next,
+                            out double extrapolatedK,
+                            out double[] extrapolatedG1,
+                            out double[] extrapolatedG2) &&
+                        _iteration.TryCreateExtrapolatedState(
+                            next.Iteration,
+                            extrapolatedK,
+                            extrapolatedG1,
+                            extrapolatedG2,
+                            out SpatialEigenIterationState? extrapolatedState) &&
+                        extrapolatedState != null &&
+                        TryComputeSourceShape(extrapolatedState, _previousSourceShape))
+                    {
+                        current = extrapolatedState;
+                        continue;
+                    }
+                }
+
                 Array.Copy(_nextSourceShape, _previousSourceShape, _nextSourceShape.Length);
                 current = next;
             }
@@ -592,6 +620,355 @@ namespace ReactorSim.Core
                     nonFiniteValueCount: 0,
                     failedInnerSolveCount: 0,
                     status: SpatialSolveStatus.Nonconverged));
+        }
+
+        private bool TryComputeSourceShape(
+            SpatialEigenIterationState state,
+            double[] destination)
+        {
+            int nodeCount = _stencil.NodeCount;
+            double productionTotal = 0.0;
+            for (int nodeIndex = 0; nodeIndex < nodeCount; nodeIndex++)
+            {
+                SpatialNodeCoefficients coefficients = _coefficients.Nodes[nodeIndex];
+                double fissionSource =
+                    coefficients.NuFissionGroup1PerM * state.Group1Flux[nodeIndex] +
+                    coefficients.NuFissionGroup2PerM * state.Group2Flux[nodeIndex];
+                double volumeProduction = coefficients.VolumeM3 * fissionSource;
+                if (!ContractValidation.IsFinite(volumeProduction) || volumeProduction < 0)
+                {
+                    return false;
+                }
+
+                _fissionSource[nodeIndex] = volumeProduction;
+                productionTotal += volumeProduction;
+            }
+
+            if (!ContractValidation.IsFinite(productionTotal) || productionTotal <= 0)
+            {
+                return false;
+            }
+
+            double invProduction = 1.0 / productionTotal;
+            for (int nodeIndex = 0; nodeIndex < nodeCount; nodeIndex++)
+            {
+                double shape = _fissionSource[nodeIndex] * invProduction;
+                if (!ContractValidation.IsFinite(shape) || shape < 0)
+                {
+                    return false;
+                }
+
+                destination[nodeIndex] = shape;
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Deterministic safeguarded Anderson Acceleration AA(m) on the power-iteration
+        /// fixed-point map g(x) = TryStep(x). Uses Modified Gram-Schmidt QR with
+        /// canonical index-order dot products so serial and CPU-parallel solves are
+        /// bit-for-bit identical.
+        /// </summary>
+        private sealed class AndersonAccelerator
+        {
+            private readonly int _n;
+            private readonly int _m;
+            private readonly double[] _fCurrG1;
+            private readonly double[] _fCurrG2;
+            private readonly double[] _fPrevG1;
+            private readonly double[] _fPrevG2;
+            private readonly double[] _gPrevG1;
+            private readonly double[] _gPrevG2;
+            private readonly double[][] _dFG1;
+            private readonly double[][] _dFG2;
+            private readonly double[][] _dGG1;
+            private readonly double[][] _dGG2;
+            private readonly double[] _dK;
+            private readonly double[][] _qG1;
+            private readonly double[][] _qG2;
+            private readonly double[,] _r;
+            private readonly double[] _rhs;
+            private readonly double[] _gamma;
+            private readonly double[] _outG1;
+            private readonly double[] _outG2;
+            private bool _hasPrev;
+            private double _prevK;
+            private double _prevResidualNorm;
+            private int _depth;
+
+            public AndersonAccelerator(int nodeCount, int historyDepth)
+            {
+                _n = nodeCount;
+                _m = historyDepth;
+                _fCurrG1 = new double[nodeCount];
+                _fCurrG2 = new double[nodeCount];
+                _fPrevG1 = new double[nodeCount];
+                _fPrevG2 = new double[nodeCount];
+                _gPrevG1 = new double[nodeCount];
+                _gPrevG2 = new double[nodeCount];
+                _dFG1 = new double[historyDepth][];
+                _dFG2 = new double[historyDepth][];
+                _dGG1 = new double[historyDepth][];
+                _dGG2 = new double[historyDepth][];
+                _qG1 = new double[historyDepth][];
+                _qG2 = new double[historyDepth][];
+                for (int i = 0; i < historyDepth; i++)
+                {
+                    _dFG1[i] = new double[nodeCount];
+                    _dFG2[i] = new double[nodeCount];
+                    _dGG1[i] = new double[nodeCount];
+                    _dGG2[i] = new double[nodeCount];
+                    _qG1[i] = new double[nodeCount];
+                    _qG2[i] = new double[nodeCount];
+                }
+
+                _dK = new double[historyDepth];
+                _r = new double[historyDepth, historyDepth];
+                _rhs = new double[historyDepth];
+                _gamma = new double[historyDepth];
+                _outG1 = new double[nodeCount];
+                _outG2 = new double[nodeCount];
+            }
+
+            public bool TryExtrapolate(
+                SpatialEigenIterationState current,
+                SpatialEigenIterationState next,
+                out double extrapolatedK,
+                out double[] extrapolatedG1,
+                out double[] extrapolatedG2)
+            {
+                extrapolatedK = next.Eigenvalue;
+                extrapolatedG1 = _outG1;
+                extrapolatedG2 = _outG2;
+
+                var xG1 = current.Group1Flux;
+                var xG2 = current.Group2Flux;
+                var gG1 = next.Group1Flux;
+                var gG2 = next.Group2Flux;
+
+                double normSq = 0.0;
+                for (int i = 0; i < _n; i++)
+                {
+                    double f1 = gG1[i] - xG1[i];
+                    double f2 = gG2[i] - xG2[i];
+                    _fCurrG1[i] = f1;
+                    _fCurrG2[i] = f2;
+                    normSq += f1 * f1 + f2 * f2;
+                }
+
+                double residualNorm = Math.Sqrt(normSq);
+                if (!ContractValidation.IsFinite(residualNorm) || residualNorm == 0.0)
+                {
+                    Reset();
+                    return false;
+                }
+
+                if (!_hasPrev)
+                {
+                    StorePrev(gG1, gG2, next.Eigenvalue, residualNorm);
+                    return false;
+                }
+
+                if (_prevResidualNorm > 0.0 &&
+                    residualNorm > AndersonMaxResidualGrowth * _prevResidualNorm)
+                {
+                    Reset();
+                    StorePrev(gG1, gG2, next.Eigenvalue, residualNorm);
+                    return false;
+                }
+
+                // Append new difference column (shift oldest out if full).
+                int slot;
+                if (_depth < _m)
+                {
+                    slot = _depth;
+                    _depth++;
+                }
+                else
+                {
+                    double[] recycledFG1 = _dFG1[0];
+                    double[] recycledFG2 = _dFG2[0];
+                    double[] recycledGG1 = _dGG1[0];
+                    double[] recycledGG2 = _dGG2[0];
+                    for (int j = 0; j < _m - 1; j++)
+                    {
+                        _dFG1[j] = _dFG1[j + 1];
+                        _dFG2[j] = _dFG2[j + 1];
+                        _dGG1[j] = _dGG1[j + 1];
+                        _dGG2[j] = _dGG2[j + 1];
+                        _dK[j] = _dK[j + 1];
+                    }
+
+                    slot = _m - 1;
+                    _dFG1[slot] = recycledFG1;
+                    _dFG2[slot] = recycledFG2;
+                    _dGG1[slot] = recycledGG1;
+                    _dGG2[slot] = recycledGG2;
+                }
+
+                double[] df1 = _dFG1[slot];
+                double[] df2 = _dFG2[slot];
+                double[] dg1 = _dGG1[slot];
+                double[] dg2 = _dGG2[slot];
+                for (int i = 0; i < _n; i++)
+                {
+                    df1[i] = _fCurrG1[i] - _fPrevG1[i];
+                    df2[i] = _fCurrG2[i] - _fPrevG2[i];
+                    dg1[i] = gG1[i] - _gPrevG1[i];
+                    dg2[i] = gG2[i] - _gPrevG2[i];
+                }
+
+                _dK[slot] = next.Eigenvalue - _prevK;
+                StorePrev(gG1, gG2, next.Eigenvalue, residualNorm);
+
+                // Modified Gram-Schmidt QR on the _depth columns of dF.
+                int cols = _depth;
+                double pivotFloor = AndersonPivotTolerance * residualNorm;
+                for (int j = 0; j < cols; j++)
+                {
+                    Array.Copy(_dFG1[j], _qG1[j], _n);
+                    Array.Copy(_dFG2[j], _qG2[j], _n);
+
+                    for (int i = 0; i < j; i++)
+                    {
+                        double rij = Dot(_qG1[i], _qG2[i], _qG1[j], _qG2[j]);
+                        _r[i, j] = rij;
+                        double[] qi1 = _qG1[i];
+                        double[] qi2 = _qG2[i];
+                        double[] qj1 = _qG1[j];
+                        double[] qj2 = _qG2[j];
+                        for (int k = 0; k < _n; k++)
+                        {
+                            qj1[k] -= rij * qi1[k];
+                            qj2[k] -= rij * qi2[k];
+                        }
+                    }
+
+                    double rjj = Math.Sqrt(Dot(_qG1[j], _qG2[j], _qG1[j], _qG2[j]));
+                    if (!ContractValidation.IsFinite(rjj) || rjj <= pivotFloor)
+                    {
+                        // Rank-deficient history: drop older columns and skip this extrapolation.
+                        Reset();
+                        StorePrev(gG1, gG2, next.Eigenvalue, residualNorm);
+                        return false;
+                    }
+
+                    _r[j, j] = rjj;
+                    double invRjj = 1.0 / rjj;
+                    double[] q1 = _qG1[j];
+                    double[] q2 = _qG2[j];
+                    for (int k = 0; k < _n; k++)
+                    {
+                        q1[k] *= invRjj;
+                        q2[k] *= invRjj;
+                    }
+                }
+
+                for (int i = 0; i < cols; i++)
+                {
+                    _rhs[i] = Dot(_qG1[i], _qG2[i], _fCurrG1, _fCurrG2);
+                }
+
+                double gammaL1 = 0.0;
+                for (int i = cols - 1; i >= 0; i--)
+                {
+                    double sum = _rhs[i];
+                    for (int j = i + 1; j < cols; j++)
+                    {
+                        sum -= _r[i, j] * _gamma[j];
+                    }
+
+                    double gi = sum / _r[i, i];
+                    if (!ContractValidation.IsFinite(gi))
+                    {
+                        Reset();
+                        StorePrev(gG1, gG2, next.Eigenvalue, residualNorm);
+                        return false;
+                    }
+
+                    _gamma[i] = gi;
+                    gammaL1 += Math.Abs(gi);
+                }
+
+                if (gammaL1 > AndersonMaxGammaL1)
+                {
+                    Reset();
+                    StorePrev(gG1, gG2, next.Eigenvalue, residualNorm);
+                    return false;
+                }
+
+                double kCandidate = next.Eigenvalue;
+                for (int j = 0; j < cols; j++)
+                {
+                    kCandidate -= _gamma[j] * _dK[j];
+                }
+
+                extrapolatedK = (ContractValidation.IsFinite(kCandidate) && kCandidate > 0.0)
+                    ? kCandidate
+                    : next.Eigenvalue;
+
+                for (int i = 0; i < _n; i++)
+                {
+                    double v1 = gG1[i];
+                    double v2 = gG2[i];
+                    for (int j = 0; j < cols; j++)
+                    {
+                        double gj = _gamma[j];
+                        v1 -= gj * _dGG1[j][i];
+                        v2 -= gj * _dGG2[j][i];
+                    }
+
+                    if (!ContractValidation.IsFinite(v1) || v1 < 0.0 ||
+                        !ContractValidation.IsFinite(v2) || v2 < 0.0)
+                    {
+                        Reset();
+                        StorePrev(gG1, gG2, next.Eigenvalue, residualNorm);
+                        return false;
+                    }
+
+                    _outG1[i] = v1;
+                    _outG2[i] = v2;
+                }
+
+                return true;
+            }
+
+            private void StorePrev(
+                System.Collections.Generic.IReadOnlyList<double> g1,
+                System.Collections.Generic.IReadOnlyList<double> g2,
+                double k,
+                double residualNorm)
+            {
+                Array.Copy(_fCurrG1, _fPrevG1, _n);
+                Array.Copy(_fCurrG2, _fPrevG2, _n);
+                for (int i = 0; i < _n; i++)
+                {
+                    _gPrevG1[i] = g1[i];
+                    _gPrevG2[i] = g2[i];
+                }
+
+                _prevK = k;
+                _prevResidualNorm = residualNorm;
+                _hasPrev = true;
+            }
+
+            private void Reset()
+            {
+                _depth = 0;
+                _hasPrev = false;
+            }
+
+            private double Dot(double[] a1, double[] a2, double[] b1, double[] b2)
+            {
+                double sum = 0.0;
+                for (int i = 0; i < _n; i++)
+                {
+                    sum += a1[i] * b1[i] + a2[i] * b2[i];
+                }
+
+                return sum;
+            }
         }
 
         private SpatialSolveResult CreateFailedResult(

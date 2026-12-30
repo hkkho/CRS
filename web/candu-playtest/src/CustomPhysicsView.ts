@@ -180,8 +180,9 @@ export class CustomPhysicsView {
       this.showStatus("Loaded 37-element reference with local feedback at full power.");
     });
     bundle.append(branch, note, example);
-    this.addRow(bundle, "practice.device_supercells", "Transport devices (0 or 1)", 0, "geometry", 0, 1, "1");
+    this.addRow(bundle, "practice.device_supercells", "Transport devices (0, 1, or 2)", 0, "geometry", 0, 2, "1");
     this.addRow(bundle, "practice.radial_reflector_m", "Heavy-water radial reflector (m)", 0, "geometry", 0, 2);
+    this.addRow(bundle, "practice.bundle37_coolant_feedback", "1D channel coolant feedback (0 or 1)", 0, "geometry", 0, 1, "1");
     this.addRow(bundle, "practice.bundle37_fuel_zero_k", "Fuel at zero power (K)", 960.15, "geometry", 303.15, 2073.15);
     this.addRow(bundle, "practice.bundle37_fuel_double_k", "Fuel at 2× mean power (K)", 960.15, "geometry", 303.15, 2073.15);
     this.addRow(bundle, "practice.bundle37_density_zero", "Moderator at zero power (kg/m³)", 1082.88, "geometry", 758.016, 1191.168);

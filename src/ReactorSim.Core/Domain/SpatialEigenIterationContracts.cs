@@ -160,7 +160,7 @@ namespace ReactorSim.Core
     /// Deterministic source/eigen iteration and fission-power normalization.
     /// This class deliberately does not decide when the outer solve converges.
     /// </summary>
-    public sealed class SpatialEigenIteration
+    public sealed partial class SpatialEigenIteration
     {
         private readonly SpatialStencil _stencil;
         private readonly SpatialCoefficientSet _coefficients;
@@ -184,6 +184,10 @@ namespace ReactorSim.Core
         private readonly double[] _normalizedGroup1Flux;
         private readonly double[] _normalizedGroup2Flux;
         private readonly double[] _normalizedFissionSource;
+        private readonly double[] _pcgR;
+        private readonly double[] _pcgZ;
+        private readonly double[] _pcgP;
+        private readonly double[] _pcgAp;
         private SpatialEigenIterationState _initialState = null!;
 
         private SpatialEigenIteration(
@@ -219,6 +223,10 @@ namespace ReactorSim.Core
             _normalizedGroup1Flux = new double[nodeCount];
             _normalizedGroup2Flux = new double[nodeCount];
             _normalizedFissionSource = new double[nodeCount];
+            _pcgR = new double[nodeCount];
+            _pcgZ = new double[nodeCount];
+            _pcgP = new double[nodeCount];
+            _pcgAp = new double[nodeCount];
         }
 
         public int NodeCount
@@ -604,6 +612,81 @@ namespace ReactorSim.Core
                     _normalizedGroup2Flux));
         }
 
+        internal bool TryCreateExtrapolatedState(
+            int iteration,
+            double eigenvalue,
+            double[] group1Flux,
+            double[] group2Flux,
+            out SpatialEigenIterationState? state)
+        {
+            state = null;
+            if (!ContractValidation.IsFinite(eigenvalue) || eigenvalue <= 0)
+            {
+                return false;
+            }
+
+            int nodeCount = _stencil.NodeCount;
+            for (int nodeIndex = 0; nodeIndex < nodeCount; nodeIndex++)
+            {
+                if (!IsValidFlux(group1Flux[nodeIndex]) ||
+                    !IsValidFlux(group2Flux[nodeIndex]))
+                {
+                    return false;
+                }
+            }
+
+            double power = ComputePower(group1Flux, group2Flux);
+            if (!ContractValidation.IsFinite(power) || power <= 0)
+            {
+                return false;
+            }
+
+            double normalizationScale = _targetPowerW / power;
+            if (!ContractValidation.IsFinite(normalizationScale) || normalizationScale <= 0)
+            {
+                return false;
+            }
+
+            for (int nodeIndex = 0; nodeIndex < nodeCount; nodeIndex++)
+            {
+                double g1 = group1Flux[nodeIndex] * normalizationScale;
+                double g2 = group2Flux[nodeIndex] * normalizationScale;
+                if (!IsValidFlux(g1) || !IsValidFlux(g2))
+                {
+                    return false;
+                }
+
+                _normalizedGroup1Flux[nodeIndex] = g1;
+                _normalizedGroup2Flux[nodeIndex] = g2;
+            }
+
+            double normalizedProduction = ComputeFissionProduction(
+                _normalizedGroup1Flux,
+                _normalizedGroup2Flux,
+                _normalizedFissionSource);
+            double normalizedPower = ComputePower(
+                _normalizedGroup1Flux,
+                _normalizedGroup2Flux);
+            if (!ContractValidation.IsFinite(normalizedProduction) ||
+                normalizedProduction <= 0 ||
+                !ContractValidation.IsFinite(normalizedPower) ||
+                normalizedPower <= 0)
+            {
+                return false;
+            }
+
+            state = new SpatialEigenIterationState(
+                this,
+                iteration,
+                eigenvalue,
+                normalizationScale,
+                normalizedPower,
+                normalizedProduction,
+                _normalizedGroup1Flux,
+                _normalizedGroup2Flux);
+            return true;
+        }
+
         private ContractValidationResult<SpatialEigenIterationState> CreateInitialState(
             double initialEigenvalue,
             double[] group1Flux,
@@ -681,159 +764,6 @@ namespace ReactorSim.Core
                     normalizedProduction,
                     normalizedGroup1,
                     normalizedGroup2));
-        }
-
-        private bool TrySolve(
-            SpatialEnergyGroup group,
-            double[] source,
-            double[] diagonal,
-            double[] solution,
-            double[] candidate,
-            double[] applied,
-            IReadOnlyList<double>? initialGuess,
-            out ContractDiagnostic diagnostic)
-        {
-#if RUNTIME_PROFILE
-            using var profileScope = ReactorSim.Core.RuntimeProfile.Measure("linear-solve");
-#endif
-            for (int nodeIndex = 0; nodeIndex < source.Length; nodeIndex++)
-            {
-                if (!ContractValidation.IsFinite(source[nodeIndex]) || source[nodeIndex] < 0)
-                {
-                    diagnostic = new ContractDiagnostic(
-                        "SpatialEigenIteration.InnerSource.Invalid",
-                        ContractValidation.NodePath(_stencil.Nodes[nodeIndex].Node, ".inner_source"),
-                        "An inner source must be finite and componentwise nonnegative.");
-                    return false;
-                }
-            }
-
-            if (initialGuess == null)
-            {
-                Array.Clear(solution, 0, solution.Length);
-            }
-            else
-            {
-                if (initialGuess.Count != solution.Length)
-                {
-                    diagnostic = new ContractDiagnostic(
-                        "SpatialEigenIteration.InnerInitialGuess.DimensionMismatch",
-                        "linear_solve.initial_guess",
-                        "An inner-solve initial guess must match the spatial node count.");
-                    return false;
-                }
-
-                for (int nodeIndex = 0; nodeIndex < solution.Length; nodeIndex++)
-                {
-                    double initialValue = initialGuess[nodeIndex];
-                    if (!IsValidFlux(initialValue))
-                    {
-                        diagnostic = new ContractDiagnostic(
-                            "SpatialEigenIteration.InnerInitialGuess.Invalid",
-                            ContractValidation.NodePath(_stencil.Nodes[nodeIndex].Node, ".initial_guess"),
-                            "An inner-solve initial guess must be finite and componentwise nonnegative.");
-                        return false;
-                    }
-
-                    solution[nodeIndex] = initialValue;
-                }
-            }
-            if (!_operator.TryApplyValidated(group, solution, applied, out ContractDiagnostic operatorDiagnostic))
-            {
-                diagnostic = operatorDiagnostic;
-                return false;
-            }
-
-            double[] output = solution;
-            for (int innerIteration = 0;
-                 innerIteration < _linearSolvePolicy.MaximumInnerIterations;
-                 innerIteration++)
-            {
-                for (int nodeIndex = 0; nodeIndex < source.Length; nodeIndex++)
-                {
-                    double correction = (source[nodeIndex] - applied[nodeIndex]) / diagonal[nodeIndex];
-                    double next = solution[nodeIndex] + correction;
-                    if (!ContractValidation.IsFinite(correction) ||
-                        !ContractValidation.IsFinite(next))
-                    {
-                        diagnostic = new ContractDiagnostic(
-                            "SpatialEigenIteration.InnerFlux.NonFinite",
-                            ContractValidation.NodePath(_stencil.Nodes[nodeIndex].Node, ".inner_flux"),
-                            "The deterministic Jacobi update produced a non-finite flux.");
-                        return false;
-                    }
-
-                    if (next < 0)
-                    {
-                        diagnostic = new ContractDiagnostic(
-                            "SpatialEigenIteration.InnerFlux.Negative",
-                            ContractValidation.NodePath(_stencil.Nodes[nodeIndex].Node, ".inner_flux"),
-                            "The deterministic Jacobi update produced a negative flux.");
-                        return false;
-                    }
-
-                    candidate[nodeIndex] = next;
-                }
-
-                if (!_operator.TryApplyValidated(group, candidate, applied, out operatorDiagnostic))
-                {
-                    diagnostic = operatorDiagnostic;
-                    return false;
-                }
-
-                double absoluteResidual = 0.0;
-                double scale = 0.0;
-                for (int nodeIndex = 0; nodeIndex < source.Length; nodeIndex++)
-                {
-                    double difference = applied[nodeIndex] - source[nodeIndex];
-                    double absoluteDifference = Math.Abs(difference);
-                    double rowScale = Math.Abs(applied[nodeIndex]) + Math.Abs(source[nodeIndex]);
-                    if (!ContractValidation.IsFinite(absoluteDifference) ||
-                        !ContractValidation.IsFinite(rowScale))
-                    {
-                        diagnostic = new ContractDiagnostic(
-                            "SpatialEigenIteration.InnerResidual.NonFinite",
-                            ContractValidation.NodePath(_stencil.Nodes[nodeIndex].Node, ".inner_residual"),
-                            "The deterministic inner residual became non-finite.");
-                        return false;
-                    }
-
-                    absoluteResidual = Math.Max(absoluteResidual, absoluteDifference);
-                    scale = Math.Max(scale, rowScale);
-                }
-
-                double relativeResidual = scale == 0.0
-                    ? 0.0
-                    : absoluteResidual / scale;
-                if (!ContractValidation.IsFinite(relativeResidual))
-                {
-                    diagnostic = new ContractDiagnostic(
-                        "SpatialEigenIteration.InnerResidual.NonFinite",
-                        "linear_solve",
-                        "The deterministic inner relative residual became non-finite.");
-                    return false;
-                }
-
-                if (absoluteResidual <= _linearSolvePolicy.AbsoluteResidualTolerance ||
-                    relativeResidual <= _linearSolvePolicy.RelativeResidualTolerance)
-                {
-                    if (!ReferenceEquals(candidate, output))
-                        Array.Copy(candidate, output, output.Length);
-                    diagnostic = null!;
-                    return true;
-                }
-
-                // Jacobi reads only the previous sweep. Rotate the two buffers.
-                (solution, candidate) = (candidate, solution);
-            }
-
-            diagnostic = new ContractDiagnostic(
-                "SpatialEigenIteration.InnerSolve.Nonconverged",
-                group == SpatialEnergyGroup.Group1
-                    ? "linear_solve.group1"
-                    : "linear_solve.group2",
-                "The deterministic inner solve exhausted its caller-supplied iteration limit.");
-            return false;
         }
 
         private double ComputeFissionProduction(

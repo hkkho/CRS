@@ -171,6 +171,7 @@ namespace ReactorSim.Core
             var values = new BurnupCoefficientValues[_stencil.NodeCount];
             var deviceExposure = activeDevices?.UsesBurnupSeries == true ? new (double Start, double End)[_stencil.NodeCount] : null;
             var intervals = new Dictionary<(double, double), int>();
+            var midpointBurnup = new double[_stencil.NodeCount];
             foreach (var node in _stencil.Nodes)
             {
                 int n = node.FlatIndex;
@@ -180,6 +181,7 @@ namespace ReactorSim.Core
                 if (reverse) k = 11 - k;
                 double lo = (exposure?.Start[n] ?? AgedCoreSnapshotGenerator.BundleBurnupMwDayPerKg(k, 0)) * 8.64e10;
                 double hi = (exposure?.End[n] ?? AgedCoreSnapshotGenerator.BundleBurnupMwDayPerKg(k, 1)) * 8.64e10;
+                midpointBurnup[n] = 0.5 * (lo + hi);
                 if (deviceExposure != null) deviceExposure[n] = (lo, hi);
                 if (intervals.TryGetValue((lo, hi), out int prior))
                 {
@@ -219,14 +221,15 @@ namespace ReactorSim.Core
                 {
                     int n = node.FlatIndex;
                     var c = coefficients.Value.Nodes[n];
+                    var kin = physics.KineticsAt(midpointBurnup[n]);
                     double f = PracticeXenonData.FissionRateDensity(c, solved.Value.Group1Flux[n],
                         solved.Value.Group2Flux[n], solved.Value.NodePowerWatts[n]);
-                    double xe = (physics.GammaI + physics.GammaXe) * f /
-                        (physics.LambdaXe + physics.SigmaFast * solved.Value.Group1Flux[n] +
-                         physics.SigmaThermalCapture * solved.Value.Group2Flux[n]);
-                    maximumXeAbsorption = Math.Max(maximumXeAbsorption, Math.Max(physics.SigmaFast, physics.SigmaThermal) * xe);
+                    double xe = (kin.GammaI + kin.GammaXe) * f /
+                        (kin.LambdaXe + kin.SigmaFast * solved.Value.Group1Flux[n] +
+                         kin.SigmaThermalCapture * solved.Value.Group2Flux[n]);
+                    maximumXeAbsorption = Math.Max(maximumXeAbsorption, Math.Max(kin.SigmaFast, kin.SigmaThermal) * xe);
                     double difference = xe - referenceXe[n];
-                    double fast = physics.SigmaFast * difference, thermal = physics.SigmaThermal * difference;
+                    double fast = kin.SigmaFast * difference, thermal = kin.SigmaThermal * difference;
                     error = Math.Max(error, Math.Max(Math.Abs(fast - previousFast[n]), Math.Abs(thermal - previousThermal[n])));
                     previousFast[n] = fast;
                     previousThermal[n] = thermal;

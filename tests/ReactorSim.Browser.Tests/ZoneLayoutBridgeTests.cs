@@ -10,7 +10,7 @@ public sealed partial class PlaytestBridgeTests
     [Fact]
     public void ZoneLayoutIsProjectedAndEditsAreValidatedAtomically()
     {
-        var initial = JsonNode.Parse(PlaytestBridge.Initialize("{\"mode\":\"play\"}"))!;
+        var initial = JsonNode.Parse(PlaytestBridge.Initialize(PlayRequest))!;
         var nodes = new JsonArray();
         foreach (var channel in initial["snapshot"]!["core"]!["channels"]!.AsArray())
             foreach (var bundle in channel!["bundles"]!.AsArray())

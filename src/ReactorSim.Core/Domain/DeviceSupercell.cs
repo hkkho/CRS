@@ -70,13 +70,23 @@ namespace ReactorSim.Core
         internal string Identity { get; }
         internal bool UsesBurnupSeries => _series != null;
         private static readonly Lazy<DeviceSupercell> Shipped = new Lazy<DeviceSupercell>(() =>
-        {
-            using var stream = typeof(DeviceSupercell).Assembly.GetManifestResourceStream("ReactorSim.Core.DeviceSupercells")
-                ?? throw new InvalidDataException("Missing embedded device supercells.");
-            using var reader = new StreamReader(stream);
-            return Parse(reader.ReadToEnd().Replace("\r\n", "\n"));
-        });
+            Parse(ReadEmbedded("ReactorSim.Core.DeviceSupercells")));
+        private static readonly Lazy<DeviceSupercell> ShippedSeries = new Lazy<DeviceSupercell>(() =>
+            ParseBurnupSeries(
+                ReadEmbedded("ReactorSim.Core.DeviceSupercellsFresh"),
+                ReadEmbedded("ReactorSim.Core.DeviceSupercells"),
+                ReadEmbedded("ReactorSim.Core.DeviceSupercells7200"),
+                ReadEmbedded("ReactorSim.Core.DeviceSupercells12000")));
         internal static DeviceSupercell Embedded => Shipped.Value;
+        internal static DeviceSupercell EmbeddedSeries => ShippedSeries.Value;
+
+        private static string ReadEmbedded(string resourceName)
+        {
+            using var stream = typeof(DeviceSupercell).Assembly.GetManifestResourceStream(resourceName)
+                ?? throw new InvalidDataException("Missing embedded device supercells: " + resourceName);
+            using var reader = new StreamReader(stream);
+            return reader.ReadToEnd().Replace("\r\n", "\n");
+        }
 
         private DeviceSupercell((double Burnup, DeviceSupercell Sample)[] series)
         {
@@ -209,6 +219,23 @@ namespace ReactorSim.Core
                 field[node.FlatIndex] = delta;
             }
             return new DeviceField(field, true);
+        }
+
+        internal Cell GetWaterIncrement(double burnup)
+        {
+            var series = _series;
+            if (series == null) return _water;
+            var first = series[0];
+            if (burnup <= first.Burnup) return first.Sample._water;
+            for (int i = 1; i < series.Length; i++)
+            {
+                var next = series[i];
+                if (burnup <= next.Burnup)
+                    return Cell.Mix(first.Sample._water, next.Sample._water,
+                        (burnup - first.Burnup) / (next.Burnup - first.Burnup));
+                first = next;
+            }
+            return first.Sample._water;
         }
     }
 }
