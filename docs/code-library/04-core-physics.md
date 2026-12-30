@@ -86,7 +86,7 @@ steps:
 The active pack supplies material coefficients, volume, leakage conductances, explicit radial and axial boundaries and convergence tolerances. Core binds fuel coefficients by burnup and combines device absorption with the difference between live and reference xenon. An outer eigenvalue iteration uses deterministic inner group solves and normalizes fission power.
 
 ```annotated-source
-path: src/ReactorSim.Core/Domain/SpatialEigenIterationContracts.cs
+path: src/ReactorSim.Core/Domain/SpatialLinearSolver.cs
 title: Correct flux and test the numerical residual
 language: csharp
 start: for (int innerIteration = 0;
