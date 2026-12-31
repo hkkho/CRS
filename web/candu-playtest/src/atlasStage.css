@@ -49,6 +49,10 @@
 .atlas-cap > div { display: flex; align-items: baseline; gap: 10px; font-size: 13px; color: var(--muted); }
 .atlas-cap > div strong { display: inline; margin-left: 4px; font-weight: 500; }
 .tidal-atlas .atlas-cap .demo-zone-mean strong { font-size: inherit; }
+.tidal-atlas[data-panel] #demo-map-panel {
+  position: absolute; top: 0; left: 0; width: var(--stage-width, 100%); bottom: var(--stage-bottom, 0px);
+  overflow: clip; z-index: 1;
+}
 .tidal-atlas .arcade-map-scroll {
   position: absolute; width: 560px; height: 560px; margin: 0; left: -280px; top: -280px;
   transform: translate(var(--board-x),var(--board-y)) scale(var(--board-scale));
@@ -444,7 +448,8 @@
   .atlas-rail .atlas-maps { grid-template-columns: repeat(2,minmax(0,1fr)); grid-template-rows: repeat(3,var(--tile)) auto; }
   .atlas-rail .atlas-tools { height: auto; grid-template-rows: repeat(2,var(--tile)); }
   .atlas-rail #atlas-menu .atlas-actions button { font-size: 12px; }
-  .tidal-atlas:not([data-panel=zen],[data-panel=menu]) .atlas-rail > :not(.atlas-cap) { display: none; }
+  .tidal-atlas:not([data-panel=zen],[data-panel=menu]) .atlas-rail > :is(.atlas-summary,.atlas-dock,.arcade-legend) { display: none; }
+  .tidal-atlas:not([data-review]) #atlas-sheet { top: 184px; }
   .tidal-atlas #atlas-sheet { top: 116px; }
   .tidal-atlas[data-panel] .atlas-dock .atlas-pull i { transform: rotate(135deg); }
   .tidal-atlas[data-panel] .atlas-dock .atlas-pull[aria-expanded=true] i { transform: rotate(-45deg); }

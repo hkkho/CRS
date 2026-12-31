@@ -42,6 +42,12 @@ export class ArcadeMap {
   private readonly coordinates?: DialCoordinates;
   private readonly progress: SVGCircleElement | null;
 
+  private wheelTarget?: HTMLElement;
+  private stepMode?: (delta: 1 | -1) => void;
+  private wheelDelta = 0;
+  private lastWheelTime = 0;
+  private wheelStepped = false;
+
   constructor(snapshot: CanduSnapshot, private readonly select: (index: number) => void, private readonly toggle: (index: number) => void = () => {}, private readonly instantFuel = false, readingDock?: HTMLElement, private readonly guided = false) {
     this.snapshot = snapshot;
     this.tooltip = new CoreMapTooltip(this.element, instantFuel, readingDock);
@@ -67,6 +73,13 @@ export class ArcadeMap {
     this.element.addEventListener("click", this.onClick);
     this.element.addEventListener("dblclick", this.onDoubleClick);
     this.element.addEventListener("keydown", this.onKey);
+  }
+
+  enableWheel(target: HTMLElement, stepMode: (delta: 1 | -1) => void): void {
+    this.wheelTarget?.removeEventListener("wheel", this.onWheel);
+    this.wheelTarget = target;
+    this.stepMode = stepMode;
+    target.addEventListener("wheel", this.onWheel, { passive: false });
   }
   update(snapshot: CanduSnapshot, selected: number, planned: readonly number[], mode: TimeMapMode, locked: boolean,
     waiting?: ReadonlySet<number>, result: CanduSnapshot["lastDayResult"] = snapshot.lastDayResult, scanning = false): void {
@@ -164,5 +177,30 @@ export class ArcadeMap {
       : Math.abs(a.gridRow - current.gridRow) - Math.abs(b.gridRow - current.gridRow));
     if (candidates[0]) { this.select(candidates[0].channelIndex); this.cells.get(candidates[0].channelIndex)?.focus(); }
   }
-  destroy(): void { this.frame.destroy(); this.tooltip.destroy(); this.element.removeEventListener("click", this.onClick); this.element.removeEventListener("dblclick", this.onDoubleClick); this.element.removeEventListener("keydown", this.onKey); }
+  private readonly onWheel = (event: WheelEvent): void => {
+    if (!this.stepMode || event.ctrlKey || event.metaKey || event.deltaY === 0) return;
+    event.preventDefault();
+    const now = performance.now();
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 100 : 1;
+    const dy = event.deltaY * unit;
+    // Treat a burst of pixel events, including its momentum tail, as one gesture.
+    // Line and page events represent discrete wheel steps.
+    if (event.deltaMode !== 0 || now - this.lastWheelTime > 150 || dy * this.wheelDelta < 0) {
+      this.wheelDelta = 0;
+      this.wheelStepped = false;
+    }
+    this.lastWheelTime = now;
+    if (this.wheelStepped) return;
+    this.wheelDelta += dy;
+    if (Math.abs(this.wheelDelta) < 16) return;
+    this.wheelStepped = true;
+    this.stepMode(dy > 0 ? 1 : -1);
+  };
+  destroy(): void {
+    this.frame.destroy(); this.tooltip.destroy();
+    this.element.removeEventListener("click", this.onClick);
+    this.element.removeEventListener("dblclick", this.onDoubleClick);
+    this.element.removeEventListener("keydown", this.onKey);
+    this.wheelTarget?.removeEventListener("wheel", this.onWheel);
+  }
 }

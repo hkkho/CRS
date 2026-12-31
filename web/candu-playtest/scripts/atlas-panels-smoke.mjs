@@ -112,11 +112,21 @@ try {
   await shot("change");
   const tile = game.locator(".arcade-map [aria-pressed=true]");
   const color = await tile.evaluate((el) => el.style.background);
+  const wheelReview = async (selector, expected) => {
+    await game.locator(selector).hover();
+    await page.mouse.wheel(0, 100);
+    await page.locator('.tidal-atlas[data-review="' + expected + '"]').waitFor();
+    await page.mouse.wheel(0, -100);
+  };
+  await wheelReview(".arcade-map", "after");
+  await game.locator('[data-mode=change][aria-pressed=true]').waitFor();
   await tap("[data-mode=after]");
   assert.notEqual(await tile.evaluate((el) => el.style.background), color);
   await panel("history");
   await shot("history");
   assert.match(await tile.evaluate((el) => el.style.background), /linear-gradient/);
+  await wheelReview(".atlas-divider span", "split-end");
+  await game.locator('[data-mode=split-after][aria-pressed=true]').waitFor();
   await tap("[data-mode=split-end]");
   await game.locator(".history-controls input").press("ArrowRight");
   assert.equal(await game.locator(".history-controls input").inputValue(), "51");

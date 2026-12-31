@@ -147,6 +147,8 @@ export class AtlasStage {
     if (typeof ResizeObserver !== "undefined") {
       this.observer = new ResizeObserver(this.measure);
       this.observer.observe(root);
+      this.observer.observe(this.dock.element);
+      this.observer.observe(this.sheet);
     }
   }
 
@@ -176,21 +178,30 @@ export class AtlasStage {
     const side = Math.min(464, Math.max(390, Math.round(w * .36)));
     const menu = this.panel === "menu";
     const open = !menu && this.panel !== "zen";
-    const available = phone ? w : w - side - 40;
+    const available = phone ? w : Math.max(0, w - side - 40);
     const inspect = phone && this.panel === "inspect";
     const top = !phone ? 68 : inspect ? (h < 700 ? 97 : 106) : menu || phone && open ? 72 : h < 700 ? 95 : 115;
-    const bottom = !phone ? 68 : menu ? this.dock.element.offsetHeight + 30 : phone && open ? sheet + 47 : h < 700 ? 165 : 202;
-    const diameter = Math.max(126, Math.min(available * (!phone ? .9 : open ? .85 : menu ? .91 : .96), h - top - bottom, 850));
-    const center = top + (h - top - bottom) / 2;
+    const dockHeight = this.dock.element.offsetHeight || (h < 700 ? 54 : 61);
+    const sheetHeight = this.sheet.offsetHeight || sheet;
+    const panelBottom = !phone ? 0 : menu ? dockHeight : open ? sheetHeight : 0;
+    const bottom = !phone ? 68 : menu ? dockHeight + 24 : open ? sheetHeight + 24 : h < 700 ? 165 : 202;
+    const stageHeight = Math.max(0, h - top - bottom);
+    // Keep the 462-unit outer vessel ring and padding strictly inside the panel-free stage.
+    const maxWidthDiameter = available * 450 / 484;
+    const maxHeightDiameter = stageHeight * 450 / 476;
+    const diameter = Math.min(maxWidthDiameter, maxHeightDiameter, 850);
+    const center = top + stageHeight / 2;
     const scale = diameter / 450;
     const style = this.root.style;
-    style.setProperty("--menu-height", this.dock.element.offsetHeight + "px");
+    style.setProperty("--menu-height", dockHeight + "px");
     style.setProperty("--sheet-height", sheet + "px");
     style.setProperty("--side-width", side + "px");
+    style.setProperty("--stage-width", available + "px");
+    style.setProperty("--stage-bottom", panelBottom + "px");
     style.setProperty("--board-x", available / 2 + "px");
     style.setProperty("--board-y", center + "px");
     style.setProperty("--board-scale", String(scale));
-    style.setProperty("--cue-scale", String(1 / scale));
+    style.setProperty("--cue-scale", String(scale > 0 ? 1 / scale : 1));
     style.setProperty("--coast", diameter / 2 + "px");
   };
 
