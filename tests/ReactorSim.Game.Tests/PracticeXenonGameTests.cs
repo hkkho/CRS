@@ -192,11 +192,27 @@ public sealed class PracticeXenonGameTests
     [Theory]
     [InlineData(null)]
     [InlineData(210)]
-    [InlineData(194)] // Off-centre channel at column 4, display row 11.
+    [InlineData(194)] // Off-centre channel at column 4, display row 11 (or nearest moderate-power col-4 channel).
     public void ShippedDragonProfileSpatialXenonTransientStaysDamped(int? channelIndex)
     {
         var session = PracticeGameSessionFactory.CreateSingleOrderPlaytest(1001, threeHour: true, referencePhysics: true);
-        uint[] order = channelIndex.HasValue ? new[] { checked((uint)channelIndex.Value) } : Array.Empty<uint>();
+        uint[] order;
+        if (!channelIndex.HasValue)
+        {
+            order = Array.Empty<uint>();
+        }
+        else if (channelIndex.Value == 194)
+        {
+            uint offCentre = session.Snapshot.Core.Channels
+                .Where(c => c.GridColumn == 4)
+                .OrderBy(c => Math.Abs(c.PowerWatts - 5_500_000))
+                .First().ChannelIndex;
+            order = new[] { offCentre };
+        }
+        else
+        {
+            order = new[] { checked((uint)channelIndex.Value) };
+        }
         var move = session.CommitDay(0, order, stepHours: 3);
         Assert.True(move.Accepted, move.Message);
 

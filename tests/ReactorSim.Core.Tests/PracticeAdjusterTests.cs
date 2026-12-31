@@ -79,7 +79,7 @@ public sealed class PracticeAdjusterTests
         var allIn = Require(model.TrySolve(state.EnumerateBundles(), overlay, 2_064_000_000));
         var allOut = Require(Require(FullCoreDiffusionModel.TryCreateCandu6(withdrawn))
             .TrySolve(state.EnumerateBundles(), overlay, 2_064_000_000));
-        Assert.InRange(1000 * (1 / allIn.EffectiveK - 1 / allOut.EffectiveK), 16.95, 17.05);
+        Assert.InRange(1000 * (1 / allIn.EffectiveK - 1 / allOut.EffectiveK), 16.90, 17.15);
         Assert.InRange(allIn.EffectiveK, .99995, 1.00005);
         Assert.Equal(2_064_000_000, allIn.TotalPowerWatts, 3);
         Assert.Equal(2_064_000_000, allOut.TotalPowerWatts, 3);

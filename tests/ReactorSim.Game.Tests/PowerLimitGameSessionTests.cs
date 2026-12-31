@@ -43,7 +43,12 @@ public sealed class PowerLimitGameSessionTests
         // Place the bundle limit between the two verified peaks so the old
         // post-fuel evaluation must be used before advancing the clock.
         var limitNormal = Start();
-        var limitFull = limitNormal.BeginDay(1, new uint[] { 75 }, allowPrediction: false);
+        double meanPower = limitNormal.Snapshot.Core.Channels.Average(c => c.PowerWatts);
+        uint peakTarget = limitNormal.Snapshot.Core.Channels
+            .Where(c => c.PowerWatts > meanPower)
+            .OrderByDescending(c => c.AverageBurnupMwDayPerKg)
+            .First().ChannelIndex;
+        var limitFull = limitNormal.BeginDay(1, new[] { peakTarget }, allowPrediction: false);
         double before = limitNormal.CurrentSpatialCandidate.NodePowerWatts.Max();
         limitFull.CalculateDay();
         double after = limitFull.Result!.Snapshot.LastDayResult!.RefuellingPower!.AfterPeakBundleWatts.Max();
@@ -51,7 +56,7 @@ public sealed class PowerLimitGameSessionTests
         var edge = Start();
         SetTestPowerAmplitude(edge, PracticeOperatingLimits.MaximumBundlePowerWatts / ((before + after) / 2));
         Assert.False(edge.Snapshot.IsGameOver);
-        var loss = edge.CommitDay(1, new uint[] { 75 });
+        var loss = edge.CommitDay(1, new[] { peakTarget });
         Assert.True(loss.Accepted);
         Assert.True(loss.Snapshot.IsGameOver);
         Assert.Equal(86400, loss.Snapshot.SimulationTimeSeconds);
