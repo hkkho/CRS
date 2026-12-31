@@ -189,8 +189,7 @@ export class AtlasStage {
     // Keep the 462-unit outer vessel ring and padding strictly inside the panel-free stage.
     const maxWidthDiameter = available * 450 / 484;
     const maxHeightDiameter = stageHeight * 450 / 476;
-    const fitDiameter = Math.min(maxWidthDiameter, maxHeightDiameter, 850);
-    const diameter = Math.max(0, Math.min(fitDiameter, Math.max(126, fitDiameter)));
+    const diameter = Math.min(maxWidthDiameter, maxHeightDiameter, 850);
     const center = top + stageHeight / 2;
     const scale = diameter / 450;
     const style = this.root.style;

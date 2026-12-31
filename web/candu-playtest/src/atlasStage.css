@@ -448,7 +448,8 @@
   .atlas-rail .atlas-maps { grid-template-columns: repeat(2,minmax(0,1fr)); grid-template-rows: repeat(3,var(--tile)) auto; }
   .atlas-rail .atlas-tools { height: auto; grid-template-rows: repeat(2,var(--tile)); }
   .atlas-rail #atlas-menu .atlas-actions button { font-size: 12px; }
-  .tidal-atlas:not([data-panel=zen],[data-panel=menu]) .atlas-rail > :not(.atlas-cap) { display: none; }
+  .tidal-atlas:not([data-panel=zen],[data-panel=menu]) .atlas-rail > :is(.atlas-summary,.atlas-dock,.arcade-legend) { display: none; }
+  .tidal-atlas:not([data-review]) #atlas-sheet { top: 184px; }
   .tidal-atlas #atlas-sheet { top: 116px; }
   .tidal-atlas[data-panel] .atlas-dock .atlas-pull i { transform: rotate(135deg); }
   .tidal-atlas[data-panel] .atlas-dock .atlas-pull[aria-expanded=true] i { transform: rotate(-45deg); }

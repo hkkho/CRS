@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { ArcadeMap } from "./ArcadeMap";
 import { createSnapshot } from "./testSnapshot";
 
@@ -67,7 +67,8 @@ it("aligns straight, perpendicular rulers and day progress with selection and cl
 it("cycles map parameters on wheel scroll while ignoring ctrl-zoom gestures", () => {
   const snapshot = createSnapshot();
   const steps: number[] = [];
-  const map = new ArcadeMap(snapshot, () => {}, () => {}, true, undefined, false, delta => steps.push(delta));
+  const map = new ArcadeMap(snapshot, () => {}, () => {}, true);
+  map.enableWheel(map.element, delta => steps.push(delta));
   map.update(snapshot, 0, [], "power", false);
 
   const down = new WheelEvent("wheel", { deltaY: 120, cancelable: true, bubbles: true });
@@ -87,10 +88,22 @@ it("cycles map parameters on wheel scroll while ignoring ctrl-zoom gestures", ()
   map.element.dispatchEvent(new WheelEvent("wheel", { deltaY: 6, cancelable: true, bubbles: true }));
   expect(steps).toEqual([1, -1, 1]);
 
+  // Momentum after crossing the threshold must not cycle through more layers.
+  for (const deltaY of [32, 24, 16, 9, 7, 3])
+    map.element.dispatchEvent(new WheelEvent("wheel", { deltaY }));
+  expect(steps).toEqual([1, -1, 1]);
+
   // Pinch-zoom (ctrlKey) must not be hijacked.
   const zoom = new WheelEvent("wheel", { deltaY: 120, ctrlKey: true, cancelable: true, bubbles: true });
   map.element.dispatchEvent(zoom);
   expect(zoom.defaultPrevented).toBe(false);
   expect(steps).toEqual([1, -1, 1]);
+  const clock = vi.spyOn(performance, "now").mockReturnValue(performance.now() + 300);
+  try {
+    map.element.dispatchEvent(new WheelEvent("wheel", { deltaY: 20 }));
+    expect(steps).toEqual([1, -1, 1, 1]);
+  } finally {
+    clock.mockRestore();
+  }
   map.destroy();
 });

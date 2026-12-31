@@ -339,8 +339,11 @@ export class DemoView {
     this.tutorial?.update(this.selected);
     if (!loop.isReady) return;
     if (!this.map) {
-      this.map = new ArcadeMap(snapshot, this.inspectChannel, index => this.editFuel(index), true, this.field("[data-probe]"), this.isTutorial, this.stepMapMode);
-      this.field("[data-map]").append(this.map.element);
+      this.map = new ArcadeMap(snapshot, this.inspectChannel, index => this.editFuel(index), true, this.field("[data-probe]"), this.isTutorial);
+      const board = this.field("[data-map]");
+      board.append(this.map.element);
+      // The review divider and the map are siblings on the same board.
+      this.map.enableWheel(board, this.stepMapMode);
     }
     this.map.showProgress(loop.playbackDay % 1);
     if (this.legendMode !== this.mapMode) {
@@ -615,11 +618,12 @@ export class DemoView {
   private setMapMode(mode: typeof mapModes[number], preservePanel = false): void {
     this.selectedTab = mode;
     this.layer.value = mode;
-    this.field("[data-probe]").hidden = mode === "fuel-history";
+    this.field("[data-probe]").hidden = !this.stage && mode === "fuel-history";
     this.lastMapKey = "";
     if (mode !== "fuel-history") this.mapMode = mode;
     this.field("#demo-map-panel").hidden = !this.stage && mode === "fuel-history";
-    this.field("#demo-history-panel").hidden = mode !== "fuel-history";
+    // AtlasReports owns log visibility while the live layer changes behind it.
+    if (!this.stage) this.field("#demo-history-panel").hidden = mode !== "fuel-history";
     for (const tab of this.mapTabs) {
       const active = tab.dataset.mapTab === mode;
       tab.setAttribute("aria-selected", String(active));

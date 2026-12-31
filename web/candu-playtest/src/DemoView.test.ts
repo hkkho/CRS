@@ -277,7 +277,9 @@ it("queues fuel without blocking the map, shows all zones and never advertises s
   layer.value = "fuel-history";
   layer.dispatchEvent(new Event("change"));
   expect(tabs[7].getAttribute("aria-selected")).toBe("true");
-  expect(view.element.querySelector<HTMLElement>("[data-probe]")!.hidden).toBe(true);
+  // The log shares the stage with the live map and its desktop probe.
+  expect(view.element.querySelector<HTMLElement>("#demo-history-panel")!.hidden).toBe(false);
+  expect(view.element.querySelector<HTMLElement>("[data-probe]")!.hidden).toBe(false);
   expect(view.element.querySelector("[data-history-summary]")?.textContent).toContain("No channels fuelled");
   expect(view.element.querySelector("[data-fuel-history] li")).toBeNull();
   const writeCellAttribute = vi.spyOn(cell, "setAttribute");
@@ -546,11 +548,20 @@ it("scrolls on the heat map to cycle parameters while preserving the open panel 
   root.querySelector<HTMLButtonElement>('[data-panel-target="history"]')!.click();
   expect(root.dataset.panel).toBe("history");
   expect(root.dataset.review).toBe("split-after");
-  mapEl.dispatchEvent(new WheelEvent("wheel", { deltaY: 120, cancelable: true, bubbles: true }));
+  root.querySelector(".atlas-divider span")!.dispatchEvent(new WheelEvent("wheel", { deltaY: 120, cancelable: true, bubbles: true }));
   expect(root.dataset.panel).toBe("history");
   expect(root.dataset.review).toBe("split-end");
   mapEl.dispatchEvent(new WheelEvent("wheel", { deltaY: -120, cancelable: true, bubbles: true }));
   expect(root.dataset.review).toBe("split-after");
+
+  root.querySelector<HTMLButtonElement>(".atlas-close")!.click();
+  const picker = root.querySelector<HTMLSelectElement>(".demo-layer")!;
+  picker.value = "fuel-history";
+  picker.dispatchEvent(new Event("change"));
+  mapEl.dispatchEvent(new WheelEvent("wheel", { deltaY: 120, bubbles: true }));
+  expect(root.dataset.panel).toBe("log");
+  expect(root.querySelector<HTMLElement>("#demo-history-panel")!.hidden).toBe(false);
+  expect(root.dataset.mapMode).toBe("bundle-power");
 });
 
 it("keeps the heat map scaled strictly inside the panel-free stage on desktop and mobile", () => {

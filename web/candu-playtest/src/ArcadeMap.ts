@@ -42,10 +42,13 @@ export class ArcadeMap {
   private readonly coordinates?: DialCoordinates;
   private readonly progress: SVGCircleElement | null;
 
+  private wheelTarget?: HTMLElement;
+  private stepMode?: (delta: 1 | -1) => void;
   private wheelDelta = 0;
   private lastWheelTime = 0;
+  private wheelStepped = false;
 
-  constructor(snapshot: CanduSnapshot, private readonly select: (index: number) => void, private readonly toggle: (index: number) => void = () => {}, private readonly instantFuel = false, readingDock?: HTMLElement, private readonly guided = false, private readonly stepMode?: (delta: 1 | -1) => void) {
+  constructor(snapshot: CanduSnapshot, private readonly select: (index: number) => void, private readonly toggle: (index: number) => void = () => {}, private readonly instantFuel = false, readingDock?: HTMLElement, private readonly guided = false) {
     this.snapshot = snapshot;
     this.tooltip = new CoreMapTooltip(this.element, instantFuel, readingDock);
     this.selected = snapshot.core.channels[0]?.channelIndex ?? 0;
@@ -70,7 +73,13 @@ export class ArcadeMap {
     this.element.addEventListener("click", this.onClick);
     this.element.addEventListener("dblclick", this.onDoubleClick);
     this.element.addEventListener("keydown", this.onKey);
-    if (this.stepMode) this.element.addEventListener("wheel", this.onWheel, { passive: false });
+  }
+
+  enableWheel(target: HTMLElement, stepMode: (delta: 1 | -1) => void): void {
+    this.wheelTarget?.removeEventListener("wheel", this.onWheel);
+    this.wheelTarget = target;
+    this.stepMode = stepMode;
+    target.addEventListener("wheel", this.onWheel, { passive: false });
   }
   update(snapshot: CanduSnapshot, selected: number, planned: readonly number[], mode: TimeMapMode, locked: boolean,
     waiting?: ReadonlySet<number>, result: CanduSnapshot["lastDayResult"] = snapshot.lastDayResult, scanning = false): void {
@@ -174,20 +183,24 @@ export class ArcadeMap {
     const now = performance.now();
     const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 100 : 1;
     const dy = event.deltaY * unit;
-    if (now - this.lastWheelTime > 250 || (this.wheelDelta !== 0 && Math.sign(dy) !== Math.sign(this.wheelDelta)))
+    // Treat a burst of pixel events, including its momentum tail, as one gesture.
+    // Line and page events represent discrete wheel steps.
+    if (event.deltaMode !== 0 || now - this.lastWheelTime > 150 || dy * this.wheelDelta < 0) {
       this.wheelDelta = 0;
+      this.wheelStepped = false;
+    }
     this.lastWheelTime = now;
+    if (this.wheelStepped) return;
     this.wheelDelta += dy;
     if (Math.abs(this.wheelDelta) < 16) return;
-    const direction: 1 | -1 = this.wheelDelta > 0 ? 1 : -1;
-    this.wheelDelta = 0;
-    this.stepMode(direction);
+    this.wheelStepped = true;
+    this.stepMode(dy > 0 ? 1 : -1);
   };
   destroy(): void {
     this.frame.destroy(); this.tooltip.destroy();
     this.element.removeEventListener("click", this.onClick);
     this.element.removeEventListener("dblclick", this.onDoubleClick);
     this.element.removeEventListener("keydown", this.onKey);
-    if (this.stepMode) this.element.removeEventListener("wheel", this.onWheel);
+    this.wheelTarget?.removeEventListener("wheel", this.onWheel);
   }
 }
