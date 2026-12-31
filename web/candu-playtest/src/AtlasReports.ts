@@ -114,6 +114,15 @@ export class AtlasReports {
 
   get spatial(): boolean { return this.panel === "history" || this.panel === "change"; }
 
+  stepMode(_delta: 1 | -1): boolean {
+    if (!this.spatial) return false;
+    if (this.panel === "history") this.phase = this.phase === "split-after" ? "split-end" : "split-after";
+    else if (this.panel === "change") this.layer = this.layer === "change" ? "after" : "change";
+    else return false;
+    this.refresh();
+    return true;
+  }
+
   review(result?: DailyTurnResult): PowerReview | undefined {
     if (!this.spatial || !result?.refuellingPower) return;
     return { result, mode: this.panel === "history" ? this.phase : this.layer };

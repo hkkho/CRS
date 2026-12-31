@@ -16,13 +16,14 @@ import { channelZonePair, refuellingZoneRows, renderTimeMapScale, timeMapCell, t
 import { nextTabIndex, zoneAlert } from "./demoPresentation";
 import { AtlasStage } from "./AtlasStage";
 import { AtlasInspection } from "./AtlasInspection";
-import { maps } from "./AtlasLabels";
+import { liveMaps, maps } from "./AtlasLabels";
 import "./demo.css";
 import "./tidalAtlas.css";
 import "./atlasStage.css";
 import "./atlasReports.css";
 
 const mapModes = maps.map(([mode]) => mode);
+const spatialModes = liveMaps.map(([mode]) => mode);
 const padDirections = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"] as const;
 
 function shiftTime(minutes: number): string {
@@ -338,7 +339,7 @@ export class DemoView {
     this.tutorial?.update(this.selected);
     if (!loop.isReady) return;
     if (!this.map) {
-      this.map = new ArcadeMap(snapshot, this.inspectChannel, index => this.editFuel(index), true, this.field("[data-probe]"), this.isTutorial);
+      this.map = new ArcadeMap(snapshot, this.inspectChannel, index => this.editFuel(index), true, this.field("[data-probe]"), this.isTutorial, this.stepMapMode);
       this.field("[data-map]").append(this.map.element);
     }
     this.map.showProgress(loop.playbackDay % 1);
@@ -629,6 +630,16 @@ export class DemoView {
     if (mode !== "fuel-history") this.field("#demo-map-panel").setAttribute("aria-labelledby", `demo-map-${mode}`);
     this.render();
   }
+  private readonly stepMapMode = (delta: 1 | -1): void => {
+    if (this.stage?.reports.spatial && this.stage.reports.review(this.loop.lastFuelResult ?? undefined)) {
+      this.stage.reports.stepMode(delta);
+      return;
+    }
+    const index = spatialModes.indexOf(this.mapMode as typeof spatialModes[number]);
+    const current = index >= 0 ? index : 0;
+    const next = spatialModes[(current + delta + spatialModes.length) % spatialModes.length];
+    this.setMapMode(next, true);
+  };
   private canQueue(index: number): boolean {
     return this.loop.canFuel && (!this.tutorial || this.started && this.tutorial.canQueue(index));
   }

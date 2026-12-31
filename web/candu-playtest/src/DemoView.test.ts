@@ -468,3 +468,121 @@ it("routes standard controller presses through the same map, fuel, and pause con
     hasFocus.mockRestore();
   }
 });
+
+it("scrolls on the heat map to cycle parameters while preserving the open panel and respecting spatial review panels", () => {
+  vi.useFakeTimers();
+  const base = createSnapshot();
+  const powers = base.core.channels.map(c => c.powerWatts);
+  const snapshot: CanduSnapshot = {
+    ...base,
+    pacingMode: "demo-3h",
+    completedDays: 1,
+    lastDayResult: {
+      startSimulationTimeSeconds: 0,
+      endSimulationTimeSeconds: 10800,
+      requestedChannels: [210],
+      executedChannels: [210],
+      unexecutedChannels: [],
+      fuelUsed: 8,
+      usefulBundlesDischarged: 8,
+      movements: [{
+        operationId: 1,
+        channelIndex: 210,
+        plan: {
+          directionId: "toward-end-b",
+          shiftCount: 8,
+          incomingEnd: "A",
+          outgoingEnd: "B",
+          insertedPositions: [0, 1, 2, 3, 4, 5, 6, 7],
+          retainedFromPositions: [0, 1, 2, 3],
+          retainedToPositions: [8, 9, 10, 11],
+          dischargedPositions: [4, 5, 6, 7, 8, 9, 10, 11],
+        },
+        score: { policyId: "test", dischargeReward: 10, freshFuelCost: 4, netPoints: 6, zoneBalanceBonus: 1 },
+        bundles: [],
+      }],
+      refuellingPower: {
+        beforeWatts: powers,
+        afterWatts: powers.map((w, i) => i === 210 ? w + 300_000 : w),
+        endWatts: powers.map((w, i) => i === 210 ? w + 200_000 : w),
+        beforePeakBundleWatts: powers.map(w => w / 8),
+        afterPeakBundleWatts: powers.map(w => w / 8),
+        endPeakBundleWatts: powers.map(w => w / 8),
+      },
+      scoreDelta: 6,
+      thermalEnergyMwh: 6192,
+      electricalEnergyMwhEstimate: 1950,
+      averageLzcFillFraction: 0.5,
+      axialTiltFraction: 0,
+      endReason: "",
+    },
+  };
+  const status: BridgeStatus = { source: "wasm", title: "", detail: "", isWasmAvailable: true, capabilities: [] };
+  vi.mocked(createCanduPlaytestBridge).mockReturnValue({
+    status,
+    getSnapshot: () => snapshot, subscribe: listener => { listener(status, snapshot); return () => {}; }, initializeMode: async () => snapshot,
+    whenReady: async () => snapshot, dispose: vi.fn(), dispatch: vi.fn(),
+  });
+  view = new DemoView(document.body, 1001, vi.fn());
+  const root = view.element;
+  root.querySelector<HTMLButtonElement>("[data-game-start]")!.click();
+
+  // Open Inspect panel, then scroll on the heat map: parameter changes and Inspect stays open.
+  root.querySelector<HTMLButtonElement>('[data-channel="210"]')!.click();
+  expect(root.dataset.panel).toBe("inspect");
+  expect(root.dataset.mapMode).toBe("power");
+  const mapEl = root.querySelector<HTMLElement>(".arcade-map")!;
+  mapEl.dispatchEvent(new WheelEvent("wheel", { deltaY: 120, cancelable: true, bubbles: true }));
+  expect(root.dataset.mapMode).toBe("bundle-power");
+  expect(root.dataset.panel).toBe("inspect");
+  mapEl.dispatchEvent(new WheelEvent("wheel", { deltaY: -120, cancelable: true, bubbles: true }));
+  expect(root.dataset.mapMode).toBe("power");
+  expect(root.dataset.panel).toBe("inspect");
+
+  // Open Before & after spatial review panel: scrolling cycles its review mode instead of closing it.
+  root.querySelector<HTMLButtonElement>(".atlas-close")!.click();
+  root.querySelector<HTMLButtonElement>(".atlas-pull")!.click();
+  root.querySelector<HTMLButtonElement>(".atlas-more")!.click();
+  root.querySelector<HTMLButtonElement>('[data-panel-target="history"]')!.click();
+  expect(root.dataset.panel).toBe("history");
+  expect(root.dataset.review).toBe("split-after");
+  mapEl.dispatchEvent(new WheelEvent("wheel", { deltaY: 120, cancelable: true, bubbles: true }));
+  expect(root.dataset.panel).toBe("history");
+  expect(root.dataset.review).toBe("split-end");
+  mapEl.dispatchEvent(new WheelEvent("wheel", { deltaY: -120, cancelable: true, bubbles: true }));
+  expect(root.dataset.review).toBe("split-after");
+});
+
+it("keeps the heat map scaled strictly inside the panel-free stage on desktop and mobile", () => {
+  vi.useFakeTimers();
+  const snapshot: CanduSnapshot = { ...createSnapshot(), pacingMode: "demo-3h", completedDays: 0 };
+  vi.mocked(createCanduPlaytestBridge).mockReturnValue({
+    status: { source: "wasm", title: "", detail: "", isWasmAvailable: true, capabilities: [] },
+    getSnapshot: () => snapshot, subscribe: () => () => {}, initializeMode: async () => snapshot,
+    whenReady: async () => snapshot, dispose: vi.fn(), dispatch: vi.fn(),
+  });
+  view = new DemoView(document.body, 1001, vi.fn());
+  const root = view.element;
+  root.querySelector<HTMLButtonElement>("[data-game-start]")!.click();
+
+  // Desktop narrow viewport (960x720): outer 462-unit vessel ring must stay strictly inside --stage-width.
+  Object.defineProperty(root, "clientWidth", { configurable: true, value: 960 });
+  Object.defineProperty(root, "clientHeight", { configurable: true, value: 720 });
+  root.querySelector<HTMLButtonElement>('[data-channel="210"]')!.click();
+  const stageWidth = parseFloat(root.style.getPropertyValue("--stage-width"));
+  const sideWidth = parseFloat(root.style.getPropertyValue("--side-width"));
+  const boardScale = parseFloat(root.style.getPropertyValue("--board-scale"));
+  expect(stageWidth).toBe(960 - sideWidth - 40);
+  expect(462 * boardScale).toBeLessThanOrEqual(stageWidth);
+
+  // Mobile short viewport (390x667) with Inspect bottom sheet open: outer ring must stay above the sheet.
+  Object.defineProperty(root, "clientWidth", { configurable: true, value: 390 });
+  Object.defineProperty(root, "clientHeight", { configurable: true, value: 667 });
+  root.querySelector<HTMLButtonElement>(".atlas-close")!.click();
+  root.querySelector<HTMLButtonElement>('[data-channel="210"]')!.click();
+  const mobileStageBottom = parseFloat(root.style.getPropertyValue("--stage-bottom"));
+  const mobileBoardY = parseFloat(root.style.getPropertyValue("--board-y"));
+  const mobileScale = parseFloat(root.style.getPropertyValue("--board-scale"));
+  expect(mobileStageBottom).toBeGreaterThan(0);
+  expect(mobileBoardY + (462 * mobileScale) / 2).toBeLessThanOrEqual(667 - mobileStageBottom);
+});

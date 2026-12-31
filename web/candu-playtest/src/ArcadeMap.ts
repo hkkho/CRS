@@ -42,7 +42,10 @@ export class ArcadeMap {
   private readonly coordinates?: DialCoordinates;
   private readonly progress: SVGCircleElement | null;
 
-  constructor(snapshot: CanduSnapshot, private readonly select: (index: number) => void, private readonly toggle: (index: number) => void = () => {}, private readonly instantFuel = false, readingDock?: HTMLElement, private readonly guided = false) {
+  private wheelDelta = 0;
+  private lastWheelTime = 0;
+
+  constructor(snapshot: CanduSnapshot, private readonly select: (index: number) => void, private readonly toggle: (index: number) => void = () => {}, private readonly instantFuel = false, readingDock?: HTMLElement, private readonly guided = false, private readonly stepMode?: (delta: 1 | -1) => void) {
     this.snapshot = snapshot;
     this.tooltip = new CoreMapTooltip(this.element, instantFuel, readingDock);
     this.selected = snapshot.core.channels[0]?.channelIndex ?? 0;
@@ -67,6 +70,7 @@ export class ArcadeMap {
     this.element.addEventListener("click", this.onClick);
     this.element.addEventListener("dblclick", this.onDoubleClick);
     this.element.addEventListener("keydown", this.onKey);
+    if (this.stepMode) this.element.addEventListener("wheel", this.onWheel, { passive: false });
   }
   update(snapshot: CanduSnapshot, selected: number, planned: readonly number[], mode: TimeMapMode, locked: boolean,
     waiting?: ReadonlySet<number>, result: CanduSnapshot["lastDayResult"] = snapshot.lastDayResult, scanning = false): void {
@@ -164,5 +168,26 @@ export class ArcadeMap {
       : Math.abs(a.gridRow - current.gridRow) - Math.abs(b.gridRow - current.gridRow));
     if (candidates[0]) { this.select(candidates[0].channelIndex); this.cells.get(candidates[0].channelIndex)?.focus(); }
   }
-  destroy(): void { this.frame.destroy(); this.tooltip.destroy(); this.element.removeEventListener("click", this.onClick); this.element.removeEventListener("dblclick", this.onDoubleClick); this.element.removeEventListener("keydown", this.onKey); }
+  private readonly onWheel = (event: WheelEvent): void => {
+    if (!this.stepMode || event.ctrlKey || event.metaKey || event.deltaY === 0) return;
+    event.preventDefault();
+    const now = performance.now();
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 100 : 1;
+    const dy = event.deltaY * unit;
+    if (now - this.lastWheelTime > 250 || (this.wheelDelta !== 0 && Math.sign(dy) !== Math.sign(this.wheelDelta)))
+      this.wheelDelta = 0;
+    this.lastWheelTime = now;
+    this.wheelDelta += dy;
+    if (Math.abs(this.wheelDelta) < 16) return;
+    const direction: 1 | -1 = this.wheelDelta > 0 ? 1 : -1;
+    this.wheelDelta = 0;
+    this.stepMode(direction);
+  };
+  destroy(): void {
+    this.frame.destroy(); this.tooltip.destroy();
+    this.element.removeEventListener("click", this.onClick);
+    this.element.removeEventListener("dblclick", this.onDoubleClick);
+    this.element.removeEventListener("keydown", this.onKey);
+    if (this.stepMode) this.element.removeEventListener("wheel", this.onWheel);
+  }
 }

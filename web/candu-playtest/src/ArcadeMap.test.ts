@@ -63,3 +63,34 @@ it("aligns straight, perpendicular rulers and day progress with selection and cl
   expect(map.element.querySelector(".dial-progress")?.getAttribute("stroke-dashoffset")).toBe("750");
   map.destroy();
 });
+
+it("cycles map parameters on wheel scroll while ignoring ctrl-zoom gestures", () => {
+  const snapshot = createSnapshot();
+  const steps: number[] = [];
+  const map = new ArcadeMap(snapshot, () => {}, () => {}, true, undefined, false, delta => steps.push(delta));
+  map.update(snapshot, 0, [], "power", false);
+
+  const down = new WheelEvent("wheel", { deltaY: 120, cancelable: true, bubbles: true });
+  map.element.dispatchEvent(down);
+  expect(down.defaultPrevented).toBe(true);
+  expect(steps).toEqual([1]);
+
+  const up = new WheelEvent("wheel", { deltaY: -120, cancelable: true, bubbles: true });
+  map.element.dispatchEvent(up);
+  expect(up.defaultPrevented).toBe(true);
+  expect(steps).toEqual([1, -1]);
+
+  // Fine trackpad deltas accumulate until threshold is met.
+  map.element.dispatchEvent(new WheelEvent("wheel", { deltaY: 6, cancelable: true, bubbles: true }));
+  map.element.dispatchEvent(new WheelEvent("wheel", { deltaY: 6, cancelable: true, bubbles: true }));
+  expect(steps).toEqual([1, -1]);
+  map.element.dispatchEvent(new WheelEvent("wheel", { deltaY: 6, cancelable: true, bubbles: true }));
+  expect(steps).toEqual([1, -1, 1]);
+
+  // Pinch-zoom (ctrlKey) must not be hijacked.
+  const zoom = new WheelEvent("wheel", { deltaY: 120, ctrlKey: true, cancelable: true, bubbles: true });
+  map.element.dispatchEvent(zoom);
+  expect(zoom.defaultPrevented).toBe(false);
+  expect(steps).toEqual([1, -1, 1]);
+  map.destroy();
+});
