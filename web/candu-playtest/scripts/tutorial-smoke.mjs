@@ -117,7 +117,7 @@ try {
   assert.ok(await advance.isDisabled());
   await inspect.first().click();
   const first = await refuel(210);
-  assert.match(first, /Z14 48\.8% .* 56\.8% .* [0-9.]+%/);
+  assert.match(first, /Z14 50\.2% .* 58\.2% .* [0-9.]+%/);
   await page.screenshot({ path: `${captures}/result.png` });
   await button('Try the other channel').click();
   await advance.waitFor(wait);

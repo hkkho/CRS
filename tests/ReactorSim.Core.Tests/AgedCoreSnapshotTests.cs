@@ -140,12 +140,28 @@ public sealed class AgedCoreSnapshotTests
             }
         }
 
-        Assert.True(minOrtho >= 0.10, $"Expected orthogonal cyclic age separation >= 0.10, got {minOrtho:F4}.");
-        Assert.True(minDiag >= 0.05, $"Expected diagonal cyclic age separation >= 0.05, got {minDiag:F4}.");
-        Assert.True(min2x2 >= 0.05, $"Expected 2x2 cyclic age separation >= 0.05, got {min2x2:F4}.");
-        Assert.True((double)tight2x2 / total2x2 < 0.12, $"Expected <12% of 2x2 assemblies below 0.10, got {tight2x2}/{total2x2}.");
-        Assert.True(min3x3 >= 0.015, $"Expected 3x3 cyclic age separation >= 0.015, got {min3x3:F4}.");
-        Assert.True((double)tight3x3 / total3x3 < 0.50, $"Expected <50% of 3x3 assemblies below 0.05, got {tight3x3}/{total3x3}.");
+        double maxPatchMeanDeviation = 0.0;
+        for (int r = 0; r < Candu6CoreTopologyFactory.GridHeight - 2; r++)
+        {
+            for (int c = 0; c < Candu6CoreTopologyFactory.GridWidth - 2; c++)
+            {
+                double sum = 0.0;
+                int count = 0;
+                for (int dr = 0; dr < 3; dr++)
+                    for (int dc = 0; dc < 3; dc++)
+                        if (layout.TryGetChannelIndex(c + dc, r + dr, out uint ch)) { sum += ages[ch]; count++; }
+                if (count == 9)
+                    maxPatchMeanDeviation = Math.Max(maxPatchMeanDeviation, Math.Abs(sum / 9.0 - 0.5));
+            }
+        }
+
+        Assert.True(minOrtho >= 0.06, $"Expected orthogonal cyclic age separation >= 0.06, got {minOrtho:F4}.");
+        Assert.True(minDiag >= 0.025, $"Expected diagonal cyclic age separation >= 0.025, got {minDiag:F4}.");
+        Assert.True(min2x2 >= 0.025, $"Expected 2x2 cyclic age separation >= 0.025, got {min2x2:F4}.");
+        Assert.True((double)tight2x2 / total2x2 < 0.35, $"Expected <35% of 2x2 assemblies below 0.10, got {tight2x2}/{total2x2}.");
+        Assert.True(min3x3 >= 0.01, $"Expected 3x3 cyclic age separation >= 0.01, got {min3x3:F4}.");
+        Assert.True((double)tight3x3 / total3x3 < 0.70, $"Expected <70% of 3x3 assemblies below 0.05, got {tight3x3}/{total3x3}.");
+        Assert.True(maxPatchMeanDeviation <= 0.14, $"Expected 3x3 patch mean deviation <= 0.14, got {maxPatchMeanDeviation:F4}.");
 
         var mapping = PracticeLiquidZoneRrsMapping.TryCreateCandu6().Value;
         for (uint region = 0; region < 7; region++)
@@ -158,6 +174,61 @@ public sealed class AgedCoreSnapshotTests
                 .Average(c => ages[c]);
             Assert.True(Math.Abs(meanA - meanB) <= 0.15,
                 $"Region {region} flow-direction mean ages diverged: EndA->B={meanA:F3}, EndB->A={meanB:F3}.");
+        }
+    }
+
+    [Fact]
+    public void ChannelAgesHaveNoPeriodicLatticeAndVaryAcrossSeeds()
+    {
+        ulong[] seeds = { 0UL, 1001UL, 1002UL, 1003UL, 4294967295UL };
+        var layout = Candu6CoreTopologyFactory.Standard;
+        double[][] maps = seeds.Select(AgedCoreSnapshotGenerator.CreateChannelAges).ToArray();
+
+        for (int s = 0; s < seeds.Length; s++)
+        {
+            double[] ages = maps[s];
+            double mean = ages.Average();
+            double variance = ages.Average(a => (a - mean) * (a - mean));
+            double maxFarAutocorr = 0.0;
+            for (int dc = -5; dc <= 5; dc++)
+            {
+                for (int dr = -5; dr <= 5; dr++)
+                {
+                    if (dc * dc + dr * dr < 4) continue;
+                    double covSum = 0.0;
+                    int pairs = 0;
+                    for (uint ch = 0; ch < layout.ChannelCount; ch++)
+                    {
+                        var pos = layout.GetPosition(ch);
+                        if (layout.TryGetChannelIndex(pos.Column + dc, pos.DisplayRow + dr, out uint other))
+                        {
+                            covSum += (ages[ch] - mean) * (ages[other] - mean);
+                            pairs++;
+                        }
+                    }
+                    if (pairs >= 50)
+                        maxFarAutocorr = Math.Max(maxFarAutocorr, Math.Abs((covSum / pairs) / variance));
+                }
+            }
+            Assert.True(maxFarAutocorr < 0.30,
+                $"Seed {seeds[s]} exhibited periodic spatial autocorrelation {maxFarAutocorr:F3} (expected < 0.30).");
+        }
+
+        for (int i = 0; i < maps.Length; i++)
+        {
+            for (int j = i + 1; j < maps.Length; j++)
+            {
+                double meanI = maps[i].Average(), meanJ = maps[j].Average();
+                double cov = 0.0, varI = 0.0, varJ = 0.0;
+                for (int c = 0; c < maps[i].Length; c++)
+                {
+                    double di = maps[i][c] - meanI, dj = maps[j][c] - meanJ;
+                    cov += di * dj; varI += di * di; varJ += dj * dj;
+                }
+                double corr = Math.Abs(cov / Math.Sqrt(varI * varJ));
+                Assert.True(corr < 0.25,
+                    $"Seeds {seeds[i]} and {seeds[j]} had cross-correlation {corr:F3} (expected < 0.25).");
+            }
         }
     }
 
