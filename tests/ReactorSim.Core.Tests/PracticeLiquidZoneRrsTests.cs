@@ -431,13 +431,33 @@ public sealed class PracticeLiquidZoneRrsTests
     }
 
     [Fact]
-    public void BoundedQpAcceptsCriticalityImprovingCommandOutsideCriticalityTolerance()
+    public void BoundedBroydenUpdatePreservesNormalizedShape()
+    {
+        var model = Require(PracticeLiquidZoneRrsResponseModel.TryCreate(Enumerable.Repeat(1.0 / 14.0, 14).ToArray()));
+        var movement = new double[14];
+        movement[0] = 0.01;
+        var errors = new double[14];
+        errors[0] = 0.002;
+        errors[1] = errors[2] = -0.001;
+        var updated = model.WithMeasuredResponse(movement, new double[14], 0, errors, -0.00001);
+
+        Assert.Equal(0.05, updated.Jacobian[0][0] - model.Jacobian[0][0], 12);
+        Assert.Equal(0.0, updated.Jacobian.Take(14).Sum(row => row[0]), 12);
+    }
+
+    [Fact]
+    public void BoundedQpPrioritizesCriticalityWhenWeightedResidualIncreases()
     {
         double[] baseline = Enumerable.Repeat(1.0 / 14.0, 14).ToArray();
         var model = Require(PracticeLiquidZoneRrsResponseModel.TryCreate(baseline));
         double[] fills = Enumerable.Repeat(0.5, 14).ToArray();
         double[] shapeErrors = new double[14];
-        double reactivity = 0.002; // Well outside CriticalityTolerance (2e-5)
+        // A common fill movement improves reactivity but shifts power between two regions.
+        var observed = new double[14];
+        observed[0] = 0.002;
+        observed[1] = -0.002;
+        model = model.WithMeasuredResponse(Enumerable.Repeat(0.01, 14).ToArray(), new double[14], 0.0, observed, -0.00007);
+        double reactivity = 0.002;
 
         double[] command = Require(PracticeLiquidZoneRrs.TrySolveBoundedFillCommand(
             model, shapeErrors, reactivity, fills, fills, 0.25, transport: false));
@@ -448,8 +468,12 @@ public sealed class PracticeLiquidZoneRrsTests
             predictedReactivity += model.Jacobian[14][i] * command[i];
         }
 
-        Assert.Contains(command, c => Math.Abs(c) > 1.0e-6);
         Assert.True(Math.Abs(predictedReactivity) < Math.Abs(reactivity));
+        double shapeSquared = model.Jacobian.Take(14).Select((row, index) =>
+            Math.Pow(model.ResidualWeights[index] * row.Zip(command, (a, b) => a * b).Sum(), 2)).Sum();
+        double predictedResidual = Math.Sqrt(shapeSquared + Math.Pow(model.ResidualWeights[14] * predictedReactivity, 2));
+        Assert.True(predictedResidual > model.ResidualWeights[14] * Math.Abs(reactivity) +
+            PracticeLiquidZoneRrsIdentity.ResidualAcceptanceTolerance);
     }
 
     private static double[] ShapeFractions(

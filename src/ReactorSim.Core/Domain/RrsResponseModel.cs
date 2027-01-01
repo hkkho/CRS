@@ -82,6 +82,7 @@ namespace ReactorSim.Core
             }
 
             var rows = new double[OutputCount][];
+            double shapeScale = 1.0;
             for (int output = 0; output < OutputCount; output++)
             {
                 rows[output] = Jacobian[output].ToArray();
@@ -99,16 +100,36 @@ namespace ReactorSim.Core
                 {
                     double baseline = rows[output][variable];
                     double maxDelta = Math.Max(Math.Abs(baseline) * 2.0, 0.05);
-                    double delta = Math.Max(-maxDelta, Math.Min(maxDelta, correction * fillMovement[variable]));
+                    double delta = correction * fillMovement[variable];
+                    if (output < VariableCount)
+                    {
+                        // One scale for the entire shape update preserves zero-sum columns.
+                        if (Math.Abs(delta) > maxDelta)
+                        {
+                            shapeScale = Math.Min(shapeScale, maxDelta / Math.Abs(delta));
+                        }
+                        rows[output][variable] = delta;
+                        continue;
+                    }
+
+                    delta = Math.Max(-maxDelta, Math.Min(maxDelta, delta));
                     double sensitivity = baseline + delta;
                     // Increasing water absorption cannot increase reactivity, and a noisy
                     // secant update must not blind the reactivity row by clamping it to zero.
-                    if (output == VariableCount && sensitivity >= 0.0)
+                    if (sensitivity >= 0.0)
                     {
                         sensitivity = baseline < 0.0 ? baseline * 0.1 : 0.0;
                     }
 
                     rows[output][variable] = sensitivity;
+                }
+            }
+
+            for (int output = 0; output < VariableCount; output++)
+            {
+                for (int variable = 0; variable < VariableCount; variable++)
+                {
+                    rows[output][variable] = Jacobian[output][variable] + shapeScale * rows[output][variable];
                 }
             }
 
