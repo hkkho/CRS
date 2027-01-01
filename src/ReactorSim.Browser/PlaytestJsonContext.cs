@@ -5,7 +5,7 @@ namespace ReactorSim.Browser
 {
     [JsonSourceGenerationOptions(
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-        GenerationMode = JsonSourceGenerationMode.Metadata,
+        GenerationMode = JsonSourceGenerationMode.Default,
         PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
         WriteIndented = false)]
     [JsonSerializable(typeof(DailyDispatchProgressDto))]

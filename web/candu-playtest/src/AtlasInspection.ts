@@ -61,10 +61,16 @@ export class AtlasInspection {
   readonly toggle = document.createElement("button");
   private readonly drawer = document.createElement("div");
   private readonly lines: SVGPathElement;
+  private readonly burnupEl: HTMLElement;
+  private readonly peakEl: HTMLElement;
+  private readonly rippleEl: HTMLElement;
+  private readonly stripEl: HTMLElement;
+  private readonly axialTiles: HTMLElement[] = [];
   readonly channels: AtlasChannels;
   readonly axial = document.createElement("span");
   onOpen?: (visible: boolean) => void;
   private lastPower?: CanduSnapshot;
+  private lastContourPowers?: Float64Array;
 
   constructor(root: HTMLElement, select: (id: number) => void) {
     this.channels = new AtlasChannels(root, select);
@@ -77,8 +83,13 @@ export class AtlasInspection {
     hud.firstElementChild!.replaceChildren(this.toggle);
     this.drawer.id = "atlas-details";
     this.drawer.innerHTML = '<div><span>Average burnup<b></b></span><span>Peak bundle<b></b></span><span>Ripple · % of reference<b></b></span></div>';
+    const [burnupEl, peakEl, rippleEl] = Array.from(this.drawer.querySelectorAll<HTMLElement>("b"));
+    this.burnupEl = burnupEl;
+    this.peakEl = peakEl;
+    this.rippleEl = rippleEl;
     this.axial.className = "atlas-axial";
     this.axial.innerHTML = 'Axial<i role="img"></i>';
+    this.stripEl = this.axial.querySelector<HTMLElement>("i")!;
     this.drawer.append(this.axial);
     hud.after(this.drawer);
     const message = root.querySelector("[data-message]") ?? this.drawer;
@@ -117,27 +128,52 @@ export class AtlasInspection {
     this.drawer.setAttribute("aria-hidden", String(!visible));
   }
 
+  private contoursNeedUpdate(snapshot: CanduSnapshot): boolean {
+    const channels = snapshot.core.channels;
+    if (!this.lastContourPowers || this.lastContourPowers.length !== channels.length) return true;
+    for (let i = 0; i < channels.length; i++) {
+      if (Math.abs(channelWatts(snapshot, channels[i]) - this.lastContourPowers[i]) >= 25_000) return true;
+    }
+    return false;
+  }
+
   update(snapshot: CanduSnapshot, selected: CanduChannelSnapshot | undefined, power: boolean, mode: TimeMapMode = "power"): void {
     if (power && this.lastPower !== snapshot) {
-      this.lines.setAttribute("d", powerContours(snapshot));
+      if (this.contoursNeedUpdate(snapshot)) {
+        this.lines.setAttribute("d", powerContours(snapshot));
+        const channels = snapshot.core.channels;
+        if (!this.lastContourPowers || this.lastContourPowers.length !== channels.length) {
+          this.lastContourPowers = new Float64Array(channels.length);
+        }
+        for (let i = 0; i < channels.length; i++) {
+          this.lastContourPowers[i] = channelWatts(snapshot, channels[i]);
+        }
+      }
       this.lastPower = snapshot;
     }
     this.channels.update(snapshot, selected, mode);
-    const [burnup, peak, ripple] = this.drawer.querySelectorAll("b");
-    const strip = this.axial.querySelector("i")!;
     const bundles = [...(selected?.bundles ?? [])].sort((a, b) => a.position - b.position);
     const values = bundles.map(b => b.powerWatts / 1000);
-    burnup.textContent = selected && Number.isFinite(selected.averageBurnupMwdPerKg) ? selected.averageBurnupMwdPerKg.toFixed(2) + " MWd/kg" : "—";
+    this.burnupEl.textContent = selected && Number.isFinite(selected.averageBurnupMwdPerKg) ? selected.averageBurnupMwdPerKg.toFixed(2) + " MWd/kg" : "—";
     const percent = selected ? ripplePercent(snapshot, selected) : NaN;
-    ripple.textContent = Number.isFinite(percent) ? percent.toFixed(1) + "%" : "—";
-    peak.textContent = values.length ? Math.max(...values).toFixed(0) + " kW" : "—";
-    strip.replaceChildren(...values.map(kw => {
+    this.rippleEl.textContent = Number.isFinite(percent) ? percent.toFixed(1) + "%" : "—";
+    this.peakEl.textContent = values.length ? Math.max(...values).toFixed(0) + " kW" : "—";
+    while (this.axialTiles.length < values.length) {
       const tile = document.createElement("i");
-      tile.style.background = timeMapColor("bundle-power", kw);
-      return tile;
-    }));
+      this.axialTiles.push(tile);
+      this.stripEl.append(tile);
+    }
+    while (this.axialTiles.length > values.length) {
+      this.axialTiles.pop()!.remove();
+    }
+    for (let i = 0; i < values.length; i++) {
+      const color = timeMapColor("bundle-power", values[i]);
+      if (this.axialTiles[i].style.background !== color) this.axialTiles[i].style.background = color;
+    }
     const label = values.length ? values.map(v => v.toFixed(0)).join(", ") + " kW in axial order" : "Unavailable";
-    strip.setAttribute("aria-label", label);
-    strip.title = label;
+    if (this.stripEl.getAttribute("aria-label") !== label) {
+      this.stripEl.setAttribute("aria-label", label);
+      this.stripEl.title = label;
+    }
   }
 }

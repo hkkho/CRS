@@ -58,7 +58,8 @@ export class DemoView {
   private readonly sound = new DeliverySound();
   private loading?: GameLoadingView;
   private started = false;
-  private readonly gamepadTimer: ReturnType<typeof setInterval>;
+  private readonly zoneCards = new Map<number, { card: HTMLElement; bar: HTMLElement; value: HTMLElement; state: HTMLElement }>();
+  private gamepadTimer: ReturnType<typeof setInterval> | undefined;
   private gamepadIndex: number | undefined;
   private gamepadButtons: readonly boolean[] = [];
 
@@ -242,9 +243,18 @@ export class DemoView {
         }
       }
     }, this.leave);
+    for (const card of Array.from(this.element.querySelectorAll<HTMLElement>("[data-zone]"))) {
+      const id = Number(card.dataset.zone);
+      const bar = card.querySelector<HTMLElement>("i");
+      const value = card.querySelector<HTMLElement>("strong");
+      const state = card.querySelector<HTMLElement>("small");
+      if (Number.isInteger(id) && bar && value && state) this.zoneCards.set(id, { card, bar, value, state });
+    }
     this.unsubscribe = this.loop.subscribe(() => this.render());
     document.addEventListener("visibilitychange", this.onVisibility);
-    this.gamepadTimer = setInterval(this.pollGamepad, 40);
+    window.addEventListener("gamepadconnected", this.onGamepadConnected);
+    window.addEventListener("gamepaddisconnected", this.onGamepadDisconnected);
+    if (this.hasConnectedGamepad()) this.startGamepadPolling();
   }
   get snapshot(): CanduSnapshot { return this.loop.snapshot; }
   subscribe(listener: () => void): () => void { return this.loop.subscribe(listener); }
@@ -597,15 +607,19 @@ export class DemoView {
     const margin = Math.min(mean - .1, .9 - mean) * 100;
     this.text("[data-zone-risk]", alert === "normal" ? "" : margin < 0 ? "Outside operating range" : `${margin.toFixed(1)} percentage points to ${mean < .5 ? "lower" : "upper"} limit`);
     for (const zone of snapshot.rrs.zones) {
-      const card = this.element.querySelector<HTMLElement>(`[data-zone="${zone.logicalZoneId}"]`);
-      if (!card) continue;
+      const refs = this.zoneCards.get(zone.logicalZoneId);
+      if (!refs) continue;
+      const { card, bar, value, state } = refs;
       card.toggleAttribute("data-linked", pair.includes(zone.logicalZoneId));
       const percent = (zone.fillFraction * 100).toFixed(0);
       card.dataset.demoAlert = zoneAlert(zone.fillFraction);
-      card.querySelector<HTMLElement>("i")!.style.height = `${Math.max(0, Math.min(100, zone.fillFraction * 100))}%`;
-      card.querySelector("strong")!.textContent = `${percent}%`;
-      card.querySelector("small")!.textContent = zone.fillFraction < .25 ? "LOW" : zone.fillFraction > .75 ? "HIGH" : "OK";
-      card.setAttribute("aria-label", `${timeZoneLabel(zone.logicalZoneId)}, ${percent}% full${card.hasAttribute("data-linked") ? ", selected channel" : ""}`);
+      bar.style.height = `${Math.max(0, Math.min(100, zone.fillFraction * 100))}%`;
+      const percentText = `${percent}%`;
+      if (value.textContent !== percentText) value.textContent = percentText;
+      const stateText = zone.fillFraction < .25 ? "LOW" : zone.fillFraction > .75 ? "HIGH" : "OK";
+      if (state.textContent !== stateText) state.textContent = stateText;
+      const label = `${timeZoneLabel(zone.logicalZoneId)}, ${percent}% full${card.hasAttribute("data-linked") ? ", selected channel" : ""}`;
+      if (card.getAttribute("aria-label") !== label) card.setAttribute("aria-label", label);
     }
   }
   private readonly onMapTabKey = (event: KeyboardEvent): void => {
@@ -658,6 +672,32 @@ export class DemoView {
     if (this.loop.waitingFuel.has(index)) this.loop.removeFuel(index);
     else this.loop.fuel(index);
   }
+  private hasConnectedGamepad(): boolean {
+    try {
+      return Array.from(navigator.getGamepads?.() ?? []).some(candidate => candidate?.connected && candidate.mapping === "standard");
+    } catch {
+      return false;
+    }
+  }
+  private startGamepadPolling(): void {
+    if (this.gamepadTimer !== undefined) return;
+    this.gamepadTimer = setInterval(this.pollGamepad, 40);
+  }
+  private stopGamepadPolling(): void {
+    if (this.gamepadTimer !== undefined) {
+      clearInterval(this.gamepadTimer);
+      this.gamepadTimer = undefined;
+    }
+    this.gamepadIndex = undefined;
+    this.gamepadButtons = [];
+    this.field("[data-gamepad-hint]").hidden = true;
+  }
+  private readonly onGamepadConnected = (): void => {
+    if (document.visibilityState !== "hidden") this.startGamepadPolling();
+  };
+  private readonly onGamepadDisconnected = (): void => {
+    if (!this.hasConnectedGamepad()) this.stopGamepadPolling();
+  };
   private readonly pollGamepad = (): void => {
     let pad: Gamepad | undefined;
     if (document.visibilityState !== "hidden" && document.hasFocus()) {
@@ -693,6 +733,7 @@ export class DemoView {
     }
     this.gamepadIndex = pad?.index;
     this.gamepadButtons = buttons;
+    if (!pad && !this.hasConnectedGamepad()) this.stopGamepadPolling();
   };
   private readonly onClick = (event: MouseEvent): void => {
     const action = (event.target as Element).closest<HTMLButtonElement>("[data-action]");
@@ -731,12 +772,19 @@ export class DemoView {
       case "new-ended": void this.restart(randomCoreSeed(this.loop.snapshot.shift?.seed), action.dataset.action === "new-ended"); break;
     }
   };
-  private readonly onVisibility = (): void => this.loop.setVisible(document.visibilityState !== "hidden");
+  private readonly onVisibility = (): void => {
+    const visible = document.visibilityState !== "hidden";
+    this.loop.setVisible(visible);
+    if (!visible) this.stopGamepadPolling();
+    else if (this.hasConnectedGamepad()) this.startGamepadPolling();
+  };
   destroy(): void {
     this.sound.close();
     this.clearCue?.();
     this.stage?.destroy();
-    clearInterval(this.gamepadTimer);
+    if (this.gamepadTimer !== undefined) clearInterval(this.gamepadTimer);
+    window.removeEventListener("gamepadconnected", this.onGamepadConnected);
+    window.removeEventListener("gamepaddisconnected", this.onGamepadDisconnected);
     this.loading?.destroy(); this.unsubscribe(); this.loop.destroy(); this.map?.destroy();
     document.removeEventListener("visibilitychange", this.onVisibility);
     this.element.removeEventListener("click", this.onClick);
