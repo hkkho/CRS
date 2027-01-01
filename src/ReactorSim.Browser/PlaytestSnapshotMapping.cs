@@ -161,8 +161,8 @@ namespace ReactorSim.Browser
                                         channel.ChannelIndex,
                                         bundle.Position),
                                     ReflectiveFaces = reflectiveFaces.Count == 0
-                                        ? EmptyReflectiveFaces
-                                        : reflectiveFaces.Select(TopologyFaceId).ToList(),
+                                        ? Array.Empty<string>()
+                                        : reflectiveFaces.Select(TopologyFaceId).ToArray(),
                                     Group1Flux = runtime.PlaySession.GetCellGroup1Flux(
                                         channel.ChannelIndex,
                                         bundle.Position),
@@ -180,8 +180,6 @@ namespace ReactorSim.Browser
                     .ToList()
             };
         }
-
-        private static readonly List<string> EmptyReflectiveFaces = new List<string>(0);
 
         private static double BundlePowerFraction(double watts, double meanWatts) =>
             meanWatts <= 0.0 ? 0.0 : watts / meanWatts;

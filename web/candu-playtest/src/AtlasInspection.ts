@@ -1,66 +1,10 @@
 import { AtlasChannels } from "./AtlasChannels";
 import type { CanduChannelSnapshot, CanduSnapshot } from "./protocol";
-import { dialCellCenter } from "./StationDial";
-import { channelWatts } from "./studio/powerReadings";
 import { timeMapColor, ripplePercent, type TimeMapMode } from "./timeMapPresentation";
-
-type Point = { x: number; y: number; kw: number };
-
-// Interpolate only inside complete squares. Custom layouts can have gaps.
-export function powerContours(snapshot: CanduSnapshot): string {
-  const rows = new Map<number, Map<number, Point>>();
-  for (const c of snapshot.core.channels) {
-    const kw = channelWatts(snapshot, c) / 1000;
-    if (!Number.isFinite(kw)) continue;
-    if (!rows.has(c.gridRow)) rows.set(c.gridRow, new Map());
-    rows.get(c.gridRow)!.set(c.gridColumn, { x: dialCellCenter(c.gridColumn), y: dialCellCenter(c.gridRow), kw });
-  }
-  // A local mean keeps alternating channel powers from producing a sawtooth.
-  // Only the isolines use this visual smoothing. Tiles and readouts stay exact.
-  const smoothed = new Map<Point, number>();
-  for (const [r, row] of rows) {
-    for (const [col, p] of row) {
-      const neighbours = [row.get(col - 1), row.get(col + 1), rows.get(r - 1)?.get(col), rows.get(r + 1)?.get(col)];
-      let sum = 4 * p.kw, weight = 4;
-      for (const n of neighbours) {
-        if (n) { sum += n.kw; weight++; }
-      }
-      smoothed.set(p, sum / weight);
-    }
-  }
-  for (const [point, mean] of smoothed) point.kw = mean;
-  let path = "";
-  function triangle(a: Point, b: Point, c: Point, level: number) {
-    let first = true;
-    function edge(p: Point, q: Point) {
-      if ((p.kw < level) === (q.kw < level)) return;
-      const t = (level - p.kw) / (q.kw - p.kw);
-      path += (first ? "M" : "L") + (p.x + t * (q.x - p.x)).toFixed(1) + " " + (p.y + t * (q.y - p.y)).toFixed(1);
-      first = false;
-    }
-    edge(a, b);
-    edge(b, c);
-    edge(c, a);
-  }
-  for (const [r, row] of rows) {
-    const next = rows.get(r + 1);
-    if (!next) continue;
-    for (const [col, a] of row) {
-      const b = row.get(col + 1), c = next.get(col + 1), d = next.get(col);
-      if (!b || !c || !d) continue;
-      for (const level of [4500, 5000, 5500, 6000, 6450]) {
-        triangle(a, b, c, level);
-        triangle(c, d, a, level);
-      }
-    }
-  }
-  return path;
-}
 
 export class AtlasInspection {
   readonly toggle = document.createElement("button");
   private readonly drawer = document.createElement("div");
-  private readonly lines: SVGPathElement;
   private readonly burnupEl: HTMLElement;
   private readonly peakEl: HTMLElement;
   private readonly rippleEl: HTMLElement;
@@ -69,8 +13,6 @@ export class AtlasInspection {
   readonly channels: AtlasChannels;
   readonly axial = document.createElement("span");
   onOpen?: (visible: boolean) => void;
-  private lastPower?: CanduSnapshot;
-  private lastContourPowers?: Float64Array;
 
   constructor(root: HTMLElement, select: (id: number) => void) {
     this.channels = new AtlasChannels(root, select);
@@ -102,13 +44,6 @@ export class AtlasInspection {
         event.stopPropagation();
       }
     });
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("viewBox", "0 0 560 560");
-    svg.setAttribute("aria-hidden", "true");
-    svg.classList.add("atlas-contours");
-    this.lines = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    svg.append(this.lines);
-    root.querySelector("[data-map]")!.append(svg);
   }
 
   private get expanded(): boolean { return this.toggle.getAttribute("aria-expanded") === "true"; }
@@ -128,29 +63,7 @@ export class AtlasInspection {
     this.drawer.setAttribute("aria-hidden", String(!visible));
   }
 
-  private contoursNeedUpdate(snapshot: CanduSnapshot): boolean {
-    const channels = snapshot.core.channels;
-    if (!this.lastContourPowers || this.lastContourPowers.length !== channels.length) return true;
-    for (let i = 0; i < channels.length; i++) {
-      if (Math.abs(channelWatts(snapshot, channels[i]) - this.lastContourPowers[i]) >= 25_000) return true;
-    }
-    return false;
-  }
-
-  update(snapshot: CanduSnapshot, selected: CanduChannelSnapshot | undefined, power: boolean, mode: TimeMapMode = "power"): void {
-    if (power && this.lastPower !== snapshot) {
-      if (this.contoursNeedUpdate(snapshot)) {
-        this.lines.setAttribute("d", powerContours(snapshot));
-        const channels = snapshot.core.channels;
-        if (!this.lastContourPowers || this.lastContourPowers.length !== channels.length) {
-          this.lastContourPowers = new Float64Array(channels.length);
-        }
-        for (let i = 0; i < channels.length; i++) {
-          this.lastContourPowers[i] = channelWatts(snapshot, channels[i]);
-        }
-      }
-      this.lastPower = snapshot;
-    }
+  update(snapshot: CanduSnapshot, selected: CanduChannelSnapshot | undefined, mode: TimeMapMode = "power"): void {
     this.channels.update(snapshot, selected, mode);
     const bundles = [...(selected?.bundles ?? [])].sort((a, b) => a.position - b.position);
     const values = bundles.map(b => b.powerWatts / 1000);

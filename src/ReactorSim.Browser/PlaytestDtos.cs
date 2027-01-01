@@ -332,7 +332,7 @@ namespace ReactorSim.Browser
 
         public bool HasFuel { get; set; }
 
-        public List<string> ReflectiveFaces { get; set; } = new List<string>();
+        public string[] ReflectiveFaces { get; set; } = Array.Empty<string>();
 
         public double Group1Flux { get; set; }
 

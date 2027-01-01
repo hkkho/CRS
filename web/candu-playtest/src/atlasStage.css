@@ -1,4 +1,3 @@
-/* The 560-unit dial and contour overlay share a transform. No tile is reparented. */
 .tidal-atlas[data-panel] {
   overflow: clip;
   --muted: #456070;

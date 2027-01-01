@@ -368,7 +368,7 @@ export class DemoView {
       if (this.selectedTab !== "fuel-history" || this.stage)
         this.map.update(snapshot, this.selected, pendingFuel, this.mapMode, ended, loop.waitingFuel, loop.lastFuelResult, this.stage?.activePanel === "menu");
       this.lastSnapshot = snapshot; this.lastMapKey = key;
-      this.inspection?.update(snapshot, selected, this.mapMode === "power", this.mapMode);
+      this.inspection?.update(snapshot, selected, this.mapMode);
       this.renderPeaks(snapshot);
       this.text("[data-legend]", timeMapLegend(snapshot, this.mapMode, loop.lastFuelResult));
       this.text("[data-selected-channel]", selected ? gridCoordinateLabel(selected) : "—");
