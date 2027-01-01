@@ -1,20 +1,8 @@
 // @vitest-environment jsdom
 import { expect, it } from "vitest";
-import { AtlasInspection, powerContours } from "./AtlasInspection";
+import { AtlasInspection } from "./AtlasInspection";
 import { createSnapshot } from "./testSnapshot";
 import { timeMapColor } from "./timeMapPresentation";
-
-it("draws contours only across complete occupied squares without changing channel data", () => {
-  const snapshot = createSnapshot();
-  const channels = snapshot.core.channels.slice(0, 4).map((channel, index) => ({
-    ...channel, gridRow: Math.floor(index / 2), gridColumn: index % 2, powerWatts: index % 2 ? 6300000 : 4000000,
-  }));
-  const core = { ...snapshot.core, channels };
-  const before = structuredClone(channels);
-  expect(powerContours({ ...snapshot, core })).toMatch(/^M[\d.]+ [\d.]+L/);
-  expect(channels).toEqual(before);
-  expect(powerContours({ ...snapshot, core: { ...core, channels: channels.slice(1) } })).toBe("");
-});
 
 it("keeps inspection open across updates and shows the latest powers in axial order", () => {
   const root = document.createElement("main");
@@ -26,7 +14,7 @@ it("keeps inspection open across updates and shows the latest powers in axial or
   const bundles = channel.bundles.map((b, i) => ({ ...b, powerWatts: 300000 + i * 50000 })).reverse();
   expect(button.getAttribute("aria-expanded")).toBe("false");
   button.click();
-  inspection.update(snapshot, { ...channel, bundles }, true);
+  inspection.update(snapshot, { ...channel, bundles });
   expect(button.getAttribute("aria-expanded")).toBe("true");
   expect(root.querySelector("#atlas-details")!.textContent).toContain("850 kW");
   const strip = root.querySelector('[role="img"]')!;
@@ -35,6 +23,11 @@ it("keeps inspection open across updates and shows the latest powers in axial or
   sample.style.background = timeMapColor("bundle-power", 300);
   expect((strip.firstElementChild as HTMLElement).style.background).toBe(sample.style.background);
   expect(strip.getAttribute("aria-label")).toMatch(/^300, 350/);
+  const firstTile = strip.firstElementChild;
+  inspection.update(snapshot, { ...channel, bundles: bundles.map(b => ({ ...b, powerWatts: 400000 })) });
+  expect(strip.firstElementChild).toBe(firstTile);
+  expect(strip.getAttribute("aria-label")).toMatch(/^400, 400/);
+  expect(root.querySelector("#atlas-details")!.textContent).toContain("400 kW");
   button.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   expect(button.getAttribute("aria-expanded")).toBe("false");
 });
@@ -49,9 +42,9 @@ it("pins a candidate, ranks all live channels and swaps the selection without ch
   const choices: number[] = [];
   const inspection = new AtlasInspection(root, id => {
     choices.push(id);
-    inspection.update(snapshot, channels[id], true);
+    inspection.update(snapshot, channels[id]);
   });
-  inspection.update(snapshot, channels[0], true);
+  inspection.update(snapshot, channels[0]);
   inspection.open();
   const click = (selector: string) => root.querySelector<HTMLButtonElement>(selector)!.click();
   click(".atlas-channels > button:first-child");
@@ -84,7 +77,7 @@ it("ranks by the selected map and keeps missing ripple last in both directions",
     referenceThermalPowerWatts: 1, referenceChannelPowerWatts: [1, 1], channelRippleFractions: [.982, 1.026],
     rmsDeviationFraction: .02, pointsPerHour: 0 };
   const inspection = new AtlasInspection(root, () => {});
-  const update = (mode: "burnup" | "ripple") => inspection.update(snapshot, snapshot.core.channels[0], false, mode);
+  const update = (mode: "burnup" | "ripple") => inspection.update(snapshot, snapshot.core.channels[0], mode);
   update("ripple");
   inspection.open();
   inspection.channels.showList(true);

@@ -14,7 +14,7 @@ Work on the existing Pages client. The 2.0 label identifies development work. Th
 | Keep map, menu and report names consistent | `AtlasLabels.ts`, `DemoView.test.ts`, `scripts/atlas-panels-smoke.mjs` |
 | Move between Zen and detail panels | `AtlasStage.ts`, `AtlasMenu.ts`, `atlasStage.css`, `DemoView.ts` |
 | Review orders, scores and the latest delivery | `AtlasReports.ts`, `AtlasPowerReview.ts`, `atlasReports.css`, `scripts/atlas-panels-smoke.mjs` |
-| Inspect a channel and trace power contours | `AtlasInspection.ts`, `tidalAtlas.css`, `timeMapPresentation.ts` |
+| Inspect a channel and its axial power distribution | `AtlasInspection.ts`, `tidalAtlas.css`, `timeMapPresentation.ts` |
 | Pin a comparison or sort live channels | `AtlasChannels.ts`, `AtlasComparison.ts`, `AtlasInspection.test.ts`, `tidalAtlas.css` |
 | Select, queue, wait or pause | `DemoView.ts`, `DemoLoop.ts`, `bridge.ts`, `wasmWorker.ts` |
 | Understand results | `FuelFeedback.ts`, `fuelFeedback.css`, `demoPresentation.ts`, `DemoTrends.ts`, `protocol.ts` |

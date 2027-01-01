@@ -50,7 +50,7 @@
 #atlas-sheet .demo-history-scroll li:first-child { background:var(--wash); box-shadow:none; }
 #atlas-sheet .demo-history-scroll :is(b,strong) { color:var(--sea); }
 #atlas-sheet .demo-history-scroll [data-sign=loss] { color:#a4451a; }
-.tidal-atlas[data-review] :is(.atlas-cap .demo-layer,.atlas-axial,.atlas-contours,.demo-map-heading,.demo-map-scale,.arcade-legend,.fuel-cue) { display:none; }
+.tidal-atlas[data-review] :is(.atlas-cap .demo-layer,.atlas-axial,.demo-map-heading,.demo-map-scale,.arcade-legend,.fuel-cue) { display:none; }
 .tidal-atlas[data-review] .arcade-map button[data-fuelled] { outline:2px dashed var(--navy); outline-offset:1px; }
 .atlas-divider {
   display:none; position:absolute; z-index:6; left:calc(var(--divider) * 1%); top:10%; height:80%;
@@ -75,7 +75,6 @@
 .atlas-night .atlas-waves { stroke:#78deca21; }
 .atlas-night .atlas-pin { background:#fff7de; color:#10283a; }
 .atlas-night .atlas-pin::after { background:#fff7de; }
-.atlas-night .atlas-contours { stroke:#062d39; }
 .tidal-atlas.atlas-night :is(.demo-selected-hud .arcade-primary:enabled,.atlas-settings button[aria-pressed=true], .atlas-channels button[aria-pressed=true],.atlas-channels button[aria-expanded=true],.fuel-sound[aria-pressed=true] span) { background:var(--sea); color:var(--paper); }
 .atlas-night #atlas-sheet .atlas-peaks .station-peak span, .atlas-night #atlas-sheet .atlas-settings .atlas-build { color:var(--muted); }
 .atlas-night #atlas-sheet .demo-readout .demo-trends { color:var(--navy); }

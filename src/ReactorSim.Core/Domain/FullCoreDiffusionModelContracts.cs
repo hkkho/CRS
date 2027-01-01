@@ -1454,10 +1454,14 @@ namespace ReactorSim.Core
                     "The dynamic-Xe state binding must contain one version for every full-core node.");
             }
 
-            var seen = new HashSet<NodeKey>();
+            var seen = new HashSet<NodeKey>(_stencil.NodeCount);
             foreach (XenonSpatialNuclideVersion version in stateBinding.NodeVersions)
             {
-                if (!seen.Add(version.Node) || !_stencil.Nodes.Any(node => node.Node == version.Node))
+                if (!seen.Add(version.Node) ||
+                    !_stencil.Topology.TryGetFlatIndex(version.Node, out int flatIndex) ||
+                    flatIndex < 0 ||
+                    flatIndex >= _stencil.Nodes.Count ||
+                    _stencil.Nodes[flatIndex].Node != version.Node)
                 {
                     return ContractValidationResult<bool>.Invalid(
                         "FullCoreDiffusionCoupling.NodeVersions.TopologyMismatch",

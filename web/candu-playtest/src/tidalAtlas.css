@@ -64,11 +64,6 @@
   inset: -4px; border: 2px solid var(--navy); animation: none;
 }
 .tidal-atlas .arcade-map button:hover { outline: 2px solid var(--navy); z-index: 3; }
-.atlas-contours {
-  position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
-  fill: none; stroke: #123747; stroke-width: 1.1; opacity: .43; z-index: 1;
-}
-.tidal-atlas:not([data-map-mode=power]) .atlas-contours { display: none; }
 .tidal-atlas .demo-fuel-panel {
   background: var(--paper); border-color: var(--rule); border-radius: 20px;
   box-shadow: 0 5px 24px #093b4310;

@@ -143,6 +143,9 @@ namespace ReactorSim.Browser
                             {
                                 var binding = runtime.PlaySession.CurrentLiquidZoneRrs.Mapping
                                     .GetNodeBinding(checked((int)channel.ChannelIndex * (int)GameCorePresentationConstants.BundlePositionCount + (int)bundle.Position));
+                                var reflectiveFaces = runtime.PlaySession.GetReflectiveFaces(
+                                    channel.ChannelIndex,
+                                    bundle.Position);
                                 return new PlaytestBundleDto
                                 {
                                     Position = bundle.Position,
@@ -157,19 +160,16 @@ namespace ReactorSim.Browser
                                     HasFuel = runtime.PlaySession.IsFuelCell(
                                         channel.ChannelIndex,
                                         bundle.Position),
-                                    ReflectiveFaces = runtime.PlaySession.GetReflectiveFaces(
-                                            channel.ChannelIndex,
-                                            bundle.Position)
-                                        .Select(TopologyFaceId)
-                                        .ToList(),
+                                    ReflectiveFaces = reflectiveFaces.Count == 0
+                                        ? Array.Empty<string>()
+                                        : reflectiveFaces.Select(TopologyFaceId).ToArray(),
                                     Group1Flux = runtime.PlaySession.GetCellGroup1Flux(
                                         channel.ChannelIndex,
                                         bundle.Position),
                                     Group2Flux = runtime.PlaySession.GetCellGroup2Flux(
                                         channel.ChannelIndex,
                                         bundle.Position),
-                                    LogicalZoneId = runtime.PlaySession.CurrentLiquidZoneRrs.Mapping.GetLogicalZoneId(
-                                        new NodeKey(new ChannelId(channel.ChannelIndex), new BundlePosition(bundle.Position))),
+                                    LogicalZoneId = binding.LogicalZoneId,
                                     AbsorberZoneId = binding.AbsorberZoneId,
                                     Group1AbsorptionPerMPerFillFraction = binding.Group1AbsorptionPerMPerFillFraction,
                                     Group2AbsorptionPerMPerFillFraction = binding.Group2AbsorptionPerMPerFillFraction

@@ -8,7 +8,7 @@
   content: ""; display: block; height: clamp(76px, 21vh, 178px); margin: 0 -24px 20px;
   background: var(--station) right 54% / cover; border-bottom: 3px solid var(--orange);
 }
-.station-cover { position: relative; overflow: hidden; background-image: url("./hall.webp"); background-position: center; }
+.station-cover { position: relative; overflow: hidden; background-position: center; }
 .game-loading-dialog[aria-busy=true] .station-cover::after {
   content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 37%, #affff945 50%, transparent 63%);
   animation: lamp-sweep 3.6s ease-in-out infinite;
