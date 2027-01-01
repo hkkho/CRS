@@ -918,9 +918,10 @@ namespace ReactorSim.Browser
 
                     GameSessionSnapshot beforeStep = GetCurrentGameSnapshot(runtime);
                     double acceleration = Math.Max(beforeStep.AccelerationFactor, 1.0);
-                    double wallMillisecondsDouble = simulationSeconds * 1000.0 / acceleration;
+                    double wallMillisecondsDouble = Math.Ceiling(simulationSeconds * 1000.0 / acceleration);
+                    // Converting ulong.MaxValue to double rounds up to the exclusive limit, 2^64.
                     if (!double.IsFinite(wallMillisecondsDouble) ||
-                        wallMillisecondsDouble > ulong.MaxValue)
+                        wallMillisecondsDouble >= (double)ulong.MaxValue)
                     {
                         return InvalidCommand(
                             "Browser.Step.WallMilliseconds.Overflow",
@@ -928,14 +929,14 @@ namespace ReactorSim.Browser
                             "The requested step is outside the browser wall-time range.");
                     }
 
+                    ulong stepMilliseconds = checked((ulong)wallMillisecondsDouble);
                     bool wasPaused = beforeStep.IsPaused;
                     if (wasPaused)
                     {
                         session.Resume();
                     }
 
-                    GameSessionCommandResult stepResult = session.AdvanceWallMilliseconds(
-                        checked((ulong)Math.Ceiling(wallMillisecondsDouble)));
+                    GameSessionCommandResult stepResult = session.AdvanceWallMilliseconds(stepMilliseconds);
                     if (wasPaused)
                     {
                         GameSessionCommandResult pauseResult = session.Pause();

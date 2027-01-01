@@ -587,7 +587,7 @@ namespace ReactorSim.Browser.Tests
         }
 
         [Fact]
-        public void RejectedCommandsReportZeroScoreDeltaAndOverflowStepKeepsPausedState()
+        public void RejectedCommandsReportZeroScoreDelta()
         {
             var runtime = new PlaytestRuntime();
             AssertAccepted(Parse(runtime.Initialize("""{"protocol":"candu-playtest-v2","pacingMode":"demo-3h","seed":1001}""")));
@@ -598,14 +598,22 @@ namespace ReactorSim.Browser.Tests
             JsonElement rejected = Parse(runtime.Dispatch("""{"protocol":"candu-playtest-v2","type":"commit-day","expectedCompletedDays":99,"channelIndices":[]}"""));
             AssertRejected(rejected);
             Assert.Equal(0.0, rejected.GetProperty("snapshot").GetProperty("scoreDelta").GetDouble(), 12);
-
-            AssertAccepted(Parse(runtime.Initialize(PlayRequest)));
-            AssertAccepted(Parse(runtime.Dispatch("""{"protocol":"candu-playtest-v2","type":"pause"}""")));
-            JsonElement overflowStep = Parse(runtime.Dispatch("""{"protocol":"candu-playtest-v2","type":"step","wallMilliseconds":1e30}"""));
-            AssertRejected(overflowStep);
-            Assert.True(overflowStep.GetProperty("snapshot").GetProperty("isPaused").GetBoolean());
         }
 
+        [Theory]
+        [InlineData(1e30)]
+        [InlineData(3.3204139332677194e19)] // Exactly 2^64 wall milliseconds at the default 1800x acceleration.
+        public void OverflowStepKeepsPausedState(double simulationSeconds)
+        {
+            var runtime = new PlaytestRuntime();
+            AssertAccepted(Parse(runtime.Initialize(PlayRequest)));
+            AssertAccepted(Parse(runtime.Dispatch("""{"protocol":"candu-playtest-v2","type":"pause"}""")));
+            string command = JsonSerializer.Serialize(new { protocol = Protocol, type = "step", simulationSeconds });
+            JsonElement overflowStep = Parse(runtime.Dispatch(command));
+            AssertRejected(overflowStep);
+            Assert.Equal("Browser.Step.WallMilliseconds.Overflow", overflowStep.GetProperty("diagnostics")[0].GetProperty("code").GetString());
+            Assert.True(overflowStep.GetProperty("snapshot").GetProperty("isPaused").GetBoolean());
+        }
 
         private static void AssertCoreDesignerFields(JsonElement snapshot)
         {
