@@ -28,10 +28,10 @@ namespace ReactorSim.Core
             double r = ExtrapolatedRadiusM;
             switch (face)
             {
-                case TopologyFace.East: return Math.Sqrt(r * r - y * y) - x;
-                case TopologyFace.West: return Math.Sqrt(r * r - y * y) + x;
-                case TopologyFace.North: return Math.Sqrt(r * r - x * x) - y;
-                case TopologyFace.South: return Math.Sqrt(r * r - x * x) + y;
+                case TopologyFace.East: return Math.Max(1.0e-6, Math.Sqrt(Math.Max(0.0, r * r - y * y)) - x);
+                case TopologyFace.West: return Math.Max(1.0e-6, Math.Sqrt(Math.Max(0.0, r * r - y * y)) + x);
+                case TopologyFace.North: return Math.Max(1.0e-6, Math.Sqrt(Math.Max(0.0, r * r - x * x)) - y);
+                case TopologyFace.South: return Math.Max(1.0e-6, Math.Sqrt(Math.Max(0.0, r * r - x * x)) + y);
                 default: throw new ArgumentOutOfRangeException(nameof(face));
             }
         }
