@@ -497,3 +497,13 @@ it("sends one order per three-hour tick and brings later orders forward on cance
   expect(loop.threeHour).toBe(true);
   expect(loop.pendingFuel).toEqual([]);
 });
+
+it("rejects pending checkpoint waiters cleanly when destroy is called while busy", async () => {
+  const h = setup();
+  await vi.advanceTimersByTimeAsync(50);
+  expect(h.calls).toHaveLength(1);
+  const cp = loop.checkpoint(async () => {});
+  loop.destroy();
+  await expect(cp).rejects.toThrow("Session closed before checkpoint completed.");
+});
+

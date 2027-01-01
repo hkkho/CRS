@@ -35,7 +35,7 @@ namespace ReactorSim.Game
         private double _zoneBalanceBonus;
         private RefuellingScoreBreakdown? _lastRefuellingScore;
         private RefuellingMovement? _lastFuelMovement;
-        private readonly List<string> _modificationReasons = new List<string>();
+        private List<string> _modificationReasons = new List<string>();
         private readonly PracticeChannelPowerReference? _customReference;
         private double? _lastDischargedMaximumBurnupMwDayPerKg;
         private double? _maximumDischargedBurnupMwDayPerKg;
@@ -172,6 +172,7 @@ namespace ReactorSim.Game
             var candidate = (GameSession)MemberwiseClone();
             candidate._runtime = _runtime.Fork();
             candidate._equilibriumSolver = _equilibriumSolver.Fork();
+            candidate._modificationReasons = new List<string>(_modificationReasons);
             var movements = new List<RefuellingMovement>();
             if (_demo)
             {
@@ -297,7 +298,7 @@ namespace ReactorSim.Game
                     if (!committed.IsValid) { Result = live.Rejected(committed.FirstDiagnostic.Code, committed.FirstDiagnostic.Message); return; }
                     next.ApplyPracticeCandidate(transaction.Value);
                 }
-                if (next._runtime.SimulationTimeSeconds == end) next._completedDays = (uint)(end / 86_400);
+                if (AreSameSimulationTime(next._runtime.SimulationTimeSeconds, end)) next._completedDays = (uint)Math.Floor((end + 1e-6) / 86_400.0);
                 var endSnapshot = next.Snapshot;
                 var refuellingPower = afterFuelProjection == null ? null : new RefuellingPower(
                     originalProjection!, live.CurrentPowerFraction(), afterFuelProjection, afterFuelAmplitude, endSnapshot.Core.Channels);

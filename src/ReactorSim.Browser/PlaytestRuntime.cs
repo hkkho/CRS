@@ -445,11 +445,9 @@ namespace ReactorSim.Browser
                         !ReferenceEquals(
                             previousDetailedProjection,
                             _runtime.PlaySession.CurrentSpatialCandidate);
-                    double previousScoreForResponse = commandType == "reset" && execution.Accepted
+                    double previousScoreForResponse = !execution.Accepted || commandType == "reset"
                         ? game.ScoreTotal
-                        : execution.Accepted
-                            ? previousScore
-                            : 0.0;
+                        : previousScore;
                     bool returnCompact = compactRequested &&
                         commandType != "reset" &&
                         _runtime.Mode == DefaultMode;
@@ -919,16 +917,11 @@ namespace ReactorSim.Browser
                     }
 
                     GameSessionSnapshot beforeStep = GetCurrentGameSnapshot(runtime);
-                    bool wasPaused = beforeStep.IsPaused;
-                    if (wasPaused)
-                    {
-                        session.Resume();
-                    }
-
                     double acceleration = Math.Max(beforeStep.AccelerationFactor, 1.0);
-                    double wallMillisecondsDouble = simulationSeconds * 1000.0 / acceleration;
+                    double wallMillisecondsDouble = Math.Ceiling(simulationSeconds * 1000.0 / acceleration);
+                    // Converting ulong.MaxValue to double rounds up to the exclusive limit, 2^64.
                     if (!double.IsFinite(wallMillisecondsDouble) ||
-                        wallMillisecondsDouble > ulong.MaxValue)
+                        wallMillisecondsDouble >= (double)ulong.MaxValue)
                     {
                         return InvalidCommand(
                             "Browser.Step.WallMilliseconds.Overflow",
@@ -936,8 +929,14 @@ namespace ReactorSim.Browser
                             "The requested step is outside the browser wall-time range.");
                     }
 
-                    GameSessionCommandResult stepResult = session.AdvanceWallMilliseconds(
-                        checked((ulong)Math.Ceiling(wallMillisecondsDouble)));
+                    ulong stepMilliseconds = checked((ulong)wallMillisecondsDouble);
+                    bool wasPaused = beforeStep.IsPaused;
+                    if (wasPaused)
+                    {
+                        session.Resume();
+                    }
+
+                    GameSessionCommandResult stepResult = session.AdvanceWallMilliseconds(stepMilliseconds);
                     if (wasPaused)
                     {
                         GameSessionCommandResult pauseResult = session.Pause();
