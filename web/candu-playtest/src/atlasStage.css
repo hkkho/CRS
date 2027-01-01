@@ -61,7 +61,7 @@
 .tidal-atlas .dial-labels { display: none; }
 .tidal-atlas .arcade-map button { width: 3.24%; height: 3.24%; }
 .tidal-atlas .arcade-map button[aria-pressed=true]::before { border-radius: 5px; }
-.tidal-atlas .arcade-map button:focus-visible { outline: 2px solid white; }
+.tidal-atlas .arcade-map button:focus-visible { outline: 2px solid var(--navy); outline-offset: 1px; }
 .atlas-pin {
   position: absolute; pointer-events: none; z-index: 5; background: var(--navy); color: white; font-weight: 700;
   border-radius: 9px; font-size: 18px; line-height: 1; padding: 6px 13px; transform: translate(12px,-62px);

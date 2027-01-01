@@ -85,8 +85,9 @@ try {
   }
 
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto(docsUrl);
+  await page.goto(docsUrl, { waitUntil: 'networkidle' });
   const search = page.getByRole('textbox', { name: 'Search', exact: true });
+  await search.click();
   await search.fill('refuelling');
   await page.locator('.md-search-result__list a').first().waitFor();
 
