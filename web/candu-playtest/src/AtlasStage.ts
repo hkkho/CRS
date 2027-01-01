@@ -21,6 +21,7 @@ export class AtlasStage {
   private readonly mobile = window.matchMedia?.("(max-width: 959px)");
   private opener?: HTMLElement;
   private panel: Panel = "zen";
+  private faulted = false;
   readonly reports: AtlasReports;
   get activePanel(): Panel { return this.panel; }
 
@@ -68,7 +69,7 @@ export class AtlasStage {
     this.statusButton.onclick = () => {
       const result = get("[data-action=result]");
       if (!result.hidden) { result.click(); return; }
-      this.show("queue", this.statusButton);
+      this.show(this.faulted ? "settings" : "queue", this.statusButton);
     };
 
     this.pin.className = "atlas-pin";
@@ -133,9 +134,13 @@ export class AtlasStage {
     root.append(rail, this.sheet);
     this.sheet.querySelector<HTMLButtonElement>(".atlas-close")!.onclick = () => this.close();
     const grip = get(".atlas-grip");
-    let y = 0;
+    let y: number | undefined;
     grip.onpointerdown = event => { y = event.clientY; grip.setPointerCapture(event.pointerId); };
-    grip.onpointerup = event => { if (event.clientY - y > 32) this.close(); };
+    grip.onpointerup = event => {
+      if (y !== undefined && event.clientY - y > 32) this.close();
+      y = undefined;
+    };
+    grip.onpointercancel = () => { y = undefined; };
     inspection.onOpen = open => {
       if (open) this.show("inspect", this.dock.tab);
       else this.show("zen");
@@ -259,7 +264,8 @@ export class AtlasStage {
     if (event.key === "Escape" && this.panel !== "zen" && !this.root.querySelector("dialog[open]")) this.close();
   };
 
-  status(queue: string, message: string, ended: boolean, pending: number): void {
+  status(queue: string, message: string, ended: boolean, pending: number, faulted = false): void {
+    this.faulted = faulted;
     this.dock.showOrders(ended ? 0 : pending);
     const text = ended ? "Run result" : message || queue;
     if (this.statusButton.textContent !== text) this.statusButton.textContent = text;

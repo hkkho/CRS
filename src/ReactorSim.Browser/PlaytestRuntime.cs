@@ -445,11 +445,9 @@ namespace ReactorSim.Browser
                         !ReferenceEquals(
                             previousDetailedProjection,
                             _runtime.PlaySession.CurrentSpatialCandidate);
-                    double previousScoreForResponse = commandType == "reset" && execution.Accepted
+                    double previousScoreForResponse = !execution.Accepted || commandType == "reset"
                         ? game.ScoreTotal
-                        : execution.Accepted
-                            ? previousScore
-                            : 0.0;
+                        : previousScore;
                     bool returnCompact = compactRequested &&
                         commandType != "reset" &&
                         _runtime.Mode == DefaultMode;
@@ -919,12 +917,6 @@ namespace ReactorSim.Browser
                     }
 
                     GameSessionSnapshot beforeStep = GetCurrentGameSnapshot(runtime);
-                    bool wasPaused = beforeStep.IsPaused;
-                    if (wasPaused)
-                    {
-                        session.Resume();
-                    }
-
                     double acceleration = Math.Max(beforeStep.AccelerationFactor, 1.0);
                     double wallMillisecondsDouble = simulationSeconds * 1000.0 / acceleration;
                     if (!double.IsFinite(wallMillisecondsDouble) ||
@@ -934,6 +926,12 @@ namespace ReactorSim.Browser
                             "Browser.Step.WallMilliseconds.Overflow",
                             "simulationSeconds",
                             "The requested step is outside the browser wall-time range.");
+                    }
+
+                    bool wasPaused = beforeStep.IsPaused;
+                    if (wasPaused)
+                    {
+                        session.Resume();
                     }
 
                     GameSessionCommandResult stepResult = session.AdvanceWallMilliseconds(

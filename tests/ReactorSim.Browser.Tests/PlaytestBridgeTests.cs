@@ -586,6 +586,27 @@ namespace ReactorSim.Browser.Tests
             AssertCoreDesignerFields(initialized.GetProperty("snapshot"));
         }
 
+        [Fact]
+        public void RejectedCommandsReportZeroScoreDeltaAndOverflowStepKeepsPausedState()
+        {
+            var runtime = new PlaytestRuntime();
+            AssertAccepted(Parse(runtime.Initialize("""{"protocol":"candu-playtest-v2","pacingMode":"demo-3h","seed":1001}""")));
+            JsonElement stepped = Parse(runtime.Dispatch("""{"protocol":"candu-playtest-v2","type":"commit-day","expectedCompletedDays":0,"channelIndices":[]}"""));
+            AssertAccepted(stepped);
+            Assert.True(stepped.GetProperty("snapshot").GetProperty("scoreTotal").GetDouble() > 0.0);
+
+            JsonElement rejected = Parse(runtime.Dispatch("""{"protocol":"candu-playtest-v2","type":"commit-day","expectedCompletedDays":99,"channelIndices":[]}"""));
+            AssertRejected(rejected);
+            Assert.Equal(0.0, rejected.GetProperty("snapshot").GetProperty("scoreDelta").GetDouble(), 12);
+
+            AssertAccepted(Parse(runtime.Initialize(PlayRequest)));
+            AssertAccepted(Parse(runtime.Dispatch("""{"protocol":"candu-playtest-v2","type":"pause"}""")));
+            JsonElement overflowStep = Parse(runtime.Dispatch("""{"protocol":"candu-playtest-v2","type":"step","wallMilliseconds":1e30}"""));
+            AssertRejected(overflowStep);
+            Assert.True(overflowStep.GetProperty("snapshot").GetProperty("isPaused").GetBoolean());
+        }
+
+
         private static void AssertCoreDesignerFields(JsonElement snapshot)
         {
             foreach (JsonElement channel in snapshot.GetProperty("core").GetProperty("channels").EnumerateArray())

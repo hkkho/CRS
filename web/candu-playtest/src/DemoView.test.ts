@@ -597,3 +597,48 @@ it("keeps the heat map scaled strictly inside the panel-free stage on desktop an
   expect(mobileStageBottom).toBeGreaterThan(0);
   expect(mobileBoardY + (462 * mobileScale) / 2).toBeLessThanOrEqual(667 - mobileStageBottom);
 });
+
+it("keeps sheet open on stray grip pointerup, preserves tutorial wheel scroll, and opens settings on faulted status click", async () => {
+  vi.useFakeTimers();
+  const snapshot: CanduSnapshot = { ...createSnapshot(), pacingMode: "demo-3h", completedDays: 0 };
+  vi.mocked(createCanduPlaytestBridge).mockReturnValue({
+    status: { source: "wasm", title: "", detail: "", isWasmAvailable: true, capabilities: [] },
+    getSnapshot: () => snapshot, subscribe: () => () => {}, initializeMode: async () => snapshot,
+    whenReady: async () => snapshot, dispose: vi.fn(), dispatch: vi.fn(),
+  });
+  view = new DemoView(document.body, 1001, vi.fn());
+  const root = view.element;
+  root.querySelector<HTMLButtonElement>("[data-game-start]")!.click();
+  root.querySelector<HTMLButtonElement>('[data-channel="210"]')!.click();
+  expect(root.dataset.panel).toBe("inspect");
+
+  // Stray pointerup without pointerdown on the sheet grip must not dismiss the panel.
+  const grip = root.querySelector<HTMLElement>(".atlas-grip")!;
+  grip.dispatchEvent(new MouseEvent("pointerup", { clientY: 200, bubbles: true }));
+  expect(root.dataset.panel).toBe("inspect");
+
+  // Tutorial mode must not intercept wheel events on the heat map.
+  view.destroy();
+  view = new DemoView(document.body, 1001, vi.fn(), undefined, undefined, undefined, true);
+  const tutRoot = view.element;
+  const tutMap = tutRoot.querySelector<HTMLElement>(".arcade-map")!;
+  const wheelEvent = new WheelEvent("wheel", { deltaY: 120, cancelable: true, bubbles: true });
+  tutMap.dispatchEvent(wheelEvent);
+  expect(wheelEvent.defaultPrevented).toBe(false);
+  expect(tutRoot.dataset.mapMode).toBe("power");
+
+  // Faulted status pill click must open settings so Retry is reachable.
+  view.destroy();
+  vi.mocked(createCanduPlaytestBridge).mockReturnValue({
+    status: { source: "wasm", title: "", detail: "", isWasmAvailable: true, capabilities: [] },
+    getSnapshot: () => snapshot, subscribe: () => () => {}, initializeMode: async () => snapshot,
+    whenReady: async () => snapshot, dispose: vi.fn(),
+    dispatch: vi.fn().mockRejectedValue(new Error("worker crashed")),
+  });
+  view = new DemoView(document.body, 1001, vi.fn());
+  view.element.querySelector<HTMLButtonElement>("[data-game-start]")!.click();
+  await vi.advanceTimersByTimeAsync(100);
+  view.element.querySelector<HTMLButtonElement>(".atlas-status")!.click();
+  expect(view.element.dataset.panel).toBe("settings");
+});
+
