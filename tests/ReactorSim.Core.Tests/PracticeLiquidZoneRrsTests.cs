@@ -407,6 +407,51 @@ public sealed class PracticeLiquidZoneRrsTests
         Assert.Equal(0, regulated.State.SimulationTimeSeconds);
     }
 
+    [Fact]
+    public void BroydenUpdateIgnoresTinyFillMovementAndPreservesNegativeReactivitySensitivity()
+    {
+        double[] baseline = Enumerable.Repeat(1.0 / 14.0, 14).ToArray();
+        var model = Require(PracticeLiquidZoneRrsResponseModel.TryCreate(baseline));
+
+        // Tiny fill movement (normSquared = 1e-12 <= 1e-8) must be skipped instead of blowing up sensitivities.
+        double[] tinyMove = new double[14];
+        tinyMove[0] = 1.0e-6;
+        var unchanged = model.WithMeasuredResponse(tinyMove, new double[14], 0.0, new double[14], 0.01);
+        Assert.Same(model, unchanged);
+
+        // Noisy opposite-sign reactivity update must bound sensitivity delta and never clamp reactivity row to zero.
+        double[] move = Enumerable.Repeat(0.05, 14).ToArray();
+        var updated = model.WithMeasuredResponse(move, new double[14], 0.0, new double[14], 0.5);
+        for (int variable = 0; variable < updated.VariableCount; variable++)
+        {
+            double sensitivity = updated.Jacobian[updated.VariableCount][variable];
+            Assert.True(double.IsFinite(sensitivity));
+            Assert.True(sensitivity < 0.0);
+        }
+    }
+
+    [Fact]
+    public void BoundedQpAcceptsCriticalityImprovingCommandOutsideCriticalityTolerance()
+    {
+        double[] baseline = Enumerable.Repeat(1.0 / 14.0, 14).ToArray();
+        var model = Require(PracticeLiquidZoneRrsResponseModel.TryCreate(baseline));
+        double[] fills = Enumerable.Repeat(0.5, 14).ToArray();
+        double[] shapeErrors = new double[14];
+        double reactivity = 0.002; // Well outside CriticalityTolerance (2e-5)
+
+        double[] command = Require(PracticeLiquidZoneRrs.TrySolveBoundedFillCommand(
+            model, shapeErrors, reactivity, fills, fills, 0.25, transport: false));
+
+        double predictedReactivity = reactivity;
+        for (int i = 0; i < 14; i++)
+        {
+            predictedReactivity += model.Jacobian[14][i] * command[i];
+        }
+
+        Assert.Contains(command, c => Math.Abs(c) > 1.0e-6);
+        Assert.True(Math.Abs(predictedReactivity) < Math.Abs(reactivity));
+    }
+
     private static double[] ShapeFractions(
         PracticeLiquidZoneRrsMapping mapping, EquilibriumCoreProjection projection)
     {
