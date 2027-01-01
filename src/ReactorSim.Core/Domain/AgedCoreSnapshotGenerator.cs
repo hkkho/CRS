@@ -9,7 +9,7 @@ namespace ReactorSim.Core
     /// </summary>
     public static class AgedCoreSnapshotGenerator
     {
-        public const string ModelId = "patterned-channel-age-eight-shift-blue-noise-cycle190-v5";
+        public const string ModelId = "random-channel-age-eight-shift-blue-noise-cycle190-v6";
         // Calibrated to this game's surrogate pack, not a natural-U plant target.
         public const double ChannelRefuellingIntervalFullPowerDays = 190.0;
         public const double MeanBundleResidenceFullPowerDays = 1.5 * ChannelRefuellingIntervalFullPowerDays;
@@ -57,20 +57,11 @@ namespace ReactorSim.Core
             var mapping = PracticeLiquidZoneRrsMapping.TryCreateCandu6(layout: layout);
             if (!mapping.IsValid) throw new InvalidOperationException(mapping.FirstDiagnostic.ToString());
 
-            // Seeded mod-13 initialization (4*col + 6*row + phase) has no zero vector
-            // inside any 3x3 local assembly and uses an odd prime period so both
-            // flow directions sample the full cycle. A regional blue-noise swap pass
-            // then eliminates band-edge and region-seam collisions while keeping
-            // exact per-region stratified ranks (rank + 0.5) / N.
+            // Seeded Fisher-Yates shuffle of exact per-region stratified ranks
+            // (rank + 0.5) / N avoids any periodic lattice or stripe artifacts.
+            // A regional blue-noise swap pass then reduces immediate local clumping
+            // and balances opposing flow directions while keeping the layout organic.
             ulong random = seed;
-            ulong orientationBits = Next(ref random);
-            int phase = (int)(orientationBits % 13UL);
-            int orient = (int)((orientationBits >> 8) & 7UL);
-            int ca = (orient & 1) == 0 ? 4 : 6;
-            int cb = (orient & 1) == 0 ? 6 : 4;
-            if ((orient & 2) != 0) ca = 13 - ca;
-            if ((orient & 4) != 0) cb = 13 - cb;
-
             var regionChannels = new int[7][];
             var flowParity = new int[channelCount];
             for (int c = 0; c < channelCount; c++)
@@ -88,41 +79,37 @@ namespace ReactorSim.Core
                     .ToArray();
                 regionChannels[region] = channels;
 
-                var groups = channels
-                    .GroupBy(channel =>
-                    {
-                        var grid = layout.GetPosition((uint)channel);
-                        return (ca * grid.Column + cb * grid.DisplayRow + phase) % 13;
-                    })
-                    .OrderBy(group => group.Key)
-                    .Select(group => group.ToArray())
-                    .ToArray();
-
-                int rank = 0;
-                foreach (int[] group in groups)
+                var shuffled = (int[])channels.Clone();
+                for (int i = shuffled.Length - 1; i > 0; i--)
                 {
-                    for (int i = group.Length - 1; i > 0; i--)
-                    {
-                        int j = (int)(Next(ref random) % (ulong)(i + 1));
-                        int swap = group[i]; group[i] = group[j]; group[j] = swap;
-                    }
-                    foreach (int channel in group) ages[channel] = (rank++ + 0.5) / channels.Length;
+                    int j = (int)(Next(ref random) % (ulong)(i + 1));
+                    int swap = shuffled[i]; shuffled[i] = shuffled[j]; shuffled[j] = swap;
+                }
+
+                for (int rank = 0; rank < shuffled.Length; rank++)
+                {
+                    ages[shuffled[rank]] = (rank + 0.5) / shuffled.Length;
                 }
             }
 
-            // Build Chebyshev-distance <= 2 local assembly neighbor graph (all pairs in any 3x3 block).
+            // Build Chebyshev-distance <= 2 local assembly neighbor graph (all pairs in any 3x3 block)
+            // and 3x3 local patch lists (Chebyshev-distance <= 1, including self) for low-frequency balance.
             var neighbors = new NeighborPenalty[channelCount][];
+            var patches = new int[channelCount][];
             var scratch = new System.Collections.Generic.List<NeighborPenalty>(24);
+            var patchScratch = new System.Collections.Generic.List<int>(9);
             for (int ch = 0; ch < channelCount; ch++)
             {
                 scratch.Clear();
+                patchScratch.Clear();
                 var pos = layout.GetPosition((uint)ch);
                 for (int dc = -2; dc <= 2; dc++)
                 {
                     for (int dr = -2; dr <= 2; dr++)
                     {
-                        if (dc == 0 && dr == 0) continue;
                         if (!layout.TryGetChannelIndex(pos.Column + dc, pos.DisplayRow + dr, out uint nb)) continue;
+                        if (Math.Abs(dc) <= 1 && Math.Abs(dr) <= 1) patchScratch.Add((int)nb);
+                        if (dc == 0 && dr == 0) continue;
                         int d2 = dc * dc + dr * dr;
                         double target = d2 == 1 ? 0.22 : d2 == 2 ? 0.14 : 0.072;
                         double weight = d2 == 1 ? 20.0 : d2 == 2 ? 12.0 : 10.0;
@@ -130,6 +117,18 @@ namespace ReactorSim.Core
                     }
                 }
                 neighbors[ch] = scratch.ToArray();
+                patches[ch] = patchScratch.ToArray();
+            }
+
+            var patchSum = new double[channelCount];
+            var patchInvCount = new double[channelCount];
+            for (int ch = 0; ch < channelCount; ch++)
+            {
+                int[] p = patches[ch];
+                double sum = 0.0;
+                for (int k = 0; k < p.Length; k++) sum += ages[p[k]];
+                patchSum[ch] = sum;
+                patchInvCount[ch] = 1.0 / p.Length;
             }
 
             var flowSum0 = new double[7];
@@ -145,7 +144,7 @@ namespace ReactorSim.Core
                 }
             }
 
-            const int MaxPolishPasses = 10;
+            const int MaxPolishPasses = 12;
             for (int pass = 0; pass < MaxPolishPasses; pass++)
             {
                 bool improved = false;
@@ -171,7 +170,7 @@ namespace ReactorSim.Core
                         int pi = flowParity[ci];
                         double eiCur = NodeEnergy(neighbors[ci], ages, ai, -1);
                         double fpCur = FlowPenalty(flowSum0[reg], flowCount0[reg], flowSum1[reg], flowCount1[reg]);
-                        if (eiCur == 0.0 && fpCur == 0.0) continue;
+                        int[] patchI = patches[ci];
 
                         int bestJ = -1;
                         double bestDelta = -1e-12;
@@ -198,10 +197,28 @@ namespace ReactorSim.Core
                             double ejNew = NodeEnergy(neighbors[cj], ages, ai, ci);
                             double delta = (eiNew + ejNew) - (eiCurNoJ + ejCur);
 
+                            // Incremental 3x3 local mean-age energy delta (channels in both patches cancel).
+                            double diffA = aj - ai;
+                            int[] patchJ = patches[cj];
+                            for (int k = 0; k < patchI.Length; k++)
+                            {
+                                int c = patchI[k];
+                                if (Contains(patchJ, c)) continue;
+                                double inv = patchInvCount[c];
+                                delta += PatchEnergy(patchSum[c] + diffA, inv) - PatchEnergy(patchSum[c], inv);
+                            }
+                            for (int k = 0; k < patchJ.Length; k++)
+                            {
+                                int c = patchJ[k];
+                                if (Contains(patchI, c)) continue;
+                                double inv = patchInvCount[c];
+                                delta += PatchEnergy(patchSum[c] - diffA, inv) - PatchEnergy(patchSum[c], inv);
+                            }
+
                             if (pi != pj)
                             {
-                                double s0 = flowSum0[reg] + (pi == 0 ? aj - ai : ai - aj);
-                                double s1 = flowSum1[reg] + (pi == 0 ? ai - aj : aj - ai);
+                                double s0 = flowSum0[reg] + (pi == 0 ? diffA : -diffA);
+                                double s1 = flowSum1[reg] + (pi == 0 ? -diffA : diffA);
                                 delta += FlowPenalty(s0, flowCount0[reg], s1, flowCount1[reg]) - fpCur;
                             }
 
@@ -216,12 +233,16 @@ namespace ReactorSim.Core
                         {
                             double aj = ages[bestJ];
                             int pj = flowParity[bestJ];
+                            double diffA = aj - ai;
                             ages[ci] = aj;
                             ages[bestJ] = ai;
+                            for (int k = 0; k < patchI.Length; k++) patchSum[patchI[k]] += diffA;
+                            int[] patchBestJ = patches[bestJ];
+                            for (int k = 0; k < patchBestJ.Length; k++) patchSum[patchBestJ[k]] -= diffA;
                             if (pi != pj)
                             {
-                                if (pi == 0) { flowSum0[reg] += aj - ai; flowSum1[reg] += ai - aj; }
-                                else { flowSum1[reg] += aj - ai; flowSum0[reg] += ai - aj; }
+                                if (pi == 0) { flowSum0[reg] += diffA; flowSum1[reg] -= diffA; }
+                                else { flowSum1[reg] += diffA; flowSum0[reg] -= diffA; }
                             }
                             improved = true;
                         }
@@ -231,6 +252,19 @@ namespace ReactorSim.Core
             }
 
             return ages;
+        }
+
+        private static bool Contains(int[] array, int value)
+        {
+            for (int i = 0; i < array.Length; i++)
+                if (array[i] == value) return true;
+            return false;
+        }
+
+        private static double PatchEnergy(double sum, double invCount)
+        {
+            double d = sum * invCount - 0.5;
+            return 160.0 * d * d;
         }
 
         private static double CyclicDistance(double a, double b)
@@ -264,9 +298,9 @@ namespace ReactorSim.Core
         {
             if (count0 == 0 || count1 == 0) return 0.0;
             double diff = Math.Abs(sum0 / count0 - sum1 / count1);
-            if (diff <= 0.06) return 0.0;
-            double gap = diff - 0.06;
-            return 4.0 * gap * gap;
+            if (diff <= 0.05) return 0.0;
+            double gap = diff - 0.05;
+            return 200.0 * gap * gap;
         }
 
         private static double[] CreateIncrements()

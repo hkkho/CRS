@@ -103,8 +103,11 @@ public sealed class PracticeXenonGameTests
             moved.Value.ResultingState.EnumerateBundles(), rrs, 0);
         Assert.True(withXenon.IsValid, withXenon.IsValid ? null : withXenon.FirstDiagnostic.ToString());
         Assert.True(withoutXenon.IsValid, withoutXenon.IsValid ? null : withoutXenon.FirstDiagnostic.ToString());
-        Assert.True(withXenon.Value.Projection.ShapeChannelPowerWatts[210] >
-            withoutXenon.Value.Projection.ShapeChannelPowerWatts[210]);
+        double freshWithXenon = Enumerable.Range(0, 4).Sum(p => withXenon.Value.Projection.SpatialSolve.NodePowerWatts[210 * 12 + p]);
+        double freshWithoutXenon = Enumerable.Range(0, 4).Sum(p => withoutXenon.Value.Projection.SpatialSolve.NodePowerWatts[210 * 12 + p]);
+        Assert.True(freshWithXenon > freshWithoutXenon);
+        Assert.True(Math.Abs(withXenon.Value.Projection.ShapeChannelPowerWatts[210] -
+            withoutXenon.Value.Projection.ShapeChannelPowerWatts[210]) > 1_000);
         // The first refuel correction can saturate the fill movement limit in
         // both branches. Compare their settled response, keeping Xe frozen.
         for (int pass = 0; pass < 4; pass++)

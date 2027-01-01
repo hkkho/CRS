@@ -1,6 +1,6 @@
 # Seeded aged-core starting snapshots
 
-Core generates the starting inventory using `patterned-channel-age-eight-shift-blue-noise-cycle190-v5`. The browser uses an unsigned 32-bit seed. **Starting core** allows explicit entry, **Retry seed** repeats the seed and **New core** draws a new one. Custom settings are another part of the model identity.
+Core generates the starting inventory using `random-channel-age-eight-shift-blue-noise-cycle190-v6`. The browser uses an unsigned 32-bit seed. **Starting core** allows explicit entry, **Retry seed** repeats the seed and **New core** draws a new one. Custom settings are another part of the model identity.
 
 ## Fuel cycle
 
@@ -8,7 +8,7 @@ At the nominal 2,064 MW thermal, 380 channels revisited every 190 full-power day
 
 For each of the twelve positions from the inlet, the model uses the authored axial exposure weight `w[k] = 0.55 + 0.45 sin(pi (k + 0.5) / 12)`. Dwell exposure is proportional to this weight, normalized so the eight outgoing bundles average the discharge target at the end of a cycle. Fresh slots start their first dwell at zero burnup. The four retained slots include exposure from their preceding dwell. The model interpolates between each slot's beginning and end burnup using the channel's cycle age.
 
-The approach is inspired by [RFSP instantaneous-core initialization](https://www.nuceng.ca/canteach-rev2/library/20054311.pdf). The seven transverse regions use exact stratified age ranks `(rank + 0.5) / N`. SplitMix64 selects a seeded orientation and phase for a 13-band prime-modulus lattice `(ca * col + cb * row + phase) % 13` (which has no same-band vector inside any 3×3 local assembly and lets both flow directions sample the full cycle), shuffles channels within each band, and runs a deterministic regional blue-noise swap pass to eliminate band-edge and region-seam collisions across 2×2 and 3×3 local assemblies while maintaining regional flow-direction balance. Actual channel flow maps the inlet-relative positions to physical slots.
+The approach is inspired by [RFSP instantaneous-core initialization](https://www.nuceng.ca/canteach-rev2/library/20054311.pdf). The seven transverse regions use exact stratified age ranks `(rank + 0.5) / N`. SplitMix64 initializes each region with an independent Fisher-Yates shuffle (avoiding any periodic lattice or stripe artifacts) and runs a deterministic regional blue-noise swap pass that separates close neighbors, balances 3×3 local patch mean ages near 0.5, and maintains regional opposing flow-direction balance. Actual channel flow maps the inlet-relative positions to physical slots.
 
 The [DRAGON reference profile](bundle-library.md#starting-conditions) uses one precomputed time-average cycle with all 14 zones at half fill and the same seeded regional blue-noise age generator. Only liquid-zone control adjusts to the resulting inventory. The 190-day cycle above describes the original pack.
 
