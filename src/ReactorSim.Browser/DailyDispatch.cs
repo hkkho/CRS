@@ -68,7 +68,16 @@ namespace ReactorSim.Browser
             lock (Sync)
             {
                 if (_pendingDay == null) throw new InvalidOperationException("No day is being calculated.");
-                _pendingDay.CalculateDay();
+                try
+                {
+                    _pendingDay.CalculateDay();
+                }
+                catch
+                {
+                    _pendingDay = null;
+                    _pendingDayCommand = null;
+                    throw;
+                }
                 if (_pendingDay.Result == null)
                     return PlaytestProtocol.Serialize(new DailyDispatchProgressDto
                     {

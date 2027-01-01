@@ -8,7 +8,7 @@ namespace ReactorSim.Core
 {
     public sealed partial class PracticeLiquidZoneRrs
     {
-        private static ContractValidationResult<double[]> TrySolveBoundedFillCommand(
+        internal static ContractValidationResult<double[]> TrySolveBoundedFillCommand(
             PracticeLiquidZoneRrsResponseModel responseModel,
             double[] shapeErrors,
             double reactivity,
@@ -280,9 +280,21 @@ namespace ReactorSim.Core
                 responseModel,
                 residual,
                 solution);
+            double predictedReactivity = residual[variableCount];
+            for (int variable = 0; variable < variableCount; variable++)
+            {
+                predictedReactivity += responseModel.Jacobian[variableCount][variable] * solution[variable];
+            }
+
+            bool improvesCriticality =
+                Math.Abs(reactivity) > PracticeLiquidZoneRrsIdentity.CriticalityTolerance &&
+                IsCanonicalFinite(predictedReactivity) &&
+                Math.Abs(predictedReactivity) + PracticeLiquidZoneRrsIdentity.ResidualAcceptanceTolerance <
+                Math.Abs(reactivity);
             if (!IsCanonicalFinite(predictedResidual) ||
+                (!improvesCriticality &&
                 predictedResidual > initialResidual +
-                PracticeLiquidZoneRrsIdentity.ResidualAcceptanceTolerance)
+                PracticeLiquidZoneRrsIdentity.ResidualAcceptanceTolerance))
             {
                 return ContractValidationResult<double[]>.Valid(new double[variableCount]);
             }

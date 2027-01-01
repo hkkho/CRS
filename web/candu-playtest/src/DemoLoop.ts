@@ -89,20 +89,22 @@ export class DemoLoop {
       for (const index of save.draftChannels ?? []) { this.waitingFuel.add(index); this.pending.add(index); }
     } catch (error) {
       this.faulted = true;
-      this.message = `${String(error)} Your checkpoint is still stored. Choose Back to return to the main screen.`;
+      this.message = `${String(error)} Your checkpoint is still stored. Choose Main screen to return.`;
     } finally { this.restoring = false; if (!this.disposed) this.emit(); }
   }
 
   async checkpoint(write: (seed: number, save?: RunSave) => Promise<void>): Promise<() => void> {
     this.checkpointing = true;
-    const release = () => { this.checkpointing = false; this.lastTime = this.now(); this.emit(); };
+    const release = () => { this.checkpointing = false; this.lastTime = this.now(); if (!this.disposed) this.emit(); };
     try {
-      if (this.busy || this.restoring) await new Promise<void>(resolve => {
+      if (this.busy || this.restoring) await new Promise<void>((resolve, reject) => {
         const settled = () => {
-          if (!this.busy && !this.restoring) { this.listeners.delete(settled); resolve(); }
+          if (this.disposed) { this.listeners.delete(settled); reject(new Error("Session closed before checkpoint completed.")); }
+          else if (!this.busy && !this.restoring) { this.listeners.delete(settled); resolve(); }
         };
         this.listeners.add(settled);
       });
+      if (this.disposed) throw new Error("Session closed before checkpoint completed.");
       const seed = this.solved.shift?.seed;
       if (this.ready && seed !== undefined) {
         // An order can be queued before the first interval is dispatched.
@@ -357,6 +359,6 @@ export class DemoLoop {
     }
   }
 
-  private emit(): void { for (const listener of this.listeners) listener(); }
-  destroy(): void { this.disposed = true; clearInterval(this.timer); this.unsubscribe(); this.bridge.dispose?.(); this.listeners.clear(); }
+  private emit(): void { for (const listener of [...this.listeners]) listener(); }
+  destroy(): void { this.disposed = true; clearInterval(this.timer); this.unsubscribe(); this.bridge.dispose?.(); this.emit(); this.listeners.clear(); }
 }

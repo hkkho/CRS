@@ -84,7 +84,13 @@
 .atlas-night #atlas-sheet .demo-power-response { background:var(--wash); }
 .atlas-night #atlas-sheet #demo-history-panel { --muted:#acc8d1; }
 .atlas-night #atlas-sheet [data-fuel-eta] [data-state=waiting] span:first-of-type,
-.atlas-night #atlas-sheet .demo-history-scroll [data-sign=loss], .atlas-night [data-sign=loss] [data-net] { color:#ffb77e; }
+.atlas-night #atlas-sheet .demo-history-scroll [data-sign=loss], .atlas-night [data-sign=loss] [data-net],
+.atlas-night .demo-probe [data-preview]::before,
+.atlas-night .demo-zone-mean:not([data-demo-alert=normal]),
+.atlas-night .fuel-rail[data-state=waiting] { color:#ffb77e; }
+.atlas-night #atlas-sheet .demo-zone[data-demo-alert=flash] { --zone-color:#ffb77e; }
+.atlas-night #atlas-sheet .demo-zone[data-demo-alert=shake] { --zone-color:#ff8f82; }
+.atlas-night #atlas-sheet .demo-zone-track::after { border-color:#acc8d155; }
 
 @media (prefers-reduced-motion:no-preference) {
   @keyframes atlas-trace { from { stroke-dashoffset:1; } to { stroke-dashoffset:0; } }

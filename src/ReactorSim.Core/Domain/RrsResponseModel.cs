@@ -76,12 +76,13 @@ namespace ReactorSim.Core
             double measuredReactivity)
         {
             double normSquared = fillMovement.Sum(value => value * value);
-            if (normSquared <= 1.0e-24)
+            if (normSquared <= 1.0e-8)
             {
                 return this;
             }
 
             var rows = new double[OutputCount][];
+            double shapeScale = 1.0;
             for (int output = 0; output < OutputCount; output++)
             {
                 rows[output] = Jacobian[output].ToArray();
@@ -97,10 +98,38 @@ namespace ReactorSim.Core
                 double correction = (observedChange - predictedChange) / normSquared;
                 for (int variable = 0; variable < VariableCount; variable++)
                 {
-                    double sensitivity = rows[output][variable] + correction * fillMovement[variable];
-                    // Increasing water absorption cannot increase reactivity.
-                    rows[output][variable] = output == VariableCount && sensitivity > 0.0
-                        ? 0.0 : sensitivity;
+                    double baseline = rows[output][variable];
+                    double maxDelta = Math.Max(Math.Abs(baseline) * 2.0, 0.05);
+                    double delta = correction * fillMovement[variable];
+                    if (output < VariableCount)
+                    {
+                        // One scale for the entire shape update preserves zero-sum columns.
+                        if (Math.Abs(delta) > maxDelta)
+                        {
+                            shapeScale = Math.Min(shapeScale, maxDelta / Math.Abs(delta));
+                        }
+                        rows[output][variable] = delta;
+                        continue;
+                    }
+
+                    delta = Math.Max(-maxDelta, Math.Min(maxDelta, delta));
+                    double sensitivity = baseline + delta;
+                    // Increasing water absorption cannot increase reactivity, and a noisy
+                    // secant update must not blind the reactivity row by clamping it to zero.
+                    if (sensitivity >= 0.0)
+                    {
+                        sensitivity = baseline < 0.0 ? baseline * 0.1 : 0.0;
+                    }
+
+                    rows[output][variable] = sensitivity;
+                }
+            }
+
+            for (int output = 0; output < VariableCount; output++)
+            {
+                for (int variable = 0; variable < VariableCount; variable++)
+                {
+                    rows[output][variable] = Jacobian[output][variable] + shapeScale * rows[output][variable];
                 }
             }
 

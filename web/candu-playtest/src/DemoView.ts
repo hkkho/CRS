@@ -309,7 +309,7 @@ export class DemoView {
     this.renderOrders(snapshot, ended || loop.loadError ? [] : pendingFuel);
     if ((this.selectedTab === "fuel-history" || this.stage?.activePanel === "log") && loop.isReady) this.renderFuelHistory(snapshot);
     this.renderFuelReceipt(snapshot);
-    this.stage?.status(queue.join(" · "), loop.message, ended, pending);
+    this.stage?.status(queue.join(" · "), loop.message, ended, pending, Boolean(loop.loadError));
     if (this.threeHour && !this.isTutorial)
       this.text(".arcade-kicker", `${this.customPhysics ? "CUSTOM" : "CRS"} / ${loop.speed === "fast" ? 6 : 3} HOUR CYCLE`);
     const playbackDisabled = !this.started || !loop.canTogglePause;
@@ -352,8 +352,8 @@ export class DemoView {
       this.map = new ArcadeMap(snapshot, this.inspectChannel, index => this.editFuel(index), true, this.field("[data-probe]"), this.isTutorial);
       const board = this.field("[data-map]");
       board.append(this.map.element);
-      // The review divider and the map are siblings on the same board.
-      this.map.enableWheel(board, this.stepMapMode);
+      // The review divider and the map are siblings on the same board; leave tutorial page scroll native.
+      if (!this.isTutorial) this.map.enableWheel(board, this.stepMapMode);
     }
     this.map.showProgress(loop.playbackDay % 1);
     if (this.legendMode !== this.mapMode) {
@@ -584,8 +584,14 @@ export class DemoView {
         }
         list.insertBefore(row, current ?? null);
       });
-      if (focused && document.activeElement === document.body)
-        (this.stage ? this.layer : this.field("[data-map-tab][aria-selected=true]")).focus({ preventScroll: true });
+      if (focused && document.activeElement === document.body) {
+        const fallback = list.querySelector<HTMLElement>("button")
+          ?? (this.stage && this.stage.activePanel !== "zen" && this.stage.activePanel !== "menu"
+            ? this.element.querySelector<HTMLElement>("#atlas-sheet .atlas-close")
+            : null)
+          ?? (this.stage ? this.layer : this.field("[data-map-tab][aria-selected=true]"));
+        fallback?.focus({ preventScroll: true });
+      }
     }
     indices.forEach((index, i) => {
       const eta = this.loop.fuelEtaHours(index);

@@ -128,5 +128,19 @@ public sealed class CircularRadialBoundaryTests
         }
     }
 
+    [Fact]
+    public void DistanceMClampsBoundaryOutsideExtrapolatedRadius()
+    {
+        var boundary = new CircularRadialBoundary(pitchM: 0.28575, coreRadiusM: 1.0, extrapolationDistanceM: 0.2);
+        var topology = Candu6CoreTopologyFactory.Create();
+        var outer = topology.Channels.OrderByDescending(c => Math.Abs(c.CoordinateX - 10.5) + Math.Abs(c.CoordinateY - 10.5)).First();
+        foreach (var face in new[] { TopologyFace.East, TopologyFace.West, TopologyFace.North, TopologyFace.South })
+        {
+            double distance = boundary.DistanceM(outer, face);
+            Assert.True(double.IsFinite(distance));
+            Assert.True(distance >= 1.0e-6);
+        }
+    }
+
     private static T Require<T>(ContractValidationResult<T> result) => result.IsValid ? result.Value : throw new InvalidOperationException(result.FirstDiagnostic.ToString());
 }
